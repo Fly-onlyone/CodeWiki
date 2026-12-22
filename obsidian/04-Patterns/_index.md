@@ -8,7 +8,7 @@ tags: [moc, pattern]
 
 ## Notes
 
-- [[Implementing Embedder Pattern]] — add a new `Embedder` by implementing the trait; 5 types already follow this shape.
+- [[Implementing Embedder Pattern]] — add a new `Embedder` by implementing the trait; 9 types already follow this shape.
 - [[Implementing PackageInfo Pattern]] — add a new `PackageInfo` by implementing the trait; 4 types already follow this shape.
 - [[Implementing TestLanguage Pattern]] — add a new `TestLanguage` by implementing the trait; 7 types already follow this shape.
 

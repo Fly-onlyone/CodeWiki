@@ -4,11 +4,11 @@ tags: [pattern]
 
 # Implementing Embedder Pattern
 
-> Add a new `Embedder` by implementing the trait; 5 types already follow this shape.
+> Add a new `Embedder` by implementing the trait; 9 types already follow this shape.
 
 ## When to apply
 
-When adding a type that must act as a `Embedder`. Existing implementations: [[LocalEmbedder]], [[OllamaEmbedder]], [[OpenAiEmbedder]], `Failing`, and `StandIn`.
+When adding a type that must act as a `Embedder`. Existing implementations: [[LocalEmbedder]], [[OllamaEmbedder]], [[OpenAiEmbedder]], `Failing`, `StandIn`, `Counting`, `Instructed`, and `OneByOne`.
 
 ## The pattern
 

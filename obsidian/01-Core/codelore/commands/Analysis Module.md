@@ -8,7 +8,7 @@ tags: [core, codelore, module]
 
 ## What it does
 
-This module holds the command line handlers for the analysis commands of `codelore`: dead code, documentation drift, file health, hotspots, risk, security findings and the refactoring plan. Each one opens the index of the repository, asks the analysis code in `cw-wiki` for its result, and prints it for a person or, for two of them, as JSON. The analysis itself lives elsewhere; this file only chooses the output.
+This module holds the command line handlers for the analysis commands of `codelore`: dead code, documentation drift, file health, hotspots, risk, security findings and the refactoring plan. Each one opens the index of the repository, asks the analysis code in `cl-wiki` for its result, and prints it for a person or, for two of them, as JSON. The analysis itself lives elsewhere; this file only chooses the output.
 
 ## Source
 
@@ -40,12 +40,12 @@ Every handler starts with `service::open_index`, except `security`, which parses
 
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
 - [[Health Module]] — uses `dead_code`, `doc_drift`, `file_health`
-- [[cw-client]] — uses `replace`
-- [[Commands Module (codelore)]] — uses `print_json`
+- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Refactor Module]] — uses `plan`
 - [[Security Module]] — uses `scan`
 - [[Service Module]] — uses `open_index`
+- [[Commands Module (codelore)]] — uses `print_json`
 
 ## Used by
 

@@ -10,7 +10,7 @@ tags: [core, codelore-app, module]
 
 The app keeps running in the tray when its window closes. So a second launch, for example a click on a shortcut or a folder passed on the command line, must not start a second app. This module makes sure only one app runs for each installed program file. A later launch passes its request (a folder and a view) to the running app and ends. The running app shows its window.
 
-"The same app" means the same program file. An installed copy and a development build are two apps. Set `CODELORE_INSTANCE=new` to start a separate app whatever runs, for tests. The old name `CODEWIKI_INSTANCE` still works, because the switch is read through `cw_core::env::var`, which tries the `CODELORE_` name first and then the `CODEWIKI_` one.
+"The same app" means the same program file. An installed copy and a development build are two apps. Set `CODELORE_INSTANCE=new` to start a separate app whatever runs, for tests. The old name `CODEWIKI_INSTANCE` still works, because the switch is read through `cl_core::env::var`, which tries the `CODELORE_` name first and then the `CODEWIKI_` one.
 
 ## Source
 
@@ -54,13 +54,13 @@ And 7 more items.
 ## Depends on
 
 - [[Startup Module]] — uses `Launch`, `named_repo`
+- [[Env Module]] — uses `var`
 - [[Connect Module]] — uses `finish`
 - [[Diagrams Module]] — uses `store`
 - [[Icons Module]] — uses `load`
 - [[Prefs Module]] — uses `dir`
 - [[Review Module]] — uses `name`
 - [[Win32 Module]] — uses `allow_foreground`
-- [[Env Module]] — uses `var`
 
 ## Used by
 

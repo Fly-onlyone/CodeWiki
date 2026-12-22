@@ -64,10 +64,10 @@ Submodules: [[Backend Page Module]], [[Embedder Module]].
 - [[Doc]] — uses `Doc`, `actions`, `fields`, `flat`
 - [[Doc Module]] — uses `Choice`, `chip`, `code`, `new`
 - [[Zoom Module]] — uses `DEFAULT`, `LEVELS`, `label`
-- [[Backend Page Module]] — uses `backend`, `job_runs`
-- [[Update Module]] — uses `State`, `describe`
 - [[Agent Projects Module]] — uses `CLOSE_DEFAULT`, `OPEN_DEFAULT`
 - [[Auto Explain Module]] — uses `DEFAULT`, `PRESETS`
+- [[Backend Page Module]] — uses `backend`, `job_runs`
+- [[Update Module]] — uses `State`, `describe`
 - [[MotionPref]] — uses `ALL`, `MotionPref`
 
 ## Used by

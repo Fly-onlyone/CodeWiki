@@ -31,11 +31,11 @@ These are the tests of the `codelore` crate outside the hook suite, in nine file
 
 ## How it works
 
-Every file that starts the binary defines the same small helper: it takes `Command::new(env!("CARGO_BIN_EXE_codelore"))`, passes it through `cw_core::env::remove_own_in` with a scratch roots folder under the target's temporary folder, and sets `CODELORE_DATA_DIR` to a fresh temporary folder. So the machine's settings, folders and variables are never read or moved.
+Every file that starts the binary defines the same small helper: it takes `Command::new(env!("CARGO_BIN_EXE_codelore"))`, passes it through `cl_core::env::remove_own_in` with a scratch roots folder under the target's temporary folder, and sets `CODELORE_DATA_DIR` to a fresh temporary folder. So the machine's settings, folders and variables are never read or moved.
 
 Repository tests write a tiny crate into a temporary folder and run `codelore update` first. The proposals tests then edit a note by hand and change a source, so the next update queues a proposal; the retire test also builds a git history that deletes the files two notes describe.
 
-`serve_lock.rs` starts this test program itself again with `--exact hold_the_lock --ignored`: that helper takes the lock and sleeps, and the test kills it to simulate a crash. `plugins.rs` reads files under `plugins/`, the marketplaces, the bridge's sources and `cw-wiki` sources as text and checks them against constants from the code.
+`serve_lock.rs` starts this test program itself again with `--exact hold_the_lock --ignored`: that helper takes the lock and sleeps, and the test kills it to simulate a crash. `plugins.rs` reads files under `plugins/`, the marketplaces, the bridge's sources and `cl-wiki` sources as text and checks them against constants from the code.
 
 Run one file with `cargo test -p codelore --test <file>`.
 
@@ -53,27 +53,27 @@ Run one file with `cargo test -p codelore --test <file>`.
 
 ## Protects
 
-- [[Actions Module]]
 - [[Agents Off Module]]
 - [[Backend Lock Module]]
 - [[Briefing Module]]
 - [[Card Module]]
-- [[Commands Module]]
-- [[Counts]]
-- [[Discover Module]]
 - [[Edit Module]]
 - [[Env Module]]
 - [[Eval Module]]
-- [[Explanations Module]]
-- [[Git]]
-- [[Gone Module]]
 - [[Hook Briefed Module]]
-- [[Job]]
 - [[Kept]]
-- [[Key]]
 - [[Kind]]
-- [[Label]]
-- and 33 more
+- [[Lexer Module]]
+- [[Library]]
+- [[Lint Module]]
+- [[Local Module]]
+- [[Node]]
+- [[Parser Module]]
+- [[Paths Module]]
+- [[Picture]]
+- [[Proposal Review Module]]
+- [[Started]]
+- and 3 more
 
 ## Gotchas
 

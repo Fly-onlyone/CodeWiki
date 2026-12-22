@@ -69,9 +69,9 @@ And 28 more items.
 - [[Constellation Module]] — uses `CLUSTERS`, `Constellation`, `Pulse`, `Traffic`
 - [[Zoom Module]] — uses `Indicator`, `Wheel`, `base_rem`, `feed`
 - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
+- [[Env Module]] — uses `var`, `var_os`
 - [[Glass Module]] — uses `BACKDROP_STRENGTH`, `sky_behind_chrome`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Env Module]] — uses `var`, `var_os`
 - [[Efficiency Module]] — uses `input`
 - [[Themes Module]] — uses `of`
 

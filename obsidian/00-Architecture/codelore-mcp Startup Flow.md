@@ -17,13 +17,13 @@ sequenceDiagram
     autonumber
     participant p0 as codelore-mcp
     participant p1 as Paths Module
-    participant p2 as cw-telemetry
+    participant p2 as cl-telemetry
     participant p3 as Logs Module
     participant p4 as Resolved
     participant p5 as Scrub Module
     participant p6 as Group Module
     participant p7 as Env Module
-    participant p8 as Settings Module (cw-core)
+    participant p8 as Settings Module (cl-core)
     p0->>p1: move_legacy_folders()
     p0->>p2: init()
     p2->>p3: init_with()
@@ -38,7 +38,7 @@ sequenceDiagram
 `main` in `crates/codelore-mcp/src/main.rs` starts the bridge between a coding agent and the CodeLore backend. The agent talks to it over standard input and output.
 
 1. It renames the data folders of the old CodeWiki name to CodeLore's, once (`move_legacy_folders`), before anything opens a file there.
-2. It starts logging and error reports with `cw_telemetry::init` under the name `mcp`. The log goes to `mcp.log` and to standard error, never to standard output, which carries the protocol.
+2. It starts logging and error reports with `cl_telemetry::init` under the name `mcp`. The log goes to `mcp.log` and to standard error, never to standard output, which carries the protocol.
 3. It builds a `Bridge` and serves it over stdio with the rmcp library.
 4. It waits until the agent closes the connection, and returns success. An error while serving is logged and returns failure.
 
@@ -48,13 +48,13 @@ The tools themselves, the guard that keeps agents out of closed folders and the 
 
 - [[codelore-mcp]]
 - [[Paths Module]]
-- [[cw-telemetry]]
+- [[cl-telemetry]]
 - [[Logs Module]]
 - [[Resolved]]
 - [[Scrub Module]]
 - [[Group Module]]
 - [[Env Module]]
-- [[Settings Module (cw-core)]]
+- [[Settings Module (cl-core)]]
 
 ## Gotchas
 

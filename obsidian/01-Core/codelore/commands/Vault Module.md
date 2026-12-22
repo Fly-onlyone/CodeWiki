@@ -30,7 +30,7 @@ It returns success in all three cases. The refusal when both folders exist comes
 
 ## Depends on
 
-- [[cw-core]] — uses `VAULT_DIR`
+- [[cl-core]] — uses `VAULT_DIR`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `strip_verbatim`
 - [[Migrate Module]] — uses `migrate`

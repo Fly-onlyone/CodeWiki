@@ -24,7 +24,7 @@ Then `run` does these steps:
 2. It builds a `ServerConfig`. Settings may be changed only when the host is loopback. The webhook secret is read the same way.
 3. It cleans up removed features. It drops the old AI writer's settings and moves the removed built-in embedder to `local`, deleting its models. It logs a warning for any retired environment variable that is still set.
 4. It loads the settings and configures the embedder, so the first log line names the real one.
-5. It builds a tokio runtime and calls `cw_server::serve`. When the server is bound, `publish` writes `backend.json` into the data directory with the URL, the token and the process id.
+5. It builds a tokio runtime and calls `cl_server::serve`. When the server is bound, `publish` writes `backend.json` into the data directory with the URL, the token and the process id.
 6. After Ctrl+C the server finishes its running requests, `withdraw` removes the file, and the runtime shuts down within five seconds.
 
 ## Items
@@ -35,7 +35,7 @@ Then `run` does these steps:
 - `fn publish(data_dir: &Path, addr: SocketAddr, token: &str) -> Result<()>` — tell local clients (the app, the MCP bridge) where the backend listens.
 - `fn names_process(text: &str, pid: u32) -> bool` — whether the connection file `text` was written by the process `pid`.
 - `fn withdraw(data_dir: &Path)` — delete the connection file, if it is still this backend's. A backend asked to stop first finishes its running requests; a client that finds it not listening may by then have started the next backend, whose file must stay.
-- `pub fn lock() -> std::result::Result<backend_lock::Lock, ExitCode>` — take the lock that keeps one backend to the data directory (`cw_core::backend_lock`), before anything of the backend runs: before it tidies the settings, before it binds. The backend holds it for as long as it runs. When another backend holds it, say so and give the status its client knows (`backend_lock::HELD_EXIT`): the client then uses that one.
+- `pub fn lock() -> std::result::Result<backend_lock::Lock, ExitCode>` — take the lock that keeps one backend to the data directory (`cl_core::backend_lock`), before anything of the backend runs: before it tidies the settings, before it binds. The backend holds it for as long as it runs. When another backend holds it, say so and give the status its client knows (`backend_lock::HELD_EXIT`): the client then uses that one.
 - `fn lock_in(data_dir: &Path) -> std::result::Result<backend_lock::Lock, backend_lock::Refused>` — private function; called by `lock`.
 - `struct Named` — the secrets the environment gives the backend, each read under its `CODELORE_` name, else its legacy `CODEWIKI_` one.
 - `pub fn run(host: IpAddr, port: u16) -> Result<()>` — public function, returns `Result<()>`; called by `run`.
@@ -43,10 +43,10 @@ Then `run` does these steps:
 ## Depends on
 
 - [[Backend Lock Module]] — uses `HELD_EXIT`, `Lock`, `Refused`, `acquire`
-- [[Settings Module (cw-core)]] — uses `drop_retired`, `process_env`, `retire_builtin`, `retired_in_use`
+- [[Settings Module (cl-core)]] — uses `drop_retired`, `process_env`, `retire_builtin`, `retired_in_use`
 - [[Error]] — uses `external`, `invalid`, `io`
 - [[Semantic Module]] — uses `configure`, `embedder`
-- [[cw-server]] — uses `serve`
+- [[cl-server]] — uses `serve`
 - [[Env Module]] — uses `var_with`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `data_dir`

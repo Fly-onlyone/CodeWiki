@@ -23,8 +23,8 @@ This module is the command line handler of `codelore init` and `codelore update`
 ## Items
 
 - `pub(super) fn run(root: &Path, json: bool) -> Result<()>` — internal function, returns `Result<()>`; called by `run`.
-- `fn report_text(report: &cw_wiki::Report) -> String` — the lines `codelore update` prints for a run.
-- `fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()>` — private function, returns `Result<()>`; called by `run`.
+- `fn report_text(report: &cl_wiki::Report) -> String` — the lines `codelore update` prints for a run.
+- `fn print_report(report: &cl_wiki::Report, json: bool) -> Result<()>` — private function, returns `Result<()>`; called by `run`.
 - `fn approve_everything(root: &std::path::Path) -> Vec<explanations::Decided>` — approve every proposal of the repository at `root` that waits, for the mode "approve everything", and index the notes they wrote. A proposal that cannot be approved stays for a person and is named on stderr. Returns the proposals it approved.
 
 ## Depends on

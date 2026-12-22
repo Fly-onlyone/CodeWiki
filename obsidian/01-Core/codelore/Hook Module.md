@@ -31,9 +31,9 @@ A coding agent host such as Claude Code or Codex can run a command at set points
 - `fn hook_input() -> Option<serde_json::Value>` — the JSON an agent host pipes to a hook, or `None` when there is none: stdin is a terminal, empty, not JSON, or does not arrive within a second. The read runs on a helper thread so a host that keeps stdin open cannot hold the session start.
 - `pub(super) fn hook_input_up_to(limit: u64) -> Option<serde_json::Value>` — `hook_input` with room for `limit` bytes. A hook before a tool call receives the whole call, a file's new text included, and text cut short is no JSON.
 - [[HookPlace]] — where a hook runs.
-- `fn stop_hook(repo: &std::path::Path, agent: HookAgent)` — at the end of an agent's turn in the repository at `repo`: hold the agent to a sync when the wiki is behind a commit, once for each commit (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go on with a reason, and nothing in every other case: auto explaining is off, the host piped nothing in, the agent is already held by an order (`stop_hook_active`), plan mode, a linked worktree, a folder closed to agents, no wiki, or a commit that was judged before. Every failure is swallowed, and a commit that cannot be kept is not ordered for, or every turn would end in the same order.
+- `fn stop_hook(repo: &std::path::Path, agent: HookAgent)` — at the end of an agent's turn in the repository at `repo`: hold the agent to a sync when the wiki is behind a commit, once for each commit (`cl_wiki::briefing::stop`). It prints the JSON that makes Claude Code go on with a reason, and nothing in every other case: auto explaining is off, the host piped nothing in, the agent is already held by an order (`stop_hook_active`), plan mode, a linked worktree, a folder closed to agents, no wiki, or a commit that was judged before. Every failure is swallowed, and a commit that cannot be kept is not ordered for, or every turn would end in the same order.
 - `fn session_start_hook(repo: &std::path::Path, agent: HookAgent)` — print the session-start briefing for the repository at `repo`. Every failure is swallowed: a hook must never break the agent's session.
-- `fn stats_hook()` — what `codelore hook stats` prints: the totals of the local log (`cw_core::hook_log`).
+- `fn stats_hook()` — what `codelore hook stats` prints: the totals of the local log (`cl_core::hook_log`).
 - `pub(crate) fn run(event: HookEvent, repo: &std::path::Path)` — run a hook for the repository at `repo`.
 
 Submodules: [[Tool Use Module]].
@@ -45,9 +45,9 @@ Submodules: [[Tool Use Module]].
 - [[Hook Head Module]] — uses `load`, `save`
 - [[Hook Log Module]] — uses `read_all`, `stats_text`
 - [[HookPlace]] — uses `in_worktree`, `of`
-- [[Tool Use Module]] — uses `tool_use_hook`
 - [[Env Module]] — uses `legacy_launch`
 - [[Paths Module]] — uses `data_dir`
+- [[Proposal Review Module]] — uses `load_in`
 
 ## Used by
 

@@ -35,7 +35,7 @@ Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Find Card Module]], [
 - [[Repos Module (app)]] — uses `names_no_view`, `parse_repos`, `startup_command`
 - [[Connect Module]] — uses `asked`, `finish`
 - [[Toolbar Module]] — uses `search_hint`, `toolbar_fit`
-- [[cw-core]] — uses `APP_NAME`
+- [[cl-core]] — uses `APP_NAME`
 - [[Menus Module]] — uses `recent_menu_entries`
 - [[Render Module (app)]] — uses `window_title`
 

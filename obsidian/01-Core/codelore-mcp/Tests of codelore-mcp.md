@@ -18,7 +18,7 @@ The suite is one end-to-end test through a real process. It starts the built bin
 
 ## How it works
 
-The test creates two temporary folders. One is the data folder: `CODELORE_DATA_DIR` and `CODELORE_LOG_DIR` point into it, so the run reads and writes nothing of the developer's. The other is passed to `cw_core::env::remove_own_in`, which clears the project's own environment variables for the child, so no folder of this machine is moved or read.
+The test creates two temporary folders. One is the data folder: `CODELORE_DATA_DIR` and `CODELORE_LOG_DIR` point into it, so the run reads and writes nothing of the developer's. The other is passed to `cl_core::env::remove_own_in`, which clears the project's own environment variables for the child, so no folder of this machine is moved or read.
 
 The child's standard input and output are pipes and its standard error is discarded. The test writes JSON lines to the input and reads one line back. After it drops the input handle, it polls `try_wait` every 50 milliseconds. If the process is still alive after 30 seconds, the test kills it and fails.
 
@@ -31,10 +31,6 @@ Run it alone with `cargo test -p codelore-mcp --test stdin_eof`.
 ## Protects
 
 - [[Env Module]]
-- [[Key]]
-- [[Resolved]]
-- [[Settings]]
-- [[Settings Module (cw-core)]]
 
 ## Gotchas
 

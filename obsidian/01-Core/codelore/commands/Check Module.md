@@ -8,7 +8,7 @@ tags: [core, codelore, module]
 
 ## What it does
 
-`codelore check` runs every analysis in one go and turns the findings into a report that a CI system can read, then fails the build when findings reach a chosen severity. This module is the command's handler: it parses the options, calls the analysis in `cw-wiki`, writes the report and decides the exit result.
+`codelore check` runs every analysis in one go and turns the findings into a report that a CI system can read, then fails the build when findings reach a chosen severity. This module is the command's handler: it parses the options, calls the analysis in `cl-wiki`, writes the report and decides the exit result.
 
 ## Source
 

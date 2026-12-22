@@ -40,7 +40,7 @@ Two small helpers carry the rest: `field` gives a string under a key or an empty
 
 ## Depends on
 
-- [[cw-core]] — uses `CLAIM_MINUTES`, `VAULT_DIR`
+- [[cl-core]] — uses `CLAIM_MINUTES`, `VAULT_DIR`
 
 ## Used by
 

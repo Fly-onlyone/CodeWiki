@@ -16,18 +16,18 @@ This module is what an agent meets first when it connects to the CodeLore bridge
 
 ## How it works
 
-When an agent connects, `get_info` answers with the server's name, its version and the capability to list tools. It adds the instructions text. `instructions` takes the fixed text and swaps the skill name `using-codelore` for the one of the plugin that started the server. In a session started by the plugin from before the rename, `cw_core::env::legacy_launch` is true and the name becomes `using-codewiki`, the only skill that host has.
+When an agent connects, `get_info` answers with the server's name, its version and the capability to list tools. It adds the instructions text. `instructions` takes the fixed text and swaps the skill name `using-codelore` for the one of the plugin that started the server. In a session started by the plugin from before the rename, `cl_core::env::legacy_launch` is true and the name becomes `using-codewiki`, the only skill that host has.
 
 When the agent calls a tool, `call_tool` first copies the bridge and runs `screen` on the arguments in a blocking task. If `screen` returns text, that text is the answer and the call stops there. Otherwise the call goes to the router built by `tool_router`, which adds the project, code, quality, notes and review tool groups, and its result goes through `answered`.
 
 ## Items
 
 - `const INSTRUCTIONS: &str` — what the server tells an agent about its tools. The plugin-qualified name in it, the skill `using-codelore`, is CodeLore's: `instructions` gives the old plugin's for a launch under CodeWiki's names.
-- `pub(crate) fn instructions(legacy: bool) -> String` — the server's instructions for the plugin of this launch: the skill is `using-codelore`, or `using-codewiki` in a session the plugin of before the rename started (`legacy`, `cw_core::env::legacy_launch`), whose host has only that skill.
+- `pub(crate) fn instructions(legacy: bool) -> String` — the server's instructions for the plugin of this launch: the skill is `using-codelore`, or `using-codewiki` in a session the plugin of before the rename started (`legacy`, `cl_core::env::legacy_launch`), whose host has only that skill.
 
 ## Depends on
 
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 - [[Env Module]] — uses `plugin_name`
 
 ## Used by

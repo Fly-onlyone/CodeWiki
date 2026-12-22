@@ -19,7 +19,7 @@ sequenceDiagram
     participant p1 as Paths Module
     participant p2 as Hook Module
     participant p3 as Agents Module
-    participant p4 as cw-telemetry
+    participant p4 as cl-telemetry
     participant p5 as Logs Module
     participant p6 as Serve Module
     participant p7 as Commands Module (codelore)
@@ -47,7 +47,7 @@ sequenceDiagram
 1. It renames the data folders of the old CodeWiki name to CodeLore's, once, through `move_legacy_folders`. This comes before anything opens a file there.
 2. It parses the arguments with clap. A parse error of a `hook` command is swallowed and the exit status is 0, so a wrong argument never disturbs a coding agent.
 3. Three commands leave early. `hook` runs inside `catch_unwind` with a silent panic hook, and always exits with 0. `sentry-test` sends one test report. `agents` edits the list of folders closed to coding agents.
-4. Every other command sets up its log. The `serve` command starts `cw_telemetry::init` with the name `backend`, so only the backend sends error reports. A command prints warnings and errors only, through `init_console`.
+4. Every other command sets up its log. The `serve` command starts `cl_telemetry::init` with the name `backend`, so only the backend sends error reports. A command prints warnings and errors only, through `init_console`.
 5. The backend takes `serve::lock` and keeps it until `main` returns: one backend for each data folder.
 6. `commands::run` carries out the command. If the backend fails, the error goes to the log. Any other command prints `error:` and the last line of the error, in plain words, with exit status 1.
 
@@ -57,7 +57,7 @@ sequenceDiagram
 - [[Paths Module]]
 - [[Hook Module]]
 - [[Agents Module]]
-- [[cw-telemetry]]
+- [[cl-telemetry]]
 - [[Logs Module]]
 - [[Serve Module]]
 - [[Commands Module (codelore)]]

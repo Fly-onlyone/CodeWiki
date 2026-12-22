@@ -62,11 +62,11 @@ Submodules: [[Home Module]].
 - [[Doc Module]] — uses `Aside`, `Line`, `Row`, `code`
 - [[Doc]] — uses `Doc`, `actions`, `heading`, `headings`
 - [[Home Module]] — uses `HomeInput`, `home_has_search`, `home_matches`, `home_page`
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 - [[Find Module]] — uses `matches`
 - [[Review Module]] — uses `held_in`
+- [[Count]] — uses `Count`
 - [[Action]] — uses `Action`
-- [[Project]] — uses `Project`
 
 ## Used by
 

@@ -55,7 +55,7 @@ The command line is `codelore-app [--tray] [<folder> [<view>]]`. Flags may stand
 ## Depends on
 
 - [[Prefs Module]] — uses `read`, `write`
-- [[cw-core]] — uses `VAULT_DIR`
+- [[cl-core]] — uses `VAULT_DIR`
 - [[Vault Meta Module]] — uses `exists`
 - [[Selection]] — uses `retain`
 

@@ -28,7 +28,7 @@ On save, `save_edit` calls `restore_line_endings`. The editor works with `\n`. I
 
 ## Depends on
 
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 
 ## Used by
 

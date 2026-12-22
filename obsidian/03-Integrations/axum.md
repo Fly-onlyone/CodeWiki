@@ -4,7 +4,7 @@ tags: [integration]
 
 # axum
 
-> External crate `axum`, imported by 4 source files.
+> External crate `axum`, imported by 5 source files.
 
 ## What it does
 
@@ -12,14 +12,14 @@ axum is the web framework behind the CodeLore backend. It maps each HTTP route t
 
 ## Used for
 
-Imported by 4 source files. Main users:
+Imported by 5 source files. Main users:
 
-- [[cw-server]] — imports `Router`, `body::Body`, `http::Request`, `http::StatusCode`
-- [[Api Module]] — imports `Json`, `Router`, `body::Bytes`, `extract::DefaultBodyLimit` and 13 more
+- [[cl-server]] — imports `Router`, `body::Body`, `http::Request`, `http::StatusCode`
+- [[Api Module]] — imports `Json`, `Router`, `body::Body`, `body::Bytes` and 15 more
 
 ## Configuration
 
-- `crates/cw-server/Cargo.toml` — declares the dependency: version `0.8.9`, locked `0.8.9`
+- `crates/cl-server/Cargo.toml` — declares the dependency: version `0.8.9`, locked `0.8.9`
 
 ## Wire-up
 

@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-This module decides when the CodeLore app looks for a new release, and what the Version row of the settings page says about it. The download and install work is in [[cw-update]]. Here the app only keeps the state of the update, the user's on/off choice for the daily check, and the time of the last answer from GitHub.
+This module decides when the CodeLore app looks for a new release, and what the Version row of the settings page says about it. The download and install work is in [[cl-update]]. Here the app only keeps the state of the update, the user's on/off choice for the daily check, and the time of the last answer from GitHub.
 
 An installed app checks once a day unless the user turned it off. It checks at start, and because the app stays in the tray for weeks, it also asks every hour whether the day is over.
 
@@ -22,7 +22,7 @@ An installed app checks once a day unless the user turned it off. It checks at s
 
 `due` reads the stored time of the last answer through [[Prefs Module]] and passes it to `due_after`. `due_after` is true when no check ever ran, when a full day has passed, or when the stored time lies in the future.
 
-`check` is blocking. It asks GitHub through `cw_update::check` with the current version. If the answer is anything but `Unavailable`, it stores the time. `State::from_check` turns the answer into a `State`.
+`check` is blocking. It asks GitHub through `cl_update::check` with the current version. If the answer is anything but `Unavailable`, it stores the time. `State::from_check` turns the answer into a `State`.
 
 `auto_check` and `set_auto_check` read and write the on/off setting. Only the value "off" turns the check off; a missing value means on.
 
@@ -42,10 +42,10 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Prefs Module]] — uses `read`, `write`
 - [[Release Module]] — uses `Check`, `check`
-- [[cw-core]] — uses `VERSION`
-- [[cw-update]] — uses `api_base`
+- [[Prefs Module]] — uses `read`, `write`
+- [[cl-core]] — uses `VERSION`
+- [[cl-update]] — uses `api_base`
 - [[Release]] — uses `Release`
 
 ## Used by

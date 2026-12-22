@@ -8,7 +8,7 @@ tags: [core, codelore-app]
 
 ## What it does
 
-`codelore-app` is the Windows desktop app. It shows the wiki of a repository: notes, graphs, reports, settings and the review of proposals. It draws with GPUI and the `gpui-mui` controls. The app links none of the engine crates. Every fact comes from the CodeLore backend over HTTP, and the app starts that backend when it needs one. The one thing it does alone is update its own installation, through `cw-update`.
+`codelore-app` is the Windows desktop app. It shows the wiki of a repository: notes, graphs, reports, settings and the review of proposals. It draws with GPUI and the `gpui-mui` controls. The app links none of the engine crates. Every fact comes from the CodeLore backend over HTTP, and the app starts that backend when it needs one. The one thing it does alone is update its own installation, through `cl-update`.
 
 It stays in the tray when its window closes, and it can start with Windows. An installation that was updated from CodeWiki, as CodeLore was called, has its Windows entries moved to the new name when the app starts (the start at sign-in, the Start Menu shortcut, the notification identity and the Settings > Apps entry).
 
@@ -62,7 +62,7 @@ Modules:
 - [[Pages Module]] — the report pages: decisions, dead code, health, drift and the rest.
 - [[Palette Module]] — the command palette's entries and matching.
 - [[Panes Module]] — the two side panes: whether each is shown.
-- [[Prefs Module]] — small per-user settings, one value per file under `%APPDATA%\CodeLore` (`CodeLore-Dev` for a development build, `cw_core::paths::APP_FOLDER`).
+- [[Prefs Module]] — small per-user settings, one value per file under `%APPDATA%\CodeLore` (`CodeLore-Dev` for a development build, `cl_core::paths::APP_FOLDER`).
 - [[Reading Module]] — typography of the reading pane.
 - [[Ready Module]] — the lines the app writes to its log when a page has been drawn with its data.
 - [[Review Module]] — the review queue as the app keeps it: the pending proposals, which of them are selected, which opens after a decision, and what the user is told.
@@ -134,7 +134,7 @@ And 35 more items.
 
 ## Tested by
 
-535 tests inline in the crate's source files.
+536 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codelore-app

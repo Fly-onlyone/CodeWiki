@@ -20,7 +20,7 @@ A Mermaid diagram takes seconds to draw in a debug build, and the first one of a
 
 1. The view calls `lookup(source, palette, scale)` while it lays out a page. A finished diagram returns `Ready`, with a picture or with `None` when the source cannot be drawn.
 2. A missing one returns `Pending`. It is queued once; a second `lookup` while it is queued or running adds nothing. `Pending` carries the picture of the nearest other scale of the same diagram, if there is one, to show until the new one is there.
-3. The app calls `take_queued`, which moves every queued key to `running` and returns them. It draws them off the UI thread through [[cw-mermaid]].
+3. The app calls `take_queued`, which moves every queued key to `running` and returns them. It draws them off the UI thread through [[cl-mermaid]].
 4. Each result goes back with `store`, or with `fail` when the picture would not decode. `fail` lets the key be asked again, and after three failures stores it as a diagram that cannot be drawn.
 5. The next `lookup` finds it ready.
 
@@ -74,7 +74,7 @@ They hold these promises:
 - When the store is full, a new request empties it, a page with more diagrams than the limit still settles within a few rounds, and the pictures the page uses are not released.
 - The drawing scale follows the zoom and the display.
 
-What they leave unprotected: the code in the app that calls `take_queued`, `store`, `fail` and `take_released`. A key taken but never stored or failed stays running and is never queued again, and no test here shows that the app avoids this. Real drawing through [[cw-mermaid]] is not exercised.
+What they leave unprotected: the code in the app that calls `take_queued`, `store`, `fail` and `take_released`. A key taken but never stored or failed stays running and is never queued again, and no test here shows that the app avoids this. Real drawing through [[cl-mermaid]] is not exercised.
 
 ## Gotchas
 

@@ -53,7 +53,7 @@ Only a change of state acts: `set_efficiency_mode`, then `motion::refresh`. The 
 
 ## Depends on
 
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 - [[Motion Module]] — uses `refresh`
 - [[Win32 Module]] — uses `set_efficiency_mode`
 
@@ -79,7 +79,7 @@ Unprotected: everything that touches GPUI or Windows. No test checks `settle`, t
 
 ## Gotchas
 
-- Only the app process is throttled. A child it starts would inherit the idle priority, so the backend is started at normal priority by `cw_client`.
+- Only the app process is throttled. A child it starts would inherit the idle priority, so the backend is started at normal priority by `cl_client`.
 - `input` is called for every mouse move. It returns early while the window is in use, and the timer is not re-armed per move.
 - Observers hear a change only because it is written through `global_mut`. Setting the field another way would stay silent.
 - `tray` also wakes a hidden app, but only for a short while; a menu row chosen later than that runs at idle speed.

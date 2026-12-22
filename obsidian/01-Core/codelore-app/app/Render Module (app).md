@@ -35,8 +35,8 @@ The root gets the app's `shortcuts`. `root_keys` handles Escape, Up and Down for
 
 - [[Glass Module]] — uses `chrome`, `for_window`, `tinted`
 - [[Zoom Module]] — uses `indicator_shown`, `label`, `percent`
+- [[cl-core]] — uses `APP_NAME`
 - [[codelore-app]] — uses `AppView`
-- [[cw-core]] — uses `APP_NAME`
 - [[Icons Module]] — uses `LOGO`
 
 ## Used by

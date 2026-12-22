@@ -48,7 +48,7 @@ And 3 more private items with no comment.
 ## Used by
 
 - [[Library]] — from `Library`, `component`, `get`
-- [[cw-illustrate]] — from `check`
+- [[cl-illustrate]] — from `check`
 
 ## Tested by
 
@@ -65,7 +65,7 @@ cargo test -p codelore --test plugins
 
 The inline tests hold the language rules of the evaluator. A statement may refer forward to one defined later, starting from `root`. The ternary example of the specification gives its value. The specification's error codes (`unknown-component`, `missing-required`, `excess-args`, `type-mismatch`) are reported, and a bad component becomes null while its siblings still render. A missing root is handled with a warning when a statement calls the library's root component, and with an error when nothing fits. Expressions are computed and a field of a list is plucked as a column. Actions and cycles are refused, and signatures print for prompts.
 
-The plugin test suite touches this code only from the side. `picture_reference_follows_the_library` builds the picture library of `cw-illustrate`, which is a `Library` of this module, and checks that the reference given to agents (`pictures.md`) lists every component, tone and limit of that library, and that both `openui` examples in it pass `review` with no fault. So a change to how a `Library` is built or how `evaluate` judges a program can break those examples. The other plugin tests check manifests, hooks and skill wording, and say nothing about evaluation.
+The plugin test suite touches this code only from the side. `picture_reference_follows_the_library` builds the picture library of `cl-illustrate`, which is a `Library` of this module, and checks that the reference given to agents (`pictures.md`) lists every component, tone and limit of that library, and that both `openui` examples in it pass `review` with no fault. So a change to how a `Library` is built or how `evaluate` judges a program can break those examples. The other plugin tests check manifests, hooks and skill wording, and say nothing about evaluation.
 
 Left unprotected: the built-in list functions beyond what the expression test touches (`Min`, `Max`, `Avg`, `Round`, `Abs`, `Floor`, `Ceil`), short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
 

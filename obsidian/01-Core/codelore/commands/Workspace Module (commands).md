@@ -18,7 +18,7 @@ This module holds the `codelore` handlers of three commands that look across pro
 
 `contracts` opens the index of one repository and runs `contracts::scan`. It prints the provided routes (method, path, file and line) and the consumed paths, or JSON.
 
-`all_contracts` and `workspace` do not use one repository's index. They read the data folder, where the list of registered repositories lives, and call `cw_server::workspace`. `all_contracts` prints, for each repository, how many routes it provides and consumes, the repositories that could not be read, the matched calls with the repositories that answer them, the calls no repository answers, and the routes nothing calls. `workspace` prints each repository's name and path with its files, symbols, notes, pending proposals and stale flag, its top hotspots, an error line when the repository could not be read, and finally the external packages shared by repositories. With no repository it says that none is registered.
+`all_contracts` and `workspace` do not use one repository's index. They read the data folder, where the list of registered repositories lives, and call `cl_server::workspace`. `all_contracts` prints, for each repository, how many routes it provides and consumes, the repositories that could not be read, the matched calls with the repositories that answer them, the calls no repository answers, and the routes nothing calls. `workspace` prints each repository's name and path with its files, symbols, notes, pending proposals and stale flag, its top hotspots, an error line when the repository could not be read, and finally the external packages shared by repositories. With no repository it says that none is registered.
 
 ## Items
 
@@ -28,12 +28,12 @@ This module holds the `codelore` handlers of three commands that look across pro
 
 ## Depends on
 
-- [[Workspace Module (cw-server)]] — uses `workspace`, `workspace_contracts`
-- [[Commands Module (codelore)]] — uses `print_json`
+- [[Workspace Module (cl-server)]] — uses `workspace`, `workspace_contracts`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `data_dir`
 - [[Contracts Module]] — uses `scan`
 - [[Service Module]] — uses `open_index`
+- [[Commands Module (codelore)]] — uses `print_json`
 
 ## Used by
 

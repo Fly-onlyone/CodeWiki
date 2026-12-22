@@ -32,9 +32,9 @@ List filtering: `hide_repos` removes closed entries from the repository list and
 - `pub fn session_folders(cwd: &Path, project_dir: Option<&Path>) -> Vec<PathBuf>` — the folders the session works in: the working directory, plus `CLAUDE_PROJECT_DIR` when set, made absolute against the working directory so that a relative value cannot slip past the list.
 - [[RepoArg]] — A tool's `repo` argument: a folder path or a repository id or name.
 - `pub fn repo_arg(value: &str, cwd: &Path) -> RepoArg` — A path when it is absolute, starts with a drive (`D:secret`, which Windows reads against that drive's current folder), starts with `.`, or contains a separator; otherwise an id or name. A path is made absolute against `cwd`, so a value with a drive is never taken for an id or name.
-- `pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<String>` — the id or name to look up in `/v1/repos` for a `repo` argument, if any: an id or name as given, or the last component of a path that is not an existing folder. The backend falls back to that name when it cannot add the path (`cw-client`'s `repo_id`), so a missing path can still reach a listed repository. An existing folder needs no lookup.
+- `pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<String>` — the id or name to look up in `/v1/repos` for a `repo` argument, if any: an id or name as given, or the last component of a path that is not an existing folder. The backend falls back to that name when it cannot add the path (`cl-client`'s `repo_id`), so a missing path can still reach a listed repository. An existing folder needs no lookup.
 - `pub fn named<'a>(listing: &'a Value, name: &str) -> Vec<&'a Value>` — every `/v1/repos` entry that `name` names case-insensitively, when it is no id: one entry may be the project meant, more are ambiguous.
-- `pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value>` — the `/v1/repos` entry whose id equals `id_or_name` or whose name equals it case-insensitively (the rule of `cw-client`'s `repo_id`).
+- `pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value>` — the `/v1/repos` entry whose id equals `id_or_name` or whose name equals it case-insensitively (the rule of `cl-client`'s `repo_id`).
 - `pub fn find_by_path<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value>` — the `/v1/repos` entry whose folder is `path`. Folders are compared as they are on disk when they exist, and Windows ignores case, as the list of kept folders does; `path` must be absolute. Nothing is registered.
 - `fn existing(path: &Path) -> Option<&Path>` — the nearest folder at or above `path` that exists.
 - `pub fn listed_project<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value>` — the listed project a call for `path` reaches while agents may not add projects, in this order: the entry whose folder `path` is; for a folder that is not on this machine (a remote backend's), the entry of that name, as the registering call falls back to; the nearest listed folder above `path` when `path` is in the same checkout (the same git top level, or neither is a git repository). Nothing is registered and nothing is written.
@@ -54,7 +54,7 @@ And 5 more items.
 ## Depends on
 
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`, `refusal`
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Hook Briefed Module]] — uses `folder_key`
 - [[RepoArg]] — uses `RepoArg`

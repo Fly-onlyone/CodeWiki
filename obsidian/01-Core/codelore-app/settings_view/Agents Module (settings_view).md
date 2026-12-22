@@ -29,8 +29,8 @@ The list of kept folders is a file the app reads itself, so no backend is needed
 ## Depends on
 
 - [[Agents Off Module]] — uses `file`, `load`, `unreadable`
-- [[Settings Pages Module]] — uses `KeptFolder`
 - [[Paths Module]] — uses `data_dir`
+- [[Settings Pages Module]] — uses `KeptFolder`
 
 ## Used by
 

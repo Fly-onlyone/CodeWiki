@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Prefs Module
 
-> Small per-user settings, one value per file under `%APPDATA%\CodeLore` (`CodeLore-Dev` for a development build, `cw_core::paths::APP_FOLDER`).
+> Small per-user settings, one value per file under `%APPDATA%\CodeLore` (`CodeLore-Dev` for a development build, `cl_core::paths::APP_FOLDER`).
 
 ## What it does
 
@@ -16,13 +16,13 @@ This is the app's tiny settings store. Each setting is one text file named after
 
 ## How it works
 
-`dir` asks `cw_core::paths::roaming_dir` for the folder. That function builds it from the APPDATA variable and the app folder name, and the first call renames a folder left under the old CodeWiki name to the CodeLore name. `read`, `write` and `remove` each call `dir` and then a private twin (`read_in`, `write_in`, `remove_in`) that takes the folder as an argument. The twins exist so tests can use a temporary folder.
+`dir` asks `cl_core::paths::roaming_dir` for the folder. That function builds it from the APPDATA variable and the app folder name, and the first call renames a folder left under the old CodeWiki name to the CodeLore name. `read`, `write` and `remove` each call `dir` and then a private twin (`read_in`, `write_in`, `remove_in`) that takes the folder as an argument. The twins exist so tests can use a temporary folder.
 
 `write_in` creates the folder if needed, then writes the file name plus .txt. `read_in` trims the text and treats an empty result as not set. `remove_in` deletes the file.
 
 ## Items
 
-- `pub fn dir() -> Option<PathBuf>` — the settings directory, or `None` when the system does not say where application data goes. A folder left under the CodeWiki name is renamed on the first call (`cw_core::paths::roaming_dir`).
+- `pub fn dir() -> Option<PathBuf>` — the settings directory, or `None` when the system does not say where application data goes. A folder left under the CodeWiki name is renamed on the first call (`cl_core::paths::roaming_dir`).
 - `pub fn read(name: &str) -> Option<String>` — the value of the setting `name`, trimmed. `None` when it is not set or is empty.
 - `pub fn write(name: &str, value: &str)` — remember `value` for the setting `name`.
 - `pub fn remove(name: &str)` — forget the setting `name`. A setting that was never written is already forgotten.

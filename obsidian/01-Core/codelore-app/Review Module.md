@@ -58,10 +58,10 @@ And 15 more items.
 ## Depends on
 
 - [[Selection]] — uses `Selection`, `click`, `header`, `in_order`
-- [[cw-client]] — uses `DecideResult`
+- [[cl-client]] — uses `DecideResult`
+- [[Proposal Review Module]] — uses `Mode`
 - [[Status Module]] — uses `rises`
 - [[Toasts Module]] — uses `Notice`
-- [[Proposal Review Module]] — uses `Mode`
 
 ## Used by
 

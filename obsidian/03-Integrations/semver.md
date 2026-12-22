@@ -16,15 +16,15 @@ Imported by 3 source files. Main users:
 
 - [[Release Module]] — imports `Version`
 - [[Stage Module]] — imports `Version`
-- [[cw-update]] — imports `Version`
+- [[cl-update]] — imports `Version`
 
 ## Configuration
 
-- `crates/cw-client/Cargo.toml`, `crates/cw-update/Cargo.toml`, `crates/legacy-names/Cargo.toml` — declare the dependency: version `1.0.28`, locked `1.0.28`
+- `crates/cl-client/Cargo.toml`, `crates/cl-update/Cargo.toml`, `crates/legacy-names/Cargo.toml` — declare the dependency: version `1.0.28`, locked `1.0.28`
 
 ## Wire-up
 
-`cw-update` re-exports `Version` from its root, so other crates use `cw_update::Version`.
+`cl-update` re-exports `Version` from its root, so other crates use `cl_update::Version`.
 
 Three places use it.
 

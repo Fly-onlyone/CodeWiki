@@ -35,7 +35,7 @@ A call reaches the SDK in two steps. `call_tool` first runs `screen` on a blocki
 
 ## Auth mode
 
-The bridge itself does no sign-in. The stdio link is the trust boundary: whoever starts the program is the agent. Access control is a list of folders the owner keeps from coding agents, read from CodeLore's data folder on every call. The backend connection is found or started by `cw_client::Backend`.
+The bridge itself does no sign-in. The stdio link is the trust boundary: whoever starts the program is the agent. Access control is a list of folders the owner keeps from coding agents, read from CodeLore's data folder on every call. The backend connection is found or started by `cl_client::Backend`.
 
 ## Gotchas
 

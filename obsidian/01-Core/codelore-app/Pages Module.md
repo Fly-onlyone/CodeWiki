@@ -52,8 +52,8 @@ And 2 more private items with no comment.
 
 - [[Doc Module]] — uses `Line`, `chip`, `code`, `file`
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
-- [[cw-client]] — uses `replace`
-- [[cw-core]] — uses `COVERAGE_REPORTS`
+- [[cl-client]] — uses `replace`
+- [[cl-core]] — uses `COVERAGE_REPORTS`
 - [[Block]] — uses `Block`
 
 ## Used by

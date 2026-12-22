@@ -36,10 +36,10 @@ Declared as `pub enum Action`.
 ## Depends on
 
 - [[Proposal Review Module]] — uses `Mode`
+- [[Count]] — uses `Count`
 - [[MotionPref]] — uses `MotionPref`
 - [[Category]] — uses `Category`
 - [[FieldId]] — uses `FieldId`
-- [[Count]] — uses `Count`
 
 ## Used by
 

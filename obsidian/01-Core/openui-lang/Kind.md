@@ -44,7 +44,7 @@ cargo test -p codelore --test plugins
 
 No test is about `Kind` alone. The inline tests of the evaluator run components whose parameters have kinds. The error-code test shows that a wrongly typed value gives `type-mismatch` and that the component is dropped while the rest renders. The prompt-signature test shows the type words printed for kinds (`array`, `string`).
 
-The plugin test `picture_reference_follows_the_library` builds the picture library of `cw-illustrate`, whose parameters have kinds, and checks that the two `openui` examples in the picture reference pass the review. Those arguments must have the right kinds, so a wrong change to a kind could fail the examples. The rest of the plugin tests check manifests, hooks and skill wording and never touch kinds.
+The plugin test `picture_reference_follows_the_library` builds the picture library of `cl-illustrate`, whose parameters have kinds, and checks that the two `openui` examples in the picture reference pass the review. Those arguments must have the right kinds, so a wrong change to a kind could fail the examples. The rest of the plugin tests check manifests, hooks and skill wording and never touch kinds.
 
 Left unprotected: that `Text` takes a number, that `List` does not check its items, that `Any` takes everything, and that `Element` takes only a component. Each of these could change and a test might not notice.
 

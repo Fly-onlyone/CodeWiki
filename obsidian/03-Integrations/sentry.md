@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-Sentry is an error tracking service. The `sentry` crate sends it error reports, panics and request traces from the long-running programs: the app, the backend and the MCP bridge. All of it goes through the `cw-telemetry` crate, so the rest of the code does not set Sentry up by itself. Reports are off unless the environment or the user's choice turns them on.
+Sentry is an error tracking service. The `sentry` crate sends it error reports, panics and request traces from the long-running programs: the app, the backend and the MCP bridge. All of it goes through the `cl-telemetry` crate, so the rest of the code does not set Sentry up by itself. Reports are off unless the environment or the user's choice turns them on.
 
 ## Used for
 
@@ -17,11 +17,11 @@ Imported by 4 source files. Main users:
 - [[Api Module]] — imports `protocol::SpanStatus`
 - [[Group Module]] — imports `protocol::Event`
 - [[Scrub Module]] — imports `protocol::Breadcrumb`, `protocol::Context`, `protocol::DebugImage`, `protocol::Event` and 1 more
-- [[cw-telemetry]] — imports `integrations::log::LogFilter`, `integrations::log::RecordMapping`, `integrations::log::SentryLogger`, `integrations::log::breadcrumb_from_record` and 1 more
+- [[cl-telemetry]] — imports `integrations::log::LogFilter`, `integrations::log::RecordMapping`, `integrations::log::SentryLogger`, `integrations::log::breadcrumb_from_record` and 1 more
 
 ## Configuration
 
-- `crates/cw-telemetry/Cargo.toml` — declares the dependency: version `0.49.6`, locked `0.49.6`, features `backtrace`, `contexts`, `debug-images`, `log`, `panic`, `rustls`, `ureq`, without its default features
+- `crates/cl-telemetry/Cargo.toml` — declares the dependency: version `0.49.6`, locked `0.49.6`, features `backtrace`, `contexts`, `debug-images`, `log`, `panic`, `rustls`, `ureq`, without its default features
 
 ## Wire-up
 

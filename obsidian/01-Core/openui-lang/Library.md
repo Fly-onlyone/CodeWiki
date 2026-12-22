@@ -20,7 +20,7 @@ A `Library` lists the components an illustration may use. Each component has a n
 
 `get` looks up a component by name; the evaluator calls it for each call in the program. `signatures` writes one line per component, such as `Stat(label: string, value: string, trend?: string)`. A required parameter has no `?`.
 
-The root name is the fallback entry. When a program has no `root` statement, `evaluate` uses the first statement that calls this component. [[cw-illustrate]] builds the real library.
+The root name is the fallback entry. When a program has no `root` statement, `evaluate` uses the first statement that calls this component. [[cl-illustrate]] builds the real library.
 
 ## Items
 
@@ -42,7 +42,7 @@ Members:
 ## Used by
 
 - [[Eval Module]] — from `Evaluator`, `evaluate`
-- [[cw-illustrate]] — from `library`
+- [[cl-illustrate]] — from `library`
 
 ## Tested by
 
@@ -59,7 +59,7 @@ cargo test -p codelore --test plugins
 
 The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts (`Card(children: array, title?: string)`).
 
-The plugin test `picture_reference_follows_the_library` goes further: it takes the real library of [[cw-illustrate]] and requires the picture reference that agents read to list every component by name, every tone and every limit, and both examples in it to pass the review. So the prompt text and the checker cannot drift apart. The other plugin tests check manifests, hooks and skill wording and do not touch the library.
+The plugin test `picture_reference_follows_the_library` goes further: it takes the real library of [[cl-illustrate]] and requires the picture reference that agents read to list every component by name, every tone and every limit, and both examples in it to pass the review. So the prompt text and the checker cannot drift apart. The other plugin tests check manifests, hooks and skill wording and do not touch the library.
 
 Left unprotected: that signatures and names come out in alphabetical order, that adding a component with an existing name replaces the old one, and that required parameters must come first. No test names those.
 

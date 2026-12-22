@@ -78,7 +78,7 @@ What they leave unprotected: the app side. Nothing checks `mark_finds`, the find
 
 - Ranges are byte offsets into the exact string that was searched. Searching a different string, for example the markdown source instead of the rendered text, gives wrong highlights. The app searches the rendered text of the note's view.
 - A match that touches only part of a character's lower-case form widens to the whole character, so a one-letter query can highlight `İ` whole.
-- `word_start` does not match in the middle of a word, so "ore" does not find `cw-core`; a query with a separator does match anywhere.
+- `word_start` does not match in the middle of a word, so "ore" does not find `cl-core`; a query with a separator does match anywhere.
 - `Finder::label` shows nothing for an empty query, and also while the finder waits for a long note to be parsed. Only a real search with no hit says "No results".
 - `search_again` keeps the match number even when no match is left, so matches that come back reappear at the old number.
 - The find card covers the top of the note. `mark_finds` sets a reveal inset on the note's view (`FIND_REVEAL_INSET`, in the vendored `gpui-base`), so a revealed match stops below the card. If the card's size changes, the constant must follow.

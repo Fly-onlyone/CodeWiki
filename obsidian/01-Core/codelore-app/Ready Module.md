@@ -28,7 +28,7 @@ All lines go to the log under the target `page`. `stem` turns a vault path into 
 
 ## Items
 
-- `pub const TARGET: &str` — the log target of the lines. `cw_telemetry` leaves it out of the error reports, so a note's name stays on the machine.
+- `pub const TARGET: &str` — the log target of the lines. `cl_telemetry` leaves it out of the error reports, so a note's name stays on the machine.
 - `pub enum Kind` — the kind of a page, as its line names it.
 - `pub enum Fill` — what arrives after a page was drawn and changes it.
 - `pub struct Facts` — what the app holds of the data its pages are built from.

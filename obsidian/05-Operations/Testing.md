@@ -18,10 +18,12 @@ cargo test --workspace
 ```
 
 ```text
-Files with tests: 241
-Tests: 1981
+Files with tests: 242
+Tests: 1992
 Source files no test reaches: 22
 .github/scripts/upstream_check.py
+crates/cl-parse/src/c/references.rs
+crates/cl-parse/src/resolve/edges.rs
 crates/codelore-app/resources/windows_resource.rs
 crates/codelore-app/src/app/init.rs
 crates/codelore-mcp/src/tools/notes.rs
@@ -37,8 +39,6 @@ crates/codelore/src/commands/testing.rs
 crates/codelore/src/commands/vault.rs
 crates/codelore/src/commands/workspace.rs
 crates/codelore/src/main.rs
-crates/cw-parse/src/c/references.rs
-crates/cw-parse/src/resolve/edges.rs
 crates/legacy-names/src/bin/codewiki-app.rs
 crates/legacy-names/src/bin/codewiki-mcp.rs
 and 2 more
@@ -59,15 +59,15 @@ The repository has these kinds of tests.
 
 ## Depends on
 
+- [[Tests of cl-client]] — 1 test
+- [[Tests of cl-embed]] — 20 tests
+- [[Tests of cl-server]] — 6 tests
+- [[Tests of cl-server (api.rs)]] — 59 tests
+- [[Tests of cl-wiki]] — 115 tests
+- [[Tests of cl-wiki (pipeline.rs)]] — 132 tests
 - [[Tests of codelore]] — 43 tests
 - [[Tests of codelore (hook.rs)]] — 66 tests
 - [[Tests of codelore-mcp]] — 1 test
-- [[Tests of cw-client]] — 1 test
-- [[Tests of cw-embed]] — 20 tests
-- [[Tests of cw-server]] — 6 tests
-- [[Tests of cw-server (api.rs)]] — 59 tests
-- [[Tests of cw-wiki]] — 115 tests
-- [[Tests of cw-wiki (pipeline.rs)]] — 132 tests
 - [[Tests of legacy-names]] — 5 tests
 
 ## Gotchas

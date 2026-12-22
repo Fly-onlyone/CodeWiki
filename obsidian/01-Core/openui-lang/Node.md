@@ -8,7 +8,7 @@ tags: [core, openui-lang]
 
 ## What it does
 
-`Node` is a value in an evaluated illustration. It is `Null`, a bool, a number, text, a list, a map, or an `Element`, which is a named component with its props. The tree of `Node` values is what the evaluator hands to the renderer. The crate itself draws nothing: callers such as [[cw-illustrate]] and the [[Illustration Module]] walk the tree.
+`Node` is a value in an evaluated illustration. It is `Null`, a bool, a number, text, a list, a map, or an `Element`, which is a named component with its props. The tree of `Node` values is what the evaluator hands to the renderer. The crate itself draws nothing: callers such as [[cl-illustrate]] and the [[Illustration Module]] walk the tree.
 
 ## Source
 
@@ -41,7 +41,7 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[Eval Module]] — from `Document`, `binary`, `component`, `eval`
-- [[cw-illustrate]] — from `Props`, `element`, `review`, `text`
+- [[cl-illustrate]] — from `Props`, `element`, `review`, `text`
 - [[codelore-app]] — from `AppView`, `Page`, `open_note_as`
 - [[Illustration Module]] — from `Props`, `list_of`, `render`
 

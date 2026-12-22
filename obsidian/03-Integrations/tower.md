@@ -14,16 +14,16 @@ tags: [integration]
 
 Imported by 3 source files. Main users:
 
-- [[cw-server]] — imports `ServiceExt`
+- [[cl-server]] — imports `ServiceExt`
 - [[Api Module]] — imports `ServiceExt`
 
 ## Configuration
 
-- `crates/cw-server/Cargo.toml` — declares the dependency: version `0.5.3`, locked `0.5.3`, features `util`
+- `crates/cl-server/Cargo.toml` — declares the dependency: version `0.5.3`, locked `0.5.3`, features `util`
 
 ## Wire-up
 
-`crates/cw-server/Cargo.toml` enables the `util` feature, which holds `ServiceExt`. The API unit tests, the API integration tests and the embedding job tests import `tower::ServiceExt`. Each builds a request, clones the app router and awaits `oneshot(request)` to get the response. The server's own code does not import it.
+`crates/cl-server/Cargo.toml` enables the `util` feature, which holds `ServiceExt`. The API unit tests, the API integration tests and the embedding job tests import `tower::ServiceExt`. Each builds a request, clones the app router and awaits `oneshot(request)` to get the response. The server's own code does not import it.
 
 ## Auth mode
 

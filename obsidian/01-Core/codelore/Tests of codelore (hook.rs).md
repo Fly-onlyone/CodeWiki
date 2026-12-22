@@ -49,26 +49,10 @@ Run one test with `cargo test -p codelore --test hook <name>`.
 
 ## Protects
 
-- [[Actions Module]]
-- [[Commands Module]]
-- [[Discover Module]]
 - [[Env Module]]
 - [[Hash Module]]
-- [[Job]]
-- [[Key]]
-- [[Label]]
 - [[Platform Module]]
-- [[Pm Module]]
-- [[Resolved]]
 - [[Secret Module]]
-- [[Settings]]
-- [[Settings Module (cw-core)]]
-- [[Trigger]]
-- [[Unit]]
-- [[Units]]
-- [[Units Module]]
-- [[Workflow]]
-- [[Workflows Module]]
 
 ## Gotchas
 

@@ -31,7 +31,7 @@ This module holds the handlers of three `codelore` commands about the reasons be
 ## Depends on
 
 - [[Decisions Module]] — uses `create`, `list`, `why`
-- [[cw-core]] — uses `VAULT_DIR`
+- [[cl-core]] — uses `VAULT_DIR`
 - [[Error Module]] — uses `Result`
 - [[Agentdocs Module]] — uses `apply`
 - [[Service Module]] — uses `open_index`

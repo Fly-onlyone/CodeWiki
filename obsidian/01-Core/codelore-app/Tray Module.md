@@ -43,8 +43,8 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 
 ## Depends on
 
-- [[cw-core]] — uses `APP_NAME`, `VERSION`
-- [[cw-client]] — uses `replace`
+- [[cl-core]] — uses `APP_NAME`, `VERSION`
+- [[cl-client]] — uses `replace`
 - [[Status Module]] — uses `tooltip`
 - [[Win32 Module]] — uses `keep_open`
 

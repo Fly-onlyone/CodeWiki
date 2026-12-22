@@ -76,7 +76,7 @@ They hold these promises:
 - After `clamp`, a part of the diagram stays in view however far it was dragged. A diagram already in view is not moved, and a stage too small to hold anything changes nothing and does not panic.
 - `sharp_scale` never gives less than the note's scale.
 - `units` gives the same size in units whatever scale a picture was drawn at, also for a picture the renderer held to its pixel limit.
-- `png_size` reads the size from a real PNG that `cw_mermaid` draws, and returns nothing for a cut header, another format, an empty slice, or a zero size.
+- `png_size` reads the size from a real PNG that `cl_mermaid` draws, and returns nothing for a cut header, another format, an empty slice, or a zero size.
 
 What they leave unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw itself, and a tall diagram that overflows the stage on the other axis. Only the `fit` and `actual` placements are tried with a diagram that is wider than the stage. Two tests depend on the renderer, so a renderer change can fail them for a reason outside this module.
 

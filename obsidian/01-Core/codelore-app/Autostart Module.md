@@ -24,7 +24,7 @@ Windows has a second switch, "Startup apps" in its settings and the Task Manager
 
 The whole setting is one registry value, `CodeLore`, under the user's `Run` key. Its data is `command`: the quoted path of `codelore-app.exe` in the installation folder, then `--tray`. CodeWiki wrote a value named `CodeWiki` that names `codewiki-app.exe`; the program under the old name starts this one.
 
-Reading: `enabled` asks `installed_dir` in [[cw-update]] for the installation folder. A copy that is not installed has none, so `enabled` answers `None` and the settings page does not offer the switch. Otherwise `enabled_in` is true when `matches` accepts the new value or `matches_legacy` accepts the old one. Both compare ignoring case and outer spaces.
+Reading: `enabled` asks `installed_dir` in [[cl-update]] for the installation folder. A copy that is not installed has none, so `enabled` answers `None` and the settings page does not offer the switch. Otherwise `enabled_in` is true when `matches` accepts the new value or `matches_legacy` accepts the old one. Both compare ignoring case and outer spaces.
 
 Writing: `set(true)` writes `command`; `set(false)` calls `remove`, which does nothing when the value is absent. Either way CodeWiki's value is removed. Errors come back as text for the settings page to show.
 
@@ -57,7 +57,7 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[cw-update]] — uses `installed_dir`
+- [[cl-update]] — uses `installed_dir`
 
 ## Used by
 

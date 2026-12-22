@@ -50,11 +50,11 @@ Submodules: [[Agents Module (settings_view)]].
 - [[Connection Module]] — uses `Backoff`, `EMBED_CAP`, `EMBED_FIRST`, `Sequence`
 - [[FieldId]] — uses `ALL`, `FieldId`, `placeholder`, `secret`
 - [[codelore-app]] — uses `AppView`, `settings_field_event`
-- [[Settings Pages Module]] — uses `KeptFolder`, `Tested`
 - [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 - [[Auto Explain Module]] — uses `load`, `load_count`
 - [[Proposal Review Module]] — uses `Mode`, `load`
-- [[Doc Module]] — uses `Choice`
+- [[Settings Pages Module]] — uses `KeptFolder`, `Tested`
+- [[Agent Facts Module]] — uses `allowed`
 
 ## Used by
 

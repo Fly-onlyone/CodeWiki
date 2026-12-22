@@ -29,7 +29,7 @@ Then `embed_resource::compile_for` compiles the script for that one binary, with
 
 ## Depends on
 
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 
 ## Tested by
 

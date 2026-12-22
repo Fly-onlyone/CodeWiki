@@ -36,7 +36,7 @@ Submodules: [[Analysis Module]], [[Check Module]], [[Decisions Module (commands)
 - [[Testing Module]] — uses `coverage`, `impacted_tests`, `tests`
 - [[Workspace Module (commands)]] — uses `all_contracts`, `contracts`, `workspace`
 - [[Error]] — uses `external`, `io`
-- [[codelore]] — uses `Cli`
+- [[cl-core]] — uses `VAULT_DIR`
 
 ## Used by
 

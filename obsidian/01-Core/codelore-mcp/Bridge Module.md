@@ -46,10 +46,10 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 
 - [[Backend]] — uses `Backend`, `connect`, `is_remote`, `with_client`
 - [[Agents Off Module]] — uses `file`, `load`, `unreadable`
-- [[cw-client]] — uses `presence`, `retire`
-- [[cw-core]] — uses `MCP_CLIENT`
-- [[Guard Module]] — uses `hide_repos`
+- [[cl-client]] — uses `presence`, `retire`
+- [[cl-core]] — uses `MCP_CLIENT`
 - [[Paths Module]] — uses `data_dir`
+- [[Guard Module]] — uses `hide_repos`
 
 ## Used by
 

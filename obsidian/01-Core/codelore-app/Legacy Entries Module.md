@@ -37,7 +37,7 @@ Each step writes the new entry before it removes the old one. `Places` holds the
 - `const APPS_NAME: &str` — the name the setup program gives the Apps entry (`UninstallDisplayName`).
 - `const APPS_PUBLISHER: &str` — the publisher the setup program gives the Apps entry (`AppPublisher`).
 - `struct Places` — where the entries are: Windows' own places, or a test's.
-- `pub fn migrate_installed(install: &Path)` — move CodeWiki's entries of the installation in `install`, which this app runs from. Blocks: the shell's calls may take a moment. Call it once the recovery of a cut-short update is over (`cw_update::recover_and_clean`): undoing CodeWiki 0.10's swap puts `codelore-app.exe` back in the stage folder, and entries moved to it then would start nothing while CodeWiki's are gone. Nothing is moved unless `program_in_place`.
+- `pub fn migrate_installed(install: &Path)` — move CodeWiki's entries of the installation in `install`, which this app runs from. Blocks: the shell's calls may take a moment. Call it once the recovery of a cut-short update is over (`cl_update::recover_and_clean`): undoing CodeWiki 0.10's swap puts `codelore-app.exe` back in the stage folder, and entries moved to it then would start nothing while CodeWiki's are gone. Nothing is moved unless `program_in_place`.
 - `fn program_in_place(install: &Path) -> bool` — whether `codelore-app.exe`, which the moved entries start, is in `install`.
 - `fn migrate(install: &Path, places: &Places) -> Vec<Result<String, String>>` — move every entry in `places` for the installation in `install`. Returns what was done and what failed, one line each; nothing when there was nothing to do.
 - `fn icon_in_folder(icon: Option<&str>, dir: &Path) -> bool` — whether the identity's `IconUri`, as the registry holds it (not expanded), names a file directly inside `dir`, CodeWiki's data folder, which is how CodeWiki 0.10 wrote it. Another copy's names another folder; without a value there is no telling. Case does not matter.
@@ -53,11 +53,11 @@ And 2 more private items with no comment.
 ## Depends on
 
 - [[Win32 Module]] — uses `Shortcut`, `read_shortcut`, `write_shortcut`
-- [[cw-client]] — uses `replace`
-- [[cw-core]] — uses `DEV_BUILD`
-- [[Autostart Module]] — uses `migrate`
+- [[cl-client]] — uses `replace`
+- [[cl-core]] — uses `DEV_BUILD`
 - [[Paths Module]] — uses `legacy_data_dir`
 - [[Apps Entry Module]] — uses `APPS_ENTRY`
+- [[Autostart Module]] — uses `migrate`
 
 ## Used by
 
@@ -83,7 +83,7 @@ The tests leave unprotected the real Windows keys, the shell call that writes sh
 
 - An entry of another copy is left alone: a value or shortcut that starts a program elsewhere, or an Apps entry installed elsewhere.
 - The Apps key is opened and never created, because an install made by `install.cmd` has no such entry.
-- Call it only after `cw_update::recover_and_clean`. Undoing an update swap can put `codelore-app.exe` back in the stage folder, and entries moved then would start nothing.
+- Call it only after `cl_update::recover_and_clean`. Undoing an update swap can put `codelore-app.exe` back in the stage folder, and entries moved then would start nothing.
 - The call blocks while the shell reads and writes shortcuts.
 - A development build has its own identity name, `CodeWiki.App.Dev`.
 

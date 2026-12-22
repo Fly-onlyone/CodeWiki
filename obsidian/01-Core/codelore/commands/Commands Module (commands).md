@@ -20,7 +20,7 @@ Each handler opens the index with `service::open_index`.
 
 - `reindex` runs `service::reindex` and prints how many files, symbols and edges were indexed, plus how many files had syntax errors when any did.
 - `status` loads the vault metadata and counts proposals whose status is pending. It prints the repository path (without the Windows `\\?\` prefix), the numbers of indexed files, symbols and notes, pending proposals, the last indexed commit (or `none`), and whether the wiki is stale.
-- `search` calls `cw_wiki::semantic::search_with` with no embedder, so it matches by words alone and sends nothing to a model server. It passes the optional kind filter and the limit. It prints one line for each hit, or JSON when `--json` is given. Newlines in snippets become spaces.
+- `search` calls `cl_wiki::semantic::search_with` with no embedder, so it matches by words alone and sends nothing to a model server. It passes the optional kind filter and the limit. It prints one line for each hit, or JSON when `--json` is given. Newlines in snippets become spaces.
 - `symbol` prints up to 20 symbols whose name matches, with kind, file, line and signature.
 
 ## Items
@@ -34,7 +34,7 @@ Each handler opens the index with `service::open_index`.
 
 - [[Service Module]] — uses `is_stale`, `open_index`, `reindex`
 - [[Index]] — uses `files`, `find_symbols`, `symbols`
-- [[cw-client]] — uses `replace`
+- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `strip_verbatim`
 - [[Proposal Module]] — uses `list`

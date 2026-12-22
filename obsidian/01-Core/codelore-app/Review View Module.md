@@ -50,8 +50,8 @@ News: `take_proposal_counts` gets the status counts and, from a newer backend, t
 ## Depends on
 
 - [[Backend]] — uses `Backend`, `decide_proposals`
+- [[cl-client]] — uses `DecideResult`
 - [[codelore-app]] — uses `Page`
-- [[cw-client]] — uses `DecideResult`
 - [[Icons Module]] — uses `color`
 - [[Live Module]] — uses `review_empty_page`
 

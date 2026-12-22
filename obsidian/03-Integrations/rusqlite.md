@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`rusqlite` is the SQLite driver of the index. The index keeps every structural fact about a repository: files, symbols, edges between them, crates, search documents and embedding vectors. All of it sits in one SQLite database that only the `cw-index` crate touches. The `bundled` feature compiles SQLite into the program, so no system library is needed.
+`rusqlite` is the SQLite driver of the index. The index keeps every structural fact about a repository: files, symbols, edges between them, crates, search documents and embedding vectors. All of it sits in one SQLite database that only the `cl-index` crate touches. The `bundled` feature compiles SQLite into the program, so no system library is needed.
 
 ## Used for
 
@@ -20,7 +20,7 @@ Imported by 3 source files. Main users:
 
 ## Configuration
 
-- `crates/cw-index/Cargo.toml` — declares the dependency: version `0.43.0`, locked `0.43.0`, features `bundled`
+- `crates/cl-index/Cargo.toml` — declares the dependency: version `0.43.0`, locked `0.43.0`, features `bundled`
 
 ## Wire-up
 

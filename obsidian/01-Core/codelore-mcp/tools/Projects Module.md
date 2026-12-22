@@ -30,8 +30,8 @@ This module holds the MCP tools about CodeLore's list of projects and about all 
 ## Depends on
 
 - [[Guard Module]] — uses `find_by_path`, `find_repo`, `named`, `repo_arg`
-- [[Bridge Module]] — uses `text`, `visible_repos`
 - [[Agents Off Module]] — uses `blocking`, `repo_refusal`
+- [[Bridge Module]] — uses `text`, `visible_repos`
 - [[Backend]] — uses `Backend`, `delete`
 - [[Format Module]] — uses `field`
 

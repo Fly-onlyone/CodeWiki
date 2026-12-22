@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-Tree-sitter is the parser behind the structural index. It turns source text into a syntax tree, even when the file has errors. The `cw-parse` crate walks that tree to collect facts: symbols, calls, type mentions and imports. One extractor exists for each language: Rust, Python, TypeScript and JavaScript, Java, Kotlin, C#, Go, and C and C++. Each language needs its own grammar crate beside this one.
+Tree-sitter is the parser behind the structural index. It turns source text into a syntax tree, even when the file has errors. The `cl-parse` crate walks that tree to collect facts: symbols, calls, type mentions and imports. One extractor exists for each language: Rust, Python, TypeScript and JavaScript, Java, Kotlin, C#, Go, and C and C++. Each language needs its own grammar crate beside this one.
 
 ## Used for
 
@@ -25,7 +25,7 @@ Imported by 10 source files. Main users:
 
 ## Configuration
 
-- `crates/cw-parse/Cargo.toml` — declares the dependency: version `0.27.2`, locked `0.27.2`
+- `crates/cl-parse/Cargo.toml` — declares the dependency: version `0.27.2`, locked `0.27.2`
 
 ## Wire-up
 
@@ -50,7 +50,7 @@ No sign-in. Parsing is local and needs no network.
 - Signatures are cut at 300 characters.
 - Plain JavaScript is read with the TSX grammar, so it accepts JSX but also TypeScript-only syntax without complaint. Plain `.ts` files need the other grammar, because a `<T>value` cast is not valid TSX.
 - A grammar that cannot be loaded or a file that gives no tree is an error for that file only; the other extractors are not affected.
-- Each grammar is its own crate in `crates/cw-parse/Cargo.toml` (C, C#, C++, Go, Java, Kotlin, Python, Rust, TypeScript) with its own version, and all must work with `tree-sitter` 0.27.2. The manifest asks for C 0.24.2, C# 0.24.0, C++ 0.23.4, Go 0.25.0, Java 0.23.5, Kotlin (`kotlin-ng`) 1.1.0, Python 0.25.0, Rust 0.24.2 and TypeScript 0.23.2, and the lock file holds those same versions. Raise them together and rerun the extractor tests.
+- Each grammar is its own crate in `crates/cl-parse/Cargo.toml` (C, C#, C++, Go, Java, Kotlin, Python, Rust, TypeScript) with its own version, and all must work with `tree-sitter` 0.27.2. The manifest asks for C 0.24.2, C# 0.24.0, C++ 0.23.4, Go 0.25.0, Java 0.23.5, Kotlin (`kotlin-ng`) 1.1.0, Python 0.25.0, Rust 0.24.2 and TypeScript 0.23.2, and the lock file holds those same versions. Raise them together and rerun the extractor tests.
 - The Rust extractor skips the bodies of `mod tests`. It records the attribute `cfg(test)` (`CFG_TEST_ATTR`) on an item whose `cfg` names `test` and has no `not(`, such as `#[cfg(all(test, windows))]`. Without that mark, an item used only by tests would look unused. A feature named like `testing` does not count.
 
 ## See also

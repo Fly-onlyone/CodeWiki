@@ -44,7 +44,7 @@ And 10 more private items with no comment.
 
 - [[Eval Module]] — from `Evaluator`, `component`, `eval`, `evaluate`
 - [[openui-lang]] — from `json`, `main`
-- [[cw-illustrate]] — from `check`
+- [[cl-illustrate]] — from `check`
 - [[Node]] — from `display`
 
 ## Tested by

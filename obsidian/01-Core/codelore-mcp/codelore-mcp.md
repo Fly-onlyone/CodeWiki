@@ -22,7 +22,7 @@ Standard output carries the protocol, so nothing else may be printed there; diag
 `main` runs in four steps:
 
 1. `move_legacy_folders` renames data folders that a CodeWiki user still has under the old names, before anything opens a file in them.
-2. `init` from [[cw-telemetry]] starts logging for the "mcp" program.
+2. `init` from [[cl-telemetry]] starts logging for the "mcp" program.
 3. `Bridge::default().serve(stdio())` starts the MCP server on standard input and output.
 4. `service.waiting()` blocks until the host ends the connection.
 

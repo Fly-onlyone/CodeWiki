@@ -60,7 +60,7 @@ The tests are unit tests inside `crates/codelore-app/src/illustration.rs`. They 
 
 They hold these promises:
 
-- Every component of the picture library from `cw_illustrate` has a branch in `render`. The test compares the library's names with a list of the four drawn ones, so a component added to the library fails until the renderer learns it.
+- Every component of the picture library from `cl_illustrate` has a branch in `render`. The test compares the library's names with a list of the four drawn ones, so a component added to the library fails until the renderer learns it.
 - A callout without a tone, or with `info`, is information. `warning` and `success` map to their tones, and `danger` maps to the error tone.
 - A full row of boxes, with the room of an arrow after each, fits the note's reading column.
 - `rows` spreads the boxes evenly over as few rows as allowed: four boxes make two rows of two, never three and one. For every flow length up to the maximum the rows add up to the box count and none holds more than the row limit.
@@ -69,7 +69,7 @@ What they leave unprotected: the look of a picture. No test renders a step, an a
 
 ## Gotchas
 
-- `render` matches on component names. A component added to `cw_illustrate::library` needs a branch here, and a test fails until it has one.
+- `render` matches on component names. A component added to `cl_illustrate::library` needs a branch here, and a test fails until it has one.
 - The tone `danger` maps to the app's `Error` tone. A missing or unknown tone is information.
 - A row of three boxes, with their arrow rooms, must fit the note's reading column. A test checks this against the column width. Raise `STEP_MIN` or `ROW_STEPS` and it fails.
 - Empty or whitespace-only text is treated as absent, so a blank step text draws no line.

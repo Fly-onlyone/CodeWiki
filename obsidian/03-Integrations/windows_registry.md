@@ -21,7 +21,7 @@ Imported by 4 source files. Main users:
 
 ## Configuration
 
-- `crates/codelore-app/Cargo.toml`, `crates/cw-update/Cargo.toml` — declare the dependency: version `0.6`, locked `0.6.1`
+- `crates/cl-update/Cargo.toml`, `crates/codelore-app/Cargo.toml` — declare the dependency: version `0.6`, locked `0.6.1`
 
 ## Wire-up
 

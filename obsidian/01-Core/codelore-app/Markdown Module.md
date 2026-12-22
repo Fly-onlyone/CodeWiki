@@ -48,8 +48,8 @@ The text view keeps the parser it got with the page's first nonce, so every late
 
 ## Depends on
 
+- [[cl-client]] — uses `encode`
 - [[codelore-app]] — uses `note_label`
-- [[cw-client]] — uses `encode`
 - [[Connect Module]] — uses `finish`
 
 ## Used by

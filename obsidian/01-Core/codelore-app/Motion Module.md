@@ -20,7 +20,7 @@ Animations need no check of their own. Under reduced motion a one-shot animation
 
 `main` calls `init` right after `gpui_kit::init`, which is what reads the Windows setting. `init` records what Windows said (`system_reduces`) in a global `State`. It then reads the saved choice from the preferences, with `MotionPref::parse`. A missing or unknown value means "follow Windows". It then calls `refresh`.
 
-`refresh` sets `set_reduce_motion` on the app. Motion is held still when the choice says so (`MotionPref::reduces`), or when the app is idle (`efficiency::is_idle`), where nobody sees animations. [[Efficiency Module]] calls `refresh` each time the app turns idle or wakes. The exception is a process started with `CODELORE_BACKDROP_DRIFT` set (the old name `CODEWIKI_BACKDROP_DRIFT` is read too, through `cw_core::env`): a capture taken without the focus turns idle after a while, and it needs the motion. The variable is read once.
+`refresh` sets `set_reduce_motion` on the app. Motion is held still when the choice says so (`MotionPref::reduces`), or when the app is idle (`efficiency::is_idle`), where nobody sees animations. [[Efficiency Module]] calls `refresh` each time the app turns idle or wakes. The exception is a process started with `CODELORE_BACKDROP_DRIFT` set (the old name `CODEWIKI_BACKDROP_DRIFT` is read too, through `cl_core::env`): a capture taken without the focus turns idle after a while, and it needs the motion. The variable is read once.
 
 `current` returns the choice, for the settings page. `set` does the same steps for a new choice and also writes it with `prefs::write`. It is called from `run_action` (settings page) and `run_command` (palette).
 
@@ -39,8 +39,8 @@ And 1 more private item with no comment.
 
 - [[MotionPref]] — uses `MotionPref`, `key`, `parse`, `reduces`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Efficiency Module]] — uses `is_idle`
 - [[Env Module]] — uses `var_os`
+- [[Efficiency Module]] — uses `is_idle`
 
 ## Used by
 

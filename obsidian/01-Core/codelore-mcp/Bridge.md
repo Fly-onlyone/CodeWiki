@@ -38,9 +38,9 @@ Members:
 - [[Bridge Module]] — uses `connected`, `failed`, `listed_folders`, `open_off`
 - [[Agents Off Module]] — uses `blocking`, `file`, `load`, `repo_refusal`
 - [[Backend]] — uses `Backend`, `repo_id`
-- [[Format Module]] — uses `field`
 - [[Agent Projects Module]] — uses `open_allowed`
 - [[Paths Module]] — uses `data_dir`
+- [[Format Module]] — uses `field`
 - [[ClaimIds]] — uses `ClaimIds`
 
 ## Used by

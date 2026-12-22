@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde_json
 
-> External crate `serde_json`, imported by 45 source files.
+> External crate `serde_json`, imported by 46 source files.
 
 ## What it does
 
@@ -12,21 +12,21 @@ tags: [integration]
 
 ## Used for
 
-Imported by 45 source files. Main users:
+Imported by 46 source files. Main users:
 
 - [[Live Module]] — imports `Value`, `json`
 - [[Review Module]] — imports `Value`, `json`
 - [[Settings Pages Module]] — imports `Value`, `json`
 - [[Tools Module]] — imports `Value`, `json`
-- [[cw-embed]] — imports `Value`, `json`
-- [[cw-server]] — imports `Value`, `json`
+- [[cl-embed]] — imports `Value`, `json`
+- [[cl-server]] — imports `Value`, `json`
 - [[Activity Module]] — imports `Value`, `json`
 - [[Api Module]] — imports `Value`, `json`
 
 ## Configuration
 
-- `crates/codelore-app/Cargo.toml`, `crates/codelore-mcp/Cargo.toml`, `crates/codelore/Cargo.toml`, and 8 more — declare the dependency: version `1`, locked `1.0.157`
-- `crates/cw-core/Cargo.toml` — declares the dependency: version `1.0.154`, locked `1.0.157`
+- `crates/cl-client/Cargo.toml`, `crates/cl-embed/Cargo.toml`, `crates/cl-index/Cargo.toml`, and 8 more — declare the dependency: version `1`, locked `1.0.157`
+- `crates/cl-core/Cargo.toml` — declares the dependency: version `1.0.154`, locked `1.0.157`
 
 ## Wire-up
 

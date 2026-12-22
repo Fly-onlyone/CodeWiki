@@ -132,6 +132,21 @@ fn the_keys_come_back_to_the_app_once_home_is_left() {
 }
 
 #[test]
+fn homes_field_takes_the_keys_also_when_it_comes_after_the_page() {
+    use super::HomeOpening::{Asked, Over, Waits};
+    // Opened from another page, whatever had the focus there.
+    assert!(Asked.moves_focus(false, false));
+    // A start opened Home before the projects were read; nothing was touched.
+    assert!(Waits.moves_focus(false, true));
+    // Meanwhile the palette or a menu took the focus from the app.
+    assert!(!Asked.moves_focus(true, false));
+    assert!(!Waits.moves_focus(true, false));
+    assert!(!Waits.moves_focus(false, false));
+    // The field had its turn: the focus is the user's.
+    assert!(!Over.moves_focus(false, true));
+}
+
+#[test]
 fn a_focus_on_nothing_drawn_waits_for_its_field_before_the_app_takes_it() {
     use super::{Adrift, FRAMES_ADRIFT, focus_adrift};
     // Home was opened: its search field has the focus and is drawn in the

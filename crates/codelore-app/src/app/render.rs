@@ -240,19 +240,27 @@ impl AppView {
         if focus_leaves_home(matches!(self.page, Page::Home), home_search_focused) {
             window.focus(&self.focus, cx);
         }
-        if std::mem::take(&mut self.home_search_pending) && matches!(self.page, Page::Home) {
-            let focus = !self.palette_open;
+        if self.home_opening != HomeOpening::Over {
             let shown = self.home_shows_search();
-            self.home_search.update(cx, |input, cx| {
-                input.set_value("", window, cx);
-                if focus && shown {
-                    input.focus(window, cx);
-                }
-            });
-            // Home without its search field, as on a first start: the focus
-            // goes to the app, or it would be on a field that is not drawn
-            // and no shortcut would run until a click.
-            if focus && !shown {
+            let free = self
+                .home_opening
+                .moves_focus(self.palette_open, self.focus.is_focused(window));
+            self.home_opening = if shown {
+                HomeOpening::Over
+            } else {
+                HomeOpening::Waits
+            };
+            if shown {
+                self.home_search.update(cx, |input, cx| {
+                    input.set_value("", window, cx);
+                    if free {
+                        input.focus(window, cx);
+                    }
+                });
+            } else if free {
+                // Without its field, as on a first start: the focus goes to
+                // the app, or it would be on a field that is not drawn and
+                // no shortcut would run until a click.
                 window.focus(&self.focus, cx);
             }
         }

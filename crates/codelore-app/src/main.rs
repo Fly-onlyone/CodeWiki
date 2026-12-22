@@ -553,6 +553,8 @@ struct AppView {
     /// What has the focus and was not drawn in the last frame, and for how
     /// many more frames it may stay so (`tabs::focus_adrift`).
     focus_adrift: Option<(FocusHandle, u8)>,
+    /// What had the focus and was drawn, as last seen before a frame.
+    focus_drawn: Option<FocusHandle>,
     theme_menu_open: bool,
     /// The row of the theme menu that the keys act on.
     theme_menu_highlight: usize,
@@ -644,9 +646,9 @@ struct AppView {
     home_highlight: usize,
     /// What Home's page draws its search field with.
     home_search_slot: Rc<doc_view::SearchSlot>,
-    /// Home was just opened: on the next frame, which has the window, its
+    /// Whether Home was just opened: on a frame, which has the window, its
     /// search is emptied and takes the focus.
-    home_search_pending: bool,
+    home_opening: HomeOpening,
     /// The toolbar's Open recent menu: whether it is open, the row the keys
     /// act on, the focus it holds while open, and where its button is.
     recent_menu_open: bool,

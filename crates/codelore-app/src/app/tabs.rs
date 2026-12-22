@@ -95,7 +95,11 @@ impl AppView {
             self.settings.disarm_review();
         }
         // Home opens ready to type in its search, with nothing in it.
-        self.home_search_pending = matches!(self.page, Page::Home);
+        self.home_opening = if matches!(self.page, Page::Home) {
+            HomeOpening::Asked
+        } else {
+            HomeOpening::Over
+        };
         self.home_highlight = 0;
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
@@ -119,7 +123,11 @@ impl AppView {
     pub(crate) fn focus_lost(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match window.focused(cx) {
             Some(held) => {
-                self.focus_adrift = Some((held, FRAMES_ADRIFT));
+                // What was drawn until now left with its page; what never was
+                // is on its way.
+                let left = self.focus_drawn.as_ref() == Some(&held);
+                let frames = if left { FRAMES_LEFT } else { FRAMES_ADRIFT };
+                self.focus_adrift = Some((held, frames));
                 doc_view::notify_after_draw(cx.entity_id(), cx);
             }
             None => window.focus(&self.focus, cx),
@@ -129,6 +137,10 @@ impl AppView {
     /// Look again at a focus that was on nothing drawn, before a frame: the
     /// app takes it once its frames are over ([`focus_adrift`]).
     pub(crate) fn follow_adrift_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_drawn = window
+            .focused(cx)
+            .filter(|held| held.is_rendered(window))
+            .or(self.focus_drawn.take());
         let Some((held, frames)) = self.focus_adrift.take() else {
             return;
         };
@@ -341,11 +353,42 @@ pub(crate) fn focus_leaves_home(on_home: bool, home_search_focused: bool) -> boo
     !on_home && home_search_focused
 }
 
+/// Home on its way to be ready to type in: its search field takes the focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HomeOpening {
+    /// Home was opened and no frame of it drawn yet.
+    Asked,
+    /// Home shows no search field yet: a start opens Home before the projects
+    /// are read. The field takes the focus when it comes, unless something
+    /// else took it from the app meanwhile.
+    Waits,
+    /// The field has had its turn, or another page is on show.
+    Over,
+}
+
+impl HomeOpening {
+    /// Whether this frame may move the focus, to the search field or, without
+    /// one, to the app: not away from the palette, and later not away from
+    /// anything the user turned to while the field was on its way.
+    pub(crate) fn moves_focus(self, palette_open: bool, app_has_focus: bool) -> bool {
+        match self {
+            Self::Asked => !palette_open,
+            Self::Waits => app_has_focus,
+            Self::Over => false,
+        }
+    }
+}
+
 /// For how many frames what has the focus may stay undrawn. A field takes the
 /// focus in the frame that opens it and is drawn a frame or two later: the
 /// page is laid out first and drawn by a view of its own, and the sidebar's
 /// filter slides in from nothing.
 pub(crate) const FRAMES_ADRIFT: u8 = 8;
+
+/// The same for what was drawn until now: one more frame, for a page that is
+/// drawn again. A shortcut pressed right after Enter on a link got lost in a
+/// longer one.
+pub(crate) const FRAMES_LEFT: u8 = 1;
 
 /// What becomes of a focus that was on nothing drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -23,7 +23,7 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | A repository with no coverage report, no tests, no wiki yet, an empty list | 0.9.0 `0ca8e55` (red banner on an empty Coverage page); 0.5.0 `04d3137` | Open every page on a repo with nothing computed; no red banner | CV1 |
 | Example paths and private items in notes read as dead code | 0.2.0 `b56820d`, `0cf9a81`; 0.8.0 `d41317d`, `15786d5`; 0.9.0 `b222974`, `76d85d3`; after 0.9.0 `50ab919` (a quoted example note path) | A note that quotes `src/gone.rs` or a fixture's `01-Core/x/Y.md` as an example; Code health must not flag it | none |
 | A note, file or folder deleted or moved outside the app | 0.9.0 `2f3a124`, `c127ea1`, `548db2f`, `3851f74`; 0.3.0 `512307e` | Delete a source file and a note file while the app is open; click its row; no server error | HM1, HM2 (folders) |
-| Worktrees of one repository | 0.6.0 `7efff7e`, `f4dae3c`, `2b49fb3`; 0.4.0 `c4ed5d6`; 0.9.0 `640bc48` | `git worktree add` inside and beside the checkout; Home, search and the hook stay right | WK1, EH6 |
+| Worktrees of one repository | 0.6.0 `7efff7e`, `f4dae3c`, `2b49fb3`; 0.4.0 `c4ed5d6`; 0.9.0 `640bc48`; after 0.11.0 `8069f60f` (a worktree under `.claude\worktrees` was indexed as a second copy and doubled the wiki), `c581da91` (a worktree that is the only copy of its code stays) | `git worktree add` inside and beside the checkout; Home, search and the hook stay right; a sync names nothing of a worktree inside the checkout | WK1, WK2, EH6 |
 
 ### Data: versions of the wiki
 
@@ -55,7 +55,7 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | Tab order and type-ahead | 0.1.0 `e610298`; 0.9.0 `3c41cfb`, `a0b4240`, `0d53c38` | Tab through every page; the close button of a tab is not a stop | none |
 | Right-click, press on the title bar, hover then open a menu | 0.5.0 `da402a1`; 0.8.1 `431a6cf`, `7bdc8cb` | Right-click a row then left-click elsewhere; press on the title bar and drag; hover Open recent, open it | HM3, HM4 |
 | Find card: Escape, scroll above the start, position | 0.9.0 `986dce5`, `ee097ca`, `f05ae1f` | Find with a match at the first line and the last; Escape twice; resize while open | FB1, GS9 |
-| Many writers at once: note-writer agents, claims, one submit that names several files | 0.4.0 `414a5e8`, `5e2d371`, `8179805`; 0.9.0 `4b09bbf`, `0a4d116`, `b97d4cc` | Two agents list, claim and submit overlapping notes; no note stays waiting or claimed | EH, AE2 |
+| Many writers at once: note-writer agents, claims, one submit that names several files | 0.4.0 `414a5e8`, `5e2d371`, `8179805`; 0.9.0 `4b09bbf`, `0a4d116`, `b97d4cc`; after 0.11.0 `944c39a0`, `376b7cfd` (GitHub issue 36: the lookup before every tool call waited behind every submitted note, and clients took the backend for dead) | Two agents list, claim and submit overlapping notes; no note stays waiting or claimed. 32 writers on a wiki of several hundred waiting notes (`guest\writer-load.ps1`): no connection error or 5xx, the project lookup stays quick, the app keeps its backend | EH, AE2, MW1 |
 | A client that leaves before its answer | 0.8.1 `3477147`; 0.4.0 `777dd03` | Start the MCP bridge, close its input at once; no error report, only a warning | ER1, ER9 |
 | A sync that someone else starts while the app shows the repository: an agent through the MCP bridge, `codelore update` on the command line, a `git pull` that brings `obsidian\` | after 0.9.1 `dc9285b`, `5c952f8` (the sidebar offered 334 removed notes for three hours; each click said "not found") | With the app open on a repo, delete a workflow file and sync from the command line, then delete another and sync through the bridge; within 10 seconds the sidebar and the palette no longer offer either note | SY1 (bridge), SY2 (command line) |
 | A file deleted while a sync reads the repository | after 0.9.1 `323e1ad`, Sentry CODEWIKI-Q (the update failed with an I/O error on the deleted file) | Start a sync of a large repo and delete files it listed while it runs; the sync ends and their notes go | SC2 |
@@ -117,7 +117,7 @@ copies `cl-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 foun
 | Workflow files with here-documents, subshells, empty names | no |
 | Module cycles and glob re-exports | no |
 | Note with 30 diagrams, with a diagram of 5000 nodes | no |
-| A worktree beside and inside the checkout | yes (WK1) |
+| A worktree beside and inside the checkout | yes (WK1; WK2 writes one as files, without git) |
 | Three plain workflow files, one deleted, then synced by the bridge or the command line (SY1, SY2: `$syFixtureText`) | yes |
 | A repository whose scan takes long, with a last folder deleted while it reads, or its files replaced by folders of their names (SC2, SC3: `guest\scan-race.ps1`, sizes at the top of the case) | yes |
 

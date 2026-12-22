@@ -3,9 +3,11 @@
 # with CODEWIKI_UPDATE_URL=http://localhost:<port>: the update of CodeWiki 0.10.x
 # reads only that name (CodeLore reads CODELORE_UPDATE_URL first, then this one).
 #
-# It serves the CodeWiki-named copy of the package, CodeWiki-<version>-windows-x64.zip,
-# because that is the file the old in-app updater asks for; the CodeLore-named zip is
-# not looked for. package.ps1 writes the copy beside the CodeLore zip with the same bytes.
+# It serves every package in the folder, each with its .sha256 file, as the assets of one
+# release. For the old in-app updater of CodeWiki 0.10.x (cases U2, RB1) the folder holds only
+# the CodeWiki-named copy, CodeWiki-<version>-windows-x64.zip, the file that updater asks for.
+# For CodeLore's updater (case U4) it holds CodeLore-<version>-windows-x64.zip and that copy, as
+# a published release does. package.ps1 writes the copy beside the CodeLore zip with the same bytes.
 #
 # It answers three things:
 #   /repos/<owner>/<repo>/releases/latest   the release, as GitHub describes one
@@ -13,31 +15,31 @@
 #   /stop                                   ends the server
 # Every request is written to requests.log beside the package.
 param(
-    # Folder with CodeWiki-<version>-windows-x64.zip (the bridge copy) and its .sha256 file.
+    # Folder with CodeLore- and/or CodeWiki-<version>-windows-x64.zip and their .sha256 files.
     [Parameter(Mandatory)][string]$Folder,
     [int]$Port = 8765
 )
 $ErrorActionPreference = "Stop"
-$zip = Get-ChildItem $Folder -Filter "CodeWiki-*-windows-x64.zip" | Select-Object -First 1
-if (-not $zip) { throw "no package in $Folder" }
-if ($zip.Name -notmatch '^CodeWiki-(.+)-windows-x64\.zip$') { throw "cannot read the version from $($zip.Name)" }
+$zips = @(Get-ChildItem $Folder -Filter "Code*-windows-x64.zip" | Where-Object { $_.Name -match '^Code(Lore|Wiki)-.+-windows-x64\.zip$' } | Sort-Object Name)
+if (-not $zips) { throw "no package in $Folder" }
+if ($zips[0].Name -notmatch '^Code(?:Lore|Wiki)-(.+)-windows-x64\.zip$') { throw "cannot read the version from $($zips[0].Name)" }
 $version = $Matches[1]
 $base = "http://localhost:$Port"
 $log = Join-Path $Folder "requests.log"
+$assets = [object[]]@(foreach ($zip in $zips) {
+        foreach ($name in $zip.Name, "$($zip.Name).sha256") { [ordered]@{ name = $name; browser_download_url = "$base/download/$name" } }
+    })
 $release = [ordered]@{
     tag_name   = "v$version"
     draft      = $false
     prerelease = $false
-    assets     = @(
-        [ordered]@{ name = $zip.Name; browser_download_url = "$base/download/$($zip.Name)" }
-        [ordered]@{ name = "$($zip.Name).sha256"; browser_download_url = "$base/download/$($zip.Name).sha256" }
-    )
+    assets     = $assets
 } | ConvertTo-Json -Depth 4
 
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("$base/")
 $listener.Start()
-Add-Content $log "$(Get-Date -Format o) listening on $base, serving $($zip.Name)"
+Add-Content $log "$(Get-Date -Format o) listening on $base, serving $(($zips | ForEach-Object { $_.Name }) -join ', ')"
 try {
     while ($listener.IsListening) {
         $context = $listener.GetContext()

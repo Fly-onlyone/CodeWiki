@@ -24,14 +24,21 @@
 # The rename cases are RB1 to RB5 (old install updated by its own updater, by the
 # new setup, a fresh install, an old wiki, CODEWIKI_LOG) and BK1 to BK3 (a backend
 # that hangs, one that hangs for good, Quit); each says what it expects.
+# CodeLore over CodeLore: U4 installs the previous release under the new names
+# (-PreviousZip, CodeLore-<version>-windows-x64.zip) and has its own updater bring
+# it to the package under test. MW1 (32 note writers at once, GitHub issue 36;
+# guest\writer-load.ps1) and WK2 (a git worktree inside the repository is no
+# second copy) are the cases for what 0.11.0 shipped wrong.
 # Besides -Zip the run looks for CodeWiki-<version>-windows-x64.zip beside it, the
 # byte-identical copy that the old in-app updater asks for (package.ps1 writes
 # it); the stand-in update server of U2 and RB1 serves that copy.
 #
-# -PreviousPackage is the other way round: -Zip is a CodeWiki 0.10.x package
-# (CodeWiki-0.10.0-windows-x64.zip), and the run drives it by its old names from the
-# start (Use-OldNames) for the few cases that must FAIL on the release before and pass
-# on the candidate: SC4, BK1 and BK2. See the parameter.
+# -PreviousPackage is the other way round: -Zip is the previous release, and the run
+# makes only the few cases that must FAIL on it and pass on the candidate. A
+# CodeWiki 0.10.x package (CodeWiki-0.10.0-windows-x64.zip) is driven by its old names
+# from the start (Use-OldNames): SC4, BK1 and BK2. A CodeLore package
+# (CodeLore-0.11.0-windows-x64.zip) is driven by CodeLore's names: MW1 and WK2.
+# See the parameter.
 param(
     [string]$VmName = "Software Tester",
     # Package to test. Default: the newest CodeLore-*-windows-x64.zip in dist\
@@ -58,6 +65,13 @@ param(
     # inside the guest (guest\update-server.ps1) under the name the old updater
     # asks for, CodeWiki-<version>-windows-x64.zip; U3 and RB1 build on it.
     [string]$OldZip,
+    # The package of the previous release under the new names
+    # (CodeLore-0.11.0-windows-x64.zip). With it, case U4 installs that version as
+    # README says and has its own updater bring it to the package under test, which
+    # the same stand-in serves under CodeLore-<version>-windows-x64.zip (and, as a
+    # published release does, under the CodeWiki name beside it). The package under
+    # test must be a later version. Without it U4 is skipped with a note.
+    [string]$PreviousZip,
     # The setup program of the older version (CodeWiki-<previous>-windows-x64-setup.exe)
     # that case RB2 installs before it runs the new setup over it. Default: the one
     # beside -OldZip, named for the same version, else the newest
@@ -69,19 +83,23 @@ param(
     # same version, else the newest in that folder. Without one, those cases
     # do not run; a release run always gives it.
     [string]$Setup,
-    # With -OldZip: let the older version ask the real GitHub instead of the
-    # stand-in. For the run after a release, with the published package as -Zip.
+    # With -OldZip or -PreviousZip: let the older version (U2, U4) ask the real
+    # GitHub instead of the stand-in. For the run after a release, with the
+    # published package as -Zip.
     [switch]$RealRelease,
-    # The package under test (-Zip, required) is the PREVIOUS release, a CodeWiki 0.10.x
-    # package with the old names (codewiki*.exe, Programs\CodeWiki, the CodeWiki data
-    # folders), not the candidate. Every helper then uses those names. For checking that
-    # the cases written for the previous release's bugs (SC4, BK1, BK2) fail on it: they
-    # are EXPECTED to fail, and BK1 and BK2 record the evidence of the bug (a second
+    # The package under test (-Zip, required) is the PREVIOUS release, not the candidate:
+    # for checking that the cases written for its bugs fail on it. Its file name says which
+    # kind it is. CodeWiki-<version>-windows-x64.zip has the old names (codewiki*.exe,
+    # Programs\CodeWiki, the CodeWiki data folders), which every helper then uses; SC4, BK1
+    # and BK2 are EXPECTED to fail, and BK1 and BK2 record the evidence of the bug (a second
     # backend started, two alive at once, the first not stopped) as a line of their own.
-    # Needs an -Only list of cases from $PreviousCases (the install cases and those
-    # three); no bridge zip and no -OldZip is used, and the error reports of the guest
-    # stay off. Run: -PreviousPackage -Zip dist\old\CodeWiki-0.10.0-windows-x64.zip
-    # -Only C1,C5,E1,SC4,BK1,BK2 (the cases they need are added).
+    # CodeLore-<version>-windows-x64.zip is the previous release under the new names; MW1
+    # and WK2 are EXPECTED to fail. Needs an -Only list of cases from $PreviousCases (the
+    # install cases and those of its kind); no bridge zip, -OldZip or -PreviousZip is used,
+    # and the error reports of the guest stay off. Run:
+    #   -PreviousPackage -Zip dist\old\CodeWiki-0.10.0-windows-x64.zip -Only C1,C5,E1,SC4,BK1,BK2
+    #   -PreviousPackage -Zip dist\old\CodeLore-0.11.0-windows-x64.zip -Only C1,C5,MW1,WK2
+    # (the cases they need are added).
     [switch]$PreviousPackage,
     # A published release's tag (v0.1.0). With it, case R1 downloads that
     # release's package inside the guest and checks it against its .sha256
@@ -182,7 +200,8 @@ $ErrorActionPreference = "Stop"
 # cases RB1 to RB5 and BK2, BK3 draw nothing new and are for the full pass. The cases of the 0.11.0 bug hunt:
 # HS4 (the palette opens after a click on a recent project) is in the list; BK4, BK5, SG2 and RB4's path check
 # need the held backend or the old package and draw nothing that differs without a card, and WS1 restarts the
-# guest twice to change its display scaling: all for the full pass.
+# guest twice to change its display scaling: all for the full pass. U4 (CodeLore updates itself), MW1 (many
+# note writers at once) and WK2 (command line only) draw nothing new and are for the full pass.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
@@ -198,6 +217,8 @@ $NoGpuCases = @(
 # RB1 to RB4 install what they need themselves and need none.
 $CaseNeeds = @{
     "RB5" = @("C1", "C5", "D2")
+    "MW1" = @("C1", "C5")
+    "WK2" = @("C1", "C5")
     "BK1" = @("C1", "C5", "D2", "E1", "E3")
     "BK2" = @("C1", "C5", "D2", "E1", "E3")
     "BK3" = @("C1", "C5", "D2", "E1", "E3")
@@ -219,25 +240,31 @@ $CaseNeeds = @{
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 # -PreviousPackage: the cases that can run against the previous release's package, and what each
-# needs besides $CaseNeeds. Every other case names CodeLore's programs, folders or pages.
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3", "SC4", "BK1", "BK2")
+# needs besides $CaseNeeds. Which cases depends on the package's kind, which its name says: a
+# CodeWiki- package (the old names; every other case names CodeLore's programs, folders or pages),
+# or a CodeLore- package (the previous release under the new names).
+$previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
+$previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
     "E3"  = @("C1", "C5", "E1")
     "SC4" = @("C1", "C5")
+    "MW1" = @("C1", "C5")
+    "WK2" = @("C1", "C5")
 }
 if ($PreviousPackage) {
-    if (-not $Only) { throw "-PreviousPackage needs an -Only list: it runs only the cases written for the previous release's bugs and the install cases they need ($($PreviousCases -join ', ')), e.g. -Only C1,C5,E1,SC4,BK1,BK2" }
-    if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
+    if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
+    if (-not $Only) { throw "-PreviousPackage needs an -Only list: it runs only the cases written for the previous release's bugs and the install cases they need ($($PreviousCases -join ', ')), e.g. -Only C1,C5,$($previousExpected -replace ' and ', ',' -replace ', ', ',')" }
     $notWith = @(
         @{ Name = "-NoGpuSubset"; Set = [bool]$NoGpuSubset }, @{ Name = "-Hardened"; Set = [bool]$Hardened }, @{ Name = "-Plugin"; Set = [bool]$Plugin },
-        @{ Name = "-GuideShots"; Set = [bool]$GuideShots }, @{ Name = "-OldZip"; Set = [bool]$OldZip }, @{ Name = "-OldSetup"; Set = [bool]$OldSetup },
+        @{ Name = "-GuideShots"; Set = [bool]$GuideShots }, @{ Name = "-OldZip"; Set = [bool]$OldZip }, @{ Name = "-OldSetup"; Set = [bool]$OldSetup }, @{ Name = "-PreviousZip"; Set = [bool]$PreviousZip },
         @{ Name = "-Setup"; Set = [bool]$Setup }, @{ Name = "-RealRelease"; Set = [bool]$RealRelease }, @{ Name = "-ReleaseTag"; Set = [bool]$ReleaseTag }
     ) | Where-Object { $_.Set } | ForEach-Object { $_.Name }
-    if ($notWith) { throw "-PreviousPackage cannot be combined with $($notWith -join ', '): the run installs the previous package by its old names and runs only $($PreviousCases -join ', ')" }
+    if ($notWith) { throw "-PreviousPackage cannot be combined with $($notWith -join ', '): the run installs the previous package and runs only $($PreviousCases -join ', ')" }
     $outside = @($Only | Where-Object { $PreviousCases -notcontains $_ })
-    if ($outside) { throw "-PreviousPackage runs only these cases: $($PreviousCases -join ', ') (the install cases the three need, and SC4, BK1, BK2, which are written for the previous release's bugs); not $($outside -join ', '): the other cases name CodeLore's programs, folders and pages, which the previous package does not have" }
+    if ($outside) { throw "-PreviousPackage with a $(if ($previousOldNames) { 'CodeWiki-' } else { 'CodeLore-' }) package runs only these cases: $($PreviousCases -join ', ') (the install cases, and $previousExpected, which are written for that release's bugs); not $($outside -join ', ')" }
 }
 if ($NoGpuSubset) { $Only = @(@($NoGpuCases) + @($Only) | Where-Object { $_ } | Select-Object -Unique) }
 # A new case brings the cases it needs, whichever way the list was made.
@@ -272,6 +299,13 @@ if (-not $Zip) {
 }
 $Zip = (Resolve-Path $Zip).Path
 if ($OldZip) { $OldZip = (Resolve-Path $OldZip).Path }
+if ($PreviousZip) {
+    $PreviousZip = (Resolve-Path $PreviousZip).Path
+    if ((Split-Path -Leaf $PreviousZip) -notmatch '^CodeLore-(\d+\.\d+\.\d+).*-windows-x64\.zip$') { throw "-PreviousZip is the previous release under the new names, CodeLore-<version>-windows-x64.zip, not $(Split-Path -Leaf $PreviousZip) (an older CodeWiki package is -OldZip)" }
+    $previousVersion = [version]$Matches[1]
+    # An updater offers only a later version: found out here, not after the run has come to U4.
+    if ((Split-Path -Leaf $Zip) -match '^CodeLore-(\d+\.\d+\.\d+).*-windows-x64\.zip$' -and [version]$Matches[1] -le $previousVersion) { throw "-PreviousZip ($(Split-Path -Leaf $PreviousZip)) is not older than the package under test ($(Split-Path -Leaf $Zip)): its updater would offer nothing and U4 could not run" }
+}
 # The setup program of the older version: beside -OldZip, named for it, else the newest in dist\old.
 if ($OldSetup) {
     $OldSetup = (Resolve-Path $OldSetup).Path
@@ -319,32 +353,37 @@ function Get-BridgeZip {
 function Start-UpdateStandIn {
     # -OfferVersion serves the package under a later version's name, so that the
     # package under test is offered an update (the guide's update-notice.png);
-    # nothing installs it.
-    param([string]$OfferVersion)
+    # nothing installs it. -NewName is for CodeLore's own updater (U4): the
+    # release then holds the CodeLore-named package too, and the app is pointed
+    # here with CODELORE_UPDATE_URL.
+    param([string]$OfferVersion, [switch]$NewName)
     $serve = "$($script:Vm.GuestDir)\update"
     $bridge = Get-BridgeZip
-    if (-not $bridge) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
+    if (-not $bridge -and -not $NewName) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
+    $variable = if ($NewName) { "CODELORE_UPDATE_URL" } else { "CODEWIKI_UPDATE_URL" }
     New-GuestDirectory $serve
     Invoke-GuestScript -Script "Remove-Item '$serve\*' -Force -ErrorAction SilentlyContinue" | Out-Null
-    Copy-ToGuest -Path $bridge -GuestDirectory $serve
+    if ($bridge) { Copy-ToGuest -Path $bridge -GuestDirectory $serve }
+    if ($NewName) { Copy-ToGuest -Path $Zip -GuestDirectory $serve }
     if ($OfferVersion) {
         Invoke-GuestScript -Script "Rename-Item '$serve\$(Split-Path -Leaf $bridge)' 'CodeWiki-$OfferVersion-windows-x64.zip'" | Out-Null
     }
     Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
     Invoke-GuestScript -Script @"
-`$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
-`$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
-[System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
-[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', 'http://localhost:8765', 'User')
+foreach (`$zip in Get-ChildItem '$serve' -Filter '*-windows-x64.zip') {
+    `$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
+    [System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
+}
+[Environment]::SetEnvironmentVariable('$variable', 'http://localhost:8765', 'User')
 "@ | Out-Null
     Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
     [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
     $serve
 }
 
-# End the stand-in and take the variable away.
+# End the stand-in and take the variables away.
 function Stop-UpdateStandIn {
-    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); [Environment]::SetEnvironmentVariable('CODELORE_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
 }
 # Whether the package's programs carry a Sentry DSN (a build made with
 # CODELORE_SENTRY_DSN set): only such a package sends error reports. Read
@@ -366,16 +405,17 @@ function Test-ZipCarriesDsn {
         $archive.Dispose()
     }
 }
-# -PreviousPackage: -Zip must be a package of the old names, or the install and the cases would look for
-# programs and folders that it does not have (and the candidate would be installed by its old names).
+# -PreviousPackage: -Zip must hold the programs of the kind its name says, or the install and the cases
+# would look for programs and folders that it does not have.
 if ($PreviousPackage) {
-    if ((Split-Path -Leaf $Zip) -notmatch '^CodeWiki-.+-windows-x64\.zip$') { throw "-PreviousPackage: -Zip must be a CodeWiki-<version>-windows-x64.zip of the previous release (the candidate is CodeLore-<version>-windows-x64.zip), not $(Split-Path -Leaf $Zip)" }
+    if ((Split-Path -Leaf $Zip) -notmatch '^Code(Wiki|Lore)-.+-windows-x64\.zip$') { throw "-PreviousPackage: -Zip must be the previous release's CodeLore-<version>-windows-x64.zip or CodeWiki-<version>-windows-x64.zip, not $(Split-Path -Leaf $Zip)" }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $previousArchive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
     try { $previousEntries = @($previousArchive.Entries | ForEach-Object { $_.FullName -replace "\\", "/" }) } finally { $previousArchive.Dispose() }
-    $previousMissing = @("codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "install.cmd" | Where-Object { $previousEntries -notcontains $_ })
-    if ($previousMissing -or $previousEntries -contains "codelore.exe") { throw "-PreviousPackage: $(Split-Path -Leaf $Zip) is not a package of the old names (missing: $(if ($previousMissing) { $previousMissing -join ', ' } else { 'none' }); has codelore.exe: $($previousEntries -contains 'codelore.exe'))" }
-    "-PreviousPackage: $(Split-Path -Leaf $Zip) is the PREVIOUS release, driven by its old names; running $($Only -join ', '). SC4, BK1 and BK2 are EXPECTED to fail on it"
+    $previousStem = if ($previousOldNames) { "codewiki" } else { "codelore" }
+    $previousMissing = @("$previousStem.exe", "$previousStem-mcp.exe", "$previousStem-app.exe", "install.cmd" | Where-Object { $previousEntries -notcontains $_ })
+    if ($previousMissing -or ($previousOldNames -and $previousEntries -contains "codelore.exe")) { throw "-PreviousPackage: $(Split-Path -Leaf $Zip) is not a package of the names its file name says (missing: $(if ($previousMissing) { $previousMissing -join ', ' } else { 'none' }); has codelore.exe: $($previousEntries -contains 'codelore.exe'))" }
+    "-PreviousPackage: $(Split-Path -Leaf $Zip) is the PREVIOUS release, driven by $(if ($previousOldNames) { 'its old names' } else { "CodeLore's names" }); running $($Only -join ', '). $previousExpected are EXPECTED to fail on it"
 }
 if (-not $Report) { $Report = Join-Path $root ("report\vm-test-" + (Get-Date -Format "yyyy-MM-dd")) }
 $shots = Join-Path $Report "screenshots"
@@ -638,7 +678,7 @@ function Get-AppLogPath { "$guestHome\AppData\Local\$($script:DataFolder)\logs\a
 # the package under test, in Programs\CodeLore.
 # The same names for the command-line program and the MCP bridge ($script:CliProgram, $script:McpProgram: the
 # helpers that run or find the backend, `<cli> serve`, and the CLI cases use them) and the product's name
-# (Start menu entry and palette text). -PreviousPackage calls Use-OldNames once the guest is up and stays on them.
+# (Start menu entry and palette text). -PreviousPackage with a CodeWiki- package calls Use-OldNames once the guest is up and stays on them.
 $script:AppProgram = "codelore-app"
 $script:CliProgram = "codelore"
 $script:McpProgram = "codelore-mcp"
@@ -691,7 +731,7 @@ function Get-AppLogMark {
 # package carries a DSN, and what the events in Sentry are held against
 # afterwards (logs\error-reports.json says where to look).
 $ReportsEnvironment = "vm-test"
-$carriesDsn = Test-ZipCarriesDsn $Zip $(if ($PreviousPackage) { "codewiki.exe" } else { "codelore.exe" })
+$carriesDsn = Test-ZipCarriesDsn $Zip $(if ($previousOldNames) { "codewiki.exe" } else { "codelore.exe" })
 "error reports: the package $(if ($carriesDsn) { "carries a DSN; the pass reports to Sentry as environment '$ReportsEnvironment'" } else { 'carries no DSN; nothing is sent, the Error lines of the logs are still judged' })"
 $reportsStarted = [DateTime]::UtcNow
 $script:ErrorMarks = @{}
@@ -1098,9 +1138,17 @@ public static class ClvmResources {
 if ($PreviousPackage) {
     Test-Case "PP0" "The package under test is the previous release" "recorded: this run is not a test of the candidate" {
         # Literal: the helpers take the old names (Use-OldNames) only once the guest's folders are known.
-        $names = "codewiki-app, codewiki, codewiki-mcp, Programs\CodeWiki, the data folder CodeWiki"
+        if ($previousOldNames) {
+            $kind = "a CodeWiki- package, the previous release under the old names"
+            $driven = "its old names (codewiki-app, codewiki, codewiki-mcp, Programs\CodeWiki, the data folder CodeWiki)"
+            $why = "SC4, BK1 and BK2 are EXPECTED TO FAIL on it: each was written for a bug this release shipped (SC4: the test map's memory grew with tests times files; BK1 and BK2: a busy backend was answered with a second backend, and the first was never stopped), so a PASS there means the case does not catch the bug. BK1 and BK2 add a line of their own, BK1-backends and BK2-backends, with what the sampler saw. The other cases (C1, C5, D2, E1, E3) only show that the rig drives the old names"
+        } else {
+            $kind = "a CodeLore- package, the previous release under the new names"
+            $driven = "CodeLore's names (codelore-app, codelore, codelore-mcp, Programs\CodeLore, the data folder CodeLore)"
+            $why = "MW1 and WK2 are EXPECTED TO FAIL on it: each was written for a bug this release shipped (MW1: the project lookup before every tool call waited behind every submitted note, GitHub issue 36; WK2: a git worktree inside the repository was indexed as a second copy), so a PASS there means the case does not catch the bug. The other cases only show that the rig installs and drives the package"
+        }
         Add-Result -Id "PP0" -Title "The package under test is the previous release" -Expect "recorded: this run is not a test of the candidate" -Status note `
-            -Observed "THE PACKAGE UNDER TEST IS THE PREVIOUS RELEASE, $(Split-Path -Leaf $Zip) (version $(Get-ZipVersion $Zip)), not the candidate. It is installed and driven by its old names ($names). Cases run: $(($Only | Where-Object { $_ -ne 'PP0' }) -join ', '). SC4, BK1 and BK2 are EXPECTED TO FAIL on it: each was written for a bug this release shipped (SC4: the test map's memory grew with tests times files; BK1 and BK2: a busy backend was answered with a second backend, and the first was never stopped), so a PASS there means the case does not catch the bug. BK1 and BK2 add a line of their own, BK1-backends and BK2-backends, with what the sampler saw. The other cases (C1, C5, D2, E1, E3) only show that the rig drives the old names. The guest reports nothing to Sentry and ER9 is not run"
+            -Observed "THE PACKAGE UNDER TEST IS THE PREVIOUS RELEASE, $(Split-Path -Leaf $Zip) (version $(Get-ZipVersion $Zip)), $kind, not the candidate. It is installed and driven by $driven. Cases run: $(($Only | Where-Object { $_ -ne 'PP0' }) -join ', '). $why. The guest reports nothing to Sentry and ER9 is not run"
     }
 }
 
@@ -1149,16 +1197,16 @@ Measure-Step "wait for the guest to be quiet" {
 }
 $guestHome = (Measure-Step "read the guest's profile folder" { Invoke-GuestScript -Script '$env:USERPROFILE' }).Output.Trim()
 if ($guestHome -notmatch '^[A-Za-z]:\\') { throw "could not read the guest's profile folder: '$guestHome'" }
-$guestUnpacked = "$guestHome\Downloads\$(if ($PreviousPackage) { 'CodeWiki' } else { 'CodeLore' })"
+$guestUnpacked = "$guestHome\Downloads\$(if ($previousOldNames) { 'CodeWiki' } else { 'CodeLore' })"
 $guestTarget = "$guestHome\AppData\Local\Programs\CodeLore"
 # Where an install over CodeWiki 0.10.x lives: the old folder, which an update or the new setup
 # keeps. U2, U3, RB1, RB2 and RB4 put it in $guestTarget for their length (Use-InstallFolder).
 $guestOldTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
 $guestNewTarget = $guestTarget
 $guestRepo = "$guestHome\repos\cl-core"
-# -PreviousPackage: the package under test installs under the old names, and every helper from here on,
-# the install folder, the app, the CLI and the data folders, follows them.
-if ($PreviousPackage) { Use-OldNames }
+# -PreviousPackage with a CodeWiki- package: the package under test installs under the old names, and every
+# helper from here on, the install folder, the app, the CLI and the data folders, follows them.
+if ($previousOldNames) { Use-OldNames }
 # A user variable: every program the pass starts, the app's backend and an
 # agent's bridge included, then names its reports' environment (cl_telemetry).
 # A guest whose screen turns itself off shows black frames (02-after-install and 03-cli of the
@@ -1374,9 +1422,9 @@ Invoke-WebRequest -UseBasicParsing '$base/$bridgeName.sha256' -OutFile (Join-Pat
 
 # ---------------------------------------------------------------- C, install
 # The programs a package holds: the three of CodeLore and the three shims of the old names, or with
-# -PreviousPackage the three of the old names, which are all that 0.10.x has.
+# -PreviousPackage and a CodeWiki- package the three of the old names, which are all that 0.10.x has.
 function Get-PackagePrograms {
-    if ($PreviousPackage) { @("$($script:CliProgram).exe", "$($script:McpProgram).exe", "$($script:AppProgram).exe") }
+    if ($previousOldNames) { @("$($script:CliProgram).exe", "$($script:McpProgram).exe", "$($script:AppProgram).exe") }
     else { @("codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") }
 }
 Test-Case "C1" "Unpack the zip" "Expand-Archive in Windows PowerShell 5.1 gives every entry of the package" {
@@ -1400,7 +1448,7 @@ function Test-Installed {
     }
     if ($Probe.userPath.targetCount -ne 1) { $problems += "user PATH holds the folder $($Probe.userPath.targetCount) times" }
     # The package of the old names makes CodeWiki.lnk (the probe's shortcutOld), the candidate CodeLore.lnk.
-    $shortcut = if ($PreviousPackage) { $Probe.shortcutOld } else { $Probe.shortcut }
+    $shortcut = if ($previousOldNames) { $Probe.shortcutOld } else { $Probe.shortcut }
     if (-not $shortcut) { $problems += "no Start menu shortcut $($script:ProductName).lnk" }
     elseif ($shortcut.target -ne "$guestTarget\$($script:AppProgram).exe") { $problems += "shortcut points at $($shortcut.target)" }
     # Started in the profile, the app once took the profile as its repository.
@@ -1425,7 +1473,7 @@ Test-Case "C5" "install.cmd, as README says" "installs under the policy Windows 
     $problems = Test-Installed $probe
     Add-Result -Id "C5" -Title "install.cmd, as README says" -Expect "programs, PATH entry and shortcut in place" `
         -Status $(if ($problems -or $run.ExitCode -ne 0) { "fail" } else { "pass" }) -Output ($run.Stdout + "`n" + $run.Stderr).Trim() `
-        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $(if ($PreviousPackage) { $probe.shortcutOld.workingDirectory } else { $probe.shortcut.workingDirectory })"
+        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $(if ($previousOldNames) { $probe.shortcutOld.workingDirectory } else { $probe.shortcut.workingDirectory })"
 }
 
 Test-Case "C2b" "install.ps1 by right-click, Run with PowerShell" "installs" {
@@ -8119,6 +8167,180 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
         -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cl-core and cl-main '1 worktree' and no cl-main-tree; the third shows no suggestion for 'cl-main-tree'; the last, typed 'cl-', suggests cl-core and cl-main and not cl-main-tree"
 }
 
+# ---------------------------------------------------------------- MW1, many note writers at once
+# GitHub issue 36 (fixed in 944c39a0 and 376b7cfd). The MCP bridge looks its project up before every
+# tool call (POST /v1/repos), and up to 0.11.0 that lookup took the write lock: behind every submitted
+# note, so that with many note writers every call of every agent took seconds (0.11.0 on the host, 64
+# writers and 900 notes: a median of 4.15 s). Here a wiki of several hundred waiting notes (40 small
+# crates of 10 modules, 440 source files) is made, the app is opened on it, and guest\writer-load.ps1
+# runs 32 writers against the app's backend for 40 s, with a reader of the overview beside them.
+Test-Case "MW1" "Many note writers at once" "32 writers for 40 s: no call fails with a connection error or a 5xx; the project lookup's median is at most 250 ms and its maximum 2 s; notes are saved; the same backend, and the app does not lose it" {
+    $dir = "$guestHome\repos\load-demo"
+    $out = "$($script:Vm.GuestDir)\writer-load.json"
+    try {
+        Stop-GuestApp
+        Stop-GuestBackend
+        $made = Invoke-GuestScript -TimeoutSec 900 -Script (@'
+$ErrorActionPreference = 'Continue'
+$dir = '{{DIR}}'
+$plain = New-Object System.Text.UTF8Encoding $false
+function Write-Text($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text, $plain) }
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Write-Text (Join-Path $dir 'Cargo.toml') "[workspace]`nresolver = `"2`"`nmembers = [`"crates/*`"]`n"
+foreach ($c in 0..39) {
+    $crate = 'load-{0:d2}' -f $c
+    $folder = Join-Path $dir "crates\$crate"
+    Write-Text (Join-Path $folder 'Cargo.toml') "[package]`nname = `"$crate`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
+    $lib = "//! Crate $c of the load test.`n"
+    foreach ($m in 0..9) {
+        $part = 'part{0:d2}' -f $m
+        $lib += "pub mod $part;`n"
+        $type = "Counter${c}x$m"
+        Write-Text (Join-Path $folder "src\$part.rs") "//! Part $m of crate $c.`n`n/// A counter.`npub struct $type { total: u64 }`n`nimpl $type {`n    pub fn new() -> Self { Self { total: 0 } }`n    pub fn add(&mut self, x: u64) { self.total += x; }`n    pub fn total(&self) -> u64 { self.total }`n}`n"
+    }
+    Write-Text (Join-Path $folder 'src\lib.rs') $lib
+}
+"files: $(@(Get-ChildItem (Join-Path $dir 'crates') -Recurse -File -Filter '*.rs').Count)"
+Set-Location $dir
+& '{{EXE}}' init 2>&1 | Out-Null
+"init exit: $LASTEXITCODE"
+$said = & '{{EXE}}' update 2>&1 | ForEach-Object { "$_" }
+"update exit: $LASTEXITCODE"
+$said | Where-Object { $_ -match '^(not explained yet|notes): ' }
+Set-Location $env:TEMP
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe")
+        $waiting = if ($made.Output -match "(?m)^not explained yet: (\d+)") { [int]$Matches[1] } else { 0 }
+        if ($made.Output -notmatch "(?m)^update exit: 0" -or $waiting -lt 300) { throw "the load repository was not made with its waiting notes: $($made.Output) $($made.Stderr)" }
+        # The app's own backend, and the app on the repository the writers work in: it registers it.
+        Start-GuestApp -Arguments $dir, "_HOME"
+        Wait-AppPage -TimeoutSec 60
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $before = Wait-NewBackend -Not 0 -TimeoutSec 60
+        if (-not $before -or $before.Health -ne 200) { throw "the app started no backend that answers" }
+        [void](Wait-GuestIdle -BelowPercent 30 -TimeoutSec (60 * $Pace))
+        $serves = @(Get-GuestServe)
+        $mark = Get-AppLogMark
+        Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\writer-load.ps1") -GuestDirectory $script:Vm.GuestDir
+        Invoke-GuestScript -Script "Remove-Item -LiteralPath '$out', '$out.started', '$out.tmp' -Force -ErrorAction SilentlyContinue" | Out-Null
+        Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", "$($script:Vm.GuestDir)\writer-load.ps1", "-Backend", "$guestHome\AppData\Local\$($script:DataFolder)\backend.json", "-Repo", $dir, "-Out", $out, "-Writers", "32", "-Seconds", "40"
+        $running = Wait-Until -What "the writers run" -TimeoutSec 60 -IntervalMs 1000 {
+            (Invoke-GuestScript -InProcess -Script "Test-Path -LiteralPath '$out.started'").Output -match 'True'
+        }
+        if (-not $running) { throw "the writers did not start: $((Invoke-GuestScript -Script "Get-Content -LiteralPath '$out' -ErrorAction SilentlyContinue").Output)" }
+        Hold-For 15 -Exact -Reason "MW1: the picture of the app is taken while the writers run"
+        $a = Shot "mw1-writers-running"
+        $done = Wait-Until -What "the writers are done" -TimeoutSec 600 -IntervalMs 3000 {
+            (Invoke-GuestScript -InProcess -Script "Test-Path -LiteralPath '$out'").Output -match 'True'
+        }
+        if (-not $done) { throw "the writers did not end within ten minutes" }
+        $json = (Invoke-GuestScript -Script "Get-Content -LiteralPath '$out' -Raw").Output
+        $load = $json | ConvertFrom-Json
+        if ($load.error -or -not $load.lookup) { throw "the writers' script failed: $json" }
+        Hold-For 5 -Reason "the app reads the notes the writers changed"
+        $b = Shot "mw1-writers-over"
+        $after = Get-GuestBackendState
+        $serves2 = @(Get-GuestServe)
+        $probe = Get-Probe "mw1-after" -Quick
+        $lines = @(Get-AppLogSince $mark "stopped answering|is not reachable|toast backend|the backend is busy|answers again")
+        $lost = @($lines | Where-Object { $_ -match "stopped answering|is not reachable|toast backend" })
+        $problems = @()
+        if ($load.connection) { $problems += "$($load.connection) calls failed with a connection error" }
+        if ($load.server) { $problems += "$($load.server) calls were answered with a 5xx" }
+        if ($load.other429) { $problems += "$($load.other429) refusals with 429 were not 'CodeLore is busy'" }
+        if ($load.other) { $problems += "$($load.other) calls were refused otherwise" }
+        if ($load.faults) { $problems += "a writer's script failed: $($load.faults -join ' | ')" }
+        if ($load.lookup.count -eq 0 -or $load.lookup.median -gt 250 -or $load.lookup.max -gt 2000) { $problems += "the project lookup: median $($load.lookup.median) ms (at most 250), maximum $($load.lookup.max) ms (at most 2000)" }
+        if ($load.saved -lt 1) { $problems += "no note was saved" }
+        if ($serves.Count -ne 1 -or $serves2.Count -ne 1 -or $serves2[0] -ne $serves[0] -or -not $after -or $after.Pid -ne $before.Pid -or $after.Health -ne 200) { $problems += "the backend changed or does not answer: before $($before.Pid) (serve $($serves -join ',')), after $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }) (serve $($serves2 -join ','))" }
+        if ($lost) { $problems += "the app showed a lost backend: $($lost -join ' | ')" }
+        if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
+        # -PreviousPackage: why the case fails on the previous release, in words.
+        $previousNote = if ($PreviousPackage) {
+            $against = if ($load.lookup.median -gt 250 -or $load.lookup.max -gt 2000) { "the project lookup before every tool call waited behind the submitted notes (issue 36): a median of $($load.lookup.median) ms against 250 and a maximum of $($load.lookup.max) ms against 2000" } else { "the lookup stayed within its limits (median $($load.lookup.median) ms, maximum $($load.lookup.max) ms), so this case does not catch the bug on this package" }
+            "PREVIOUS PACKAGE, a failure is expected: $against. "
+        } else { "" }
+        Add-Result -Id "MW1" -Title "Many note writers at once" -Expect "no connection error and no 5xx; lookup median at most 250 ms, maximum at most 2 s; at least one note saved; backend $($before.Pid) before and after; no lost backend in the app; a 429 'CodeLore is busy' is allowed" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b) -Output ($json + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
+            -Observed "${previousNote}$($load.writers) writers for $($load.seconds) s (all calls answered after $($load.elapsed) s) on $waiting waiting notes; notes saved $($load.saved) ($($load.writes) writes); lookup median/p95/max $($load.lookup.median)/$($load.lookup.p95)/$($load.lookup.max) ms over $($load.lookup.count); overview median/max $($load.overview.median)/$($load.overview.max) ms over $($load.overview.count); 429 'CodeLore is busy': $($load.busy429); $(if ($problems) { $problems -join '; ' } else { 'served throughout' }); read the screenshots: 1 the app on load-demo's wiki map while the writers run, with no 'Backend not reachable' line and no toast about a lost backend; 2 the same page after they ended, drawn, with no banner"
+    } finally {
+        Stop-GuestApp
+        Invoke-GuestScript -Script "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { `$_.CommandLine -like '*writer-load.ps1*' -and `$_.ProcessId -ne `$PID } | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -ErrorAction SilentlyContinue }" | Out-Null
+        Remove-GuestProjects "load-demo"
+    }
+}
+
+# ---------------------------------------------------------------- WK2, a worktree inside the repository
+# A coding agent keeps a git worktree inside the repository (.claude\worktrees\<task>): the same code a
+# second time, which up to 0.11.0 was indexed again and doubled the wiki (8069f60f, c581da91). Files are
+# enough to make one, git is not needed: the worktree's .git file names <repo>\.git\worktrees\task, whose
+# commondir leads back to <repo>\.git. A skill file beside it must stay listed. The same repository
+# without the worktree folder says how many notes there are to be. Command line only.
+Test-Case "WK2" "A git worktree inside the repository is not a second copy" "codelore update names nothing under .claude/worktrees, makes as many notes as without the worktree, and still lists .claude/skills/review.md" {
+    $base = "$guestHome\repos\wk2"
+    try {
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
+$ErrorActionPreference = 'Continue'
+$plain = New-Object System.Text.UTF8Encoding $false
+function Write-Text($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text, $plain) }
+foreach ($kind in 'with', 'without') {
+    $root = "{{BASE}}\$kind\wk-demo"
+    Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+    $copies = @($root)
+    if ($kind -eq 'with') { $copies += Join-Path $root '.claude\worktrees\task' }
+    foreach ($copy in $copies) {
+        Write-Text (Join-Path $copy 'Cargo.toml') "[package]`nname = `"wk-demo`"`nversion = `"0.1.0`"`n"
+        Write-Text (Join-Path $copy 'src\lib.rs') "//! Small helpers.`npub mod math;`n"
+        Write-Text (Join-Path $copy 'src\math.rs') "//! Arithmetic.`n`n/// A counter.`npub struct Counter { total: u64 }`n`nimpl Counter {`n    pub fn add(&mut self, x: u64) { self.total += x; }`n    pub fn total(&self) -> u64 { self.total }`n}`n"
+        Write-Text (Join-Path $copy '.claude\skills\review.md') "# Review`n`nRead the change twice.`n"
+    }
+    Write-Text (Join-Path $root '.git\worktrees\task\commondir') "../..`n"
+    if ($kind -eq 'with') { Write-Text (Join-Path $root '.claude\worktrees\task\.git') "gitdir: $($root.Replace('\', '/'))/.git/worktrees/task`n" }
+    Set-Location $root
+    & '{{EXE}}' init 2>&1 | Out-Null
+    $init = $LASTEXITCODE
+    & '{{EXE}}' update 2>&1 | Out-Null
+    $update = $LASTEXITCODE
+    $notes = @(Get-Content -LiteralPath (Join-Path $root 'obsidian\.codelore\notes.jsonl') -ErrorAction SilentlyContinue | Where-Object { $_ })
+    $named = @($notes | Where-Object { $_ -match '\.claude[/\\]+worktrees' })
+    $status = (& '{{EXE}}' status 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $files = if ($status -match 'files indexed: (\d+)') { $Matches[1] } else { '-1' }
+    $found = (& '{{EXE}}' search review --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    "${kind}: init=$init update=$update notes=$($notes.Count) worktree=$($named.Count) files=$files review=$($found.Contains('.claude/skills/review.md'))"
+    $named | Select-Object -First 4 | ForEach-Object { "  " + $_.Substring(0, [Math]::Min(240, $_.Length)) }
+    Set-Location $env:TEMP
+}
+$global:LASTEXITCODE = 0
+'@).Replace('{{BASE}}', $base).Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe")
+        $read = {
+            param($kind)
+            if ($run.Output -match "(?m)^${kind}: init=(-?\d+) update=(-?\d+) notes=(\d+) worktree=(\d+) files=(-?\d+) review=(True|False)") {
+                [pscustomobject]@{ Init = [int]$Matches[1]; Update = [int]$Matches[2]; Notes = [int]$Matches[3]; Worktree = [int]$Matches[4]; Files = [int]$Matches[5]; Review = $Matches[6] -eq "True" }
+            }
+        }
+        $with = & $read "with"
+        $without = & $read "without"
+        if (-not $with -or -not $without) { throw "the guest did not tell what the two syncs made: $($run.Output) $($run.Stderr)" }
+        $problems = @()
+        if ($with.Init -ne 0 -or $with.Update -ne 0 -or $without.Init -ne 0 -or $without.Update -ne 0) { $problems += "init or update did not exit 0" }
+        if ($without.Notes -lt 1) { $problems += "no note was made of the repository without the worktree" }
+        if ($with.Worktree) { $problems += "$($with.Worktree) records of notes.jsonl name a path under .claude/worktrees" }
+        if ($with.Notes -ne $without.Notes) { $problems += "$($with.Notes) notes with the worktree, $($without.Notes) without" }
+        if ($with.Files -ne $without.Files) { $problems += "$($with.Files) files indexed with the worktree, $($without.Files) without" }
+        if (-not $with.Review) { $problems += ".claude/skills/review.md is not listed" }
+        $previousNote = if ($PreviousPackage) {
+            $against = if ($with.Worktree -or $with.Notes -ne $without.Notes) { "the worktree was indexed as a second copy of the code ($($with.Notes) notes against $($without.Notes), $($with.Worktree) records naming .claude/worktrees)" } else { "the worktree was left out, so this case does not catch the bug on this package" }
+            "PREVIOUS PACKAGE, a failure is expected: $against. "
+        } else { "" }
+        Add-Result -Id "WK2" -Title "A git worktree inside the repository is not a second copy" -Expect "notes.jsonl names nothing under .claude/worktrees; as many notes and indexed files as without the worktree folder; .claude/skills/review.md listed" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Output $run.Output `
+            -Observed "${previousNote}with the worktree: $($with.Notes) notes, $($with.Files) files indexed, $($with.Worktree) records under .claude/worktrees, review.md listed: $($with.Review); without it: $($without.Notes) notes, $($without.Files) files; $(if ($problems) { $problems -join '; ' } else { 'left out' })"
+    } finally {
+        Invoke-GuestScript -Script "Remove-Item -LiteralPath '$base' -Recurse -Force -ErrorAction SilentlyContinue" | Out-Null
+    }
+}
+
 # 0.8.0: the Claude Code plugin has a Stop hook, `codelore hook stop`, that
 # holds Claude to one sync_wiki after a commit of code (briefing.rs,
 # cl_core::hook_head). The steps of crates/codelore/tests/hook.rs, in the
@@ -13182,6 +13404,130 @@ Get-Content (Join-Path $data 'logs\backend.log') -ErrorAction SilentlyContinue |
     }
 }
 
+# ---------------------------------------------------------------- U4, CodeLore updates itself
+# The previous release under the new names (-PreviousZip), installed by install.cmd as README says, is
+# offered the package under test by the stand-in for GitHub (or with -RealRelease by GitHub), installs it
+# and comes back. The release the stand-in describes holds the CodeLore-named package and the CodeWiki-
+# named copy, as a published one does: CodeLore's updater must take the first. U2 is the same for
+# CodeWiki 0.10.x. The case starts from no installation and puts the guest back to none.
+Test-Case "U4" "CodeLore updates itself" "the previous CodeLore is offered the newer one, installs it and comes back as it, in Programs\CodeLore, with settings and repositories kept" {
+    if (-not $PreviousZip) {
+        Add-Result -Id "U4" -Title "CodeLore updates itself" -Expect "needs -PreviousZip" -Status note -Observed "skipped: no -PreviousZip (the previous release's CodeLore-<version>-windows-x64.zip), which this case updates"
+        return
+    }
+    Reset-SetupGuest -IfDirty
+    # The reset deleted the logs: the marks into them are of files that are gone.
+    $script:ErrorMarks = @{}
+    $oldVersion = Get-ZipVersion $PreviousZip
+    $newVersion = Get-ZipVersion $Zip
+    try {
+        Use-NewNames -Fresh
+        $guestPrevious = "$guestHome\Downloads\previous"
+        New-GuestDirectory $guestPrevious
+        Copy-ToGuest -Path $PreviousZip -GuestDirectory $guestPrevious
+        Invoke-GuestScript -Script "Expand-Archive -Path '$guestPrevious\$(Split-Path -Leaf $PreviousZip)' -DestinationPath '$guestPrevious\package' -Force" | Out-Null
+        $install = Invoke-GuestExe -Exe "C:\Windows\System32\cmd.exe" -TimeoutSec 120 -Arguments "/c", "$guestPrevious\package\install.cmd"
+        if ($install.ExitCode -ne 0) { throw "the previous version's install.cmd exited with $($install.ExitCode): $($install.Stdout) $($install.Stderr)" }
+        # The previous build is other files than the one under test, and Defender judges each file by itself.
+        $oldStart = if ($Hardened) { Resolve-GuestRefusal -Name codelore } else { $null }
+        $version = "(& '$guestTarget\codelore.exe' --version 2>&1 | Out-String).Trim()"
+        $was = (Invoke-GuestScript -Script $version).Output.Trim()
+        # What a user has and the update must keep: a zoom, the switch for error reports, a setting of
+        # the backend and a section no version knows, a file of their own in each data folder; and the
+        # Apps entry a setup-installed copy would have, whose DisplayVersion the updater moves.
+        Invoke-GuestScript -Script (@'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
+$prefs = Join-Path $env:APPDATA 'CodeLore'
+New-Item -ItemType Directory -Force $data, $prefs | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $data 'settings.json'), '{ "version": 1, "ollama": { "host": "http://127.0.0.1:11999" }, "future": { "kept": true } }')
+Set-Content -Path (Join-Path $data 'marker.txt') -Value 'data'
+Set-Content -Path (Join-Path $prefs 'marker.txt') -Value 'settings'
+Set-Content -Path (Join-Path $prefs 'zoom.txt') -Value '110' -NoNewline
+Set-Content -Path (Join-Path $prefs 'error_reports.txt') -Value 'on' -NoNewline
+New-Item -Path '{{KEY}}' -Force | Out-Null
+New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayName' -Value 'CodeLore' -PropertyType String -Force | Out-Null
+New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' -PropertyType String -Force | Out-Null
+New-ItemProperty -LiteralPath '{{KEY}}' -Name 'InstallLocation' -Value '{{TARGET}}\' -PropertyType String -Force | Out-Null
+'@).Replace('{{KEY}}', $setupEntryKey).Replace('{{OLD}}', $oldVersion).Replace('{{TARGET}}', $guestTarget) | Out-Null
+        # Before the first start, so that the previous version never asks GitHub from this test.
+        $serve = if (-not $RealRelease) { Start-UpdateStandIn -NewName }
+        $repo = Register-GuestProject "u4-repo"
+        # The check runs once a day, and the start that registered the repository has made it.
+        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\update_checked.txt`"$(if ($serve) { ", '$serve\requests.log'" }) -ErrorAction SilentlyContinue" | Out-Null
+        Start-GuestApp -Arguments $repo
+        Wait-AppPage -TimeoutSec 25
+        if ($serve) {
+            [void](Wait-Until -What "the previous version asks the stand-in for the latest release" -TimeoutSec 30 -IntervalMs 1000 {
+                    (Invoke-GuestScript -InProcess -Script "Get-Content '$serve\requests.log' -ErrorAction SilentlyContinue").Output -match "releases/latest"
+                })
+        } else {
+            Hold-For 8 -Reason "the previous version asks GitHub for the latest release"
+        }
+        Wait-ScreenSettled -TimeoutSec 4 -MinSec 1.5
+        $before = Get-Probe "u4-before" -Quick
+        $listedBefore = @(Get-Registered $before | ForEach-Object { $_.name } | Sort-Object) -join ", "
+        $a = Shot "u4-previous-offers"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "Update CodeLore to $newVersion and restart"; Wait-ScreenSettled -TimeoutSec 3
+        $b = Shot "u4-update-in-palette"
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        $budget = [System.Diagnostics.Stopwatch]::StartNew()
+        $started = Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 90 -What "the updated app starts"
+        [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 90 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $c = Shot "u4-updated"
+        $now = (Invoke-GuestScript -Script $version).Output.Trim()
+        $probe = Get-Probe "u4-after" -Quick
+        $window = @(Get-App $probe | Where-Object { $_.hasWindow })
+        $listedAfter = @(Get-Registered $probe | ForEach-Object { $_.name } | Sort-Object) -join ", "
+        $state = (Invoke-GuestScript -Script (@'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
+$prefs = Join-Path $env:APPDATA 'CodeLore'
+$settings = try { Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json } catch { $null }
+"zoom=$(Get-Content (Join-Path $prefs 'zoom.txt') -ErrorAction SilentlyContinue)"
+"reports=$(Get-Content (Join-Path $prefs 'error_reports.txt') -ErrorAction SilentlyContinue)"
+"markers=$(Test-Path (Join-Path $data 'marker.txt')),$(Test-Path (Join-Path $prefs 'marker.txt'))"
+"ollama=$($settings.ollama.host)"
+"future=$($settings.future.kept)"
+"entry=$((Get-ItemProperty -LiteralPath '{{KEY}}' -ErrorAction SilentlyContinue).DisplayVersion)"
+"programs=$((Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Code(Lore|Wiki)' } | ForEach-Object { $_.Name }) -join ',')"
+"running=$((Get-Process codelore-app -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }) -join ',')"
+"left=$((Get-ChildItem '{{TARGET}}' -Recurse -Force | Where-Object { $_.Name -match '\.old\d*$' -or $_.Name -eq '.update' } | ForEach-Object { $_.Name }) -join ',')"
+"state read"
+'@).Replace('{{KEY}}', $setupEntryKey).Replace('{{TARGET}}', $guestTarget)).Output
+        if ($state -notmatch "state read") { throw "the guest did not tell what the update left: $state" }
+        $value = { param($key) if ($state -match "(?m)^${key}=(.*)$") { $Matches[1].Trim() } else { "" } }
+        $asked = if ($serve) { (Invoke-GuestScript -Script "Get-Content '$serve\requests.log' -ErrorAction SilentlyContinue | Select-Object -Last 12").Output } else { "" }
+        $log = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'update|ERROR|WARN' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
+        $problems = @()
+        if ($was -notmatch [regex]::Escape($oldVersion)) { $problems += "the installed previous version said '$was'" }
+        if (-not $started) { $problems += "no start of codelore-app $newVersion in the app's log within 90 s" }
+        if ($now -notmatch [regex]::Escape($newVersion)) { $problems += "codelore --version said '$now' after the update" }
+        if ((Get-App $probe).Count -ne 1 -or $window.Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count), with a window: $($window.Count)" }
+        if ((& $value "running") -ne "$guestTarget\codelore-app.exe") { $problems += "the running app is '$(& $value 'running')'" }
+        if ((& $value "programs") -ne "CodeLore") { $problems += "folders in Programs: '$(& $value 'programs')', not CodeLore alone" }
+        if ((& $value "left")) { $problems += "left in the install folder: $(& $value 'left')" }
+        if ((& $value "entry") -ne $newVersion) { $problems += "the Apps entry's DisplayVersion is '$(& $value 'entry')', not $newVersion" }
+        if ((& $value "zoom") -ne "110") { $problems += "the zoom setting is '$(& $value 'zoom')', not 110" }
+        if ((& $value "reports") -ne "on") { $problems += "the error-report switch is '$(& $value 'reports')', not on" }
+        if ((& $value "markers") -ne "True,True") { $problems += "a file in the data or settings folder is gone ($(& $value 'markers'))" }
+        if ((& $value "ollama") -ne "http://127.0.0.1:11999" -or (& $value "future") -ne "True") { $problems += "settings.json lost a value (ollama.host '$(& $value 'ollama')', future.kept '$(& $value 'future')')" }
+        if ($listedBefore -notmatch "u4-repo" -or $listedAfter -ne $listedBefore) { $problems += "the repository list was '$listedBefore' and is '$listedAfter'" }
+        if ($serve -and ($asked -notmatch "/download/CodeLore-$([regex]::Escape($newVersion))-windows-x64\.zip " -or $asked -match "/download/CodeWiki-")) { $problems += "the updater did not download the CodeLore-named package alone" }
+        Add-Result -Id "U4" -Title "CodeLore updates itself" -Expect "codelore --version changes from $oldVersion to $newVersion; one app, with one window, from Programs\CodeLore, and no folder Programs\CodeWiki; no .old file or .update folder; the Apps entry's DisplayVersion is $newVersion; zoom, the report switch, settings.json's values, the data folders' files and the repository list are kept" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b, $c) -Output ("requests the stand-in saw:`n" + $asked + "`n--- after`n" + $state + "`n--- app.log`n" + $log).Trim() `
+            -Observed "installed $oldVersion by install.cmd$(if ($oldStart -and $oldStart.Status -ne 'started') { ", which Windows refused to start until the rules $($oldStart.Rules -join '; ') were in audit" }), codelore --version '$was'; update source: $(if ($RealRelease) { 'GitHub' } else { 'the stand-in in the guest' }); palette 'Update CodeLore to $newVersion and restart', Enter; afterwards codelore --version '$now', app processes $((Get-App $probe).Count), windows $($window.Count), repositories '$listedAfter', Apps entry '$(& $value 'entry')', left over: $(if (& $value 'left') { & $value 'left' } else { 'nothing' }); $(if ($problems) { $problems -join '; ' } else { 'updated, everything kept' }); read the screenshots: 1 the previous version on u4-repo with the button 'Update to $newVersion' in its toolbar; 2 its palette with 'Update CodeLore to $newVersion and restart' listed first; 3 the new version's window on the same repository, drawn, at the same zoom"
+    } finally {
+        # Before the purge deletes the logs.
+        Sync-GuestErrorReporting -Case "U4"
+        if (-not $RealRelease) { Stop-UpdateStandIn }
+        Reset-SetupGuest -Final
+        $script:ErrorMarks = @{}
+        Use-NewNames -Fresh
+    }
+}
+
 # Defender writes down each thing it stops: a detection (1116, 1117), an
 # attack surface reduction rule (1121), controlled folder access (1123, 1127),
 # network protection (1126). Read at the end, for the whole run.
@@ -13270,7 +13616,7 @@ Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that
     Add-Result -Id "ER9" -Title "Error lines of the whole pass" -Expect "no program logged an Error that no case expects" `
         -Status $(if ($unexpected.Count) { "fail" } else { "pass" }) `
         -Output (($unexpected | ForEach-Object { "$($_.case) $($_.program) $($_.time) $($_.text)" }) -join "`n") `
-        -Observed "$($script:ErrorLines.Count) Error lines in the guest's logs: $($unexpected.Count) that no case expects, $($expected.Count) expected, $($otherVersion.Count) of another version of CodeLore (the old package of U2); $where$(if ($script:ErrorMisses) { "; the guest did not answer $($script:ErrorMisses) of the reads after a case" })"
+        -Observed "$($script:ErrorLines.Count) Error lines in the guest's logs: $($unexpected.Count) that no case expects, $($expected.Count) expected, $($otherVersion.Count) of another version of CodeLore (the older package of U2, U4 or an RB case); $where$(if ($script:ErrorMisses) { "; the guest did not answer $($script:ErrorMisses) of the reads after a case" })"
 }
 
 # The last case: what the guide cases took, and what they could not.

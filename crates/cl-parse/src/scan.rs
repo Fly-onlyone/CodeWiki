@@ -178,8 +178,8 @@ const IGNORE_FILES: [&str; 2] = [LEGACY_IGNORE_FILE, IGNORE_FILE];
 /// cannot change the wiki.
 ///
 /// It is not the whole of what the walk leaves out: `.gitignore`, a
-/// `.codeloreignore` in a folder below the root and Go's `vendor` are not
-/// asked. A path this does not cover may therefore still be left out, so a
+/// `.codeloreignore` in a folder below the root, Go's `vendor` and a linked
+/// worktree are not asked. A path this does not cover may therefore still be left out, so a
 /// caller that takes "not covered" for "may matter" errs on the safe side
 /// only.
 pub struct Unlisted {
@@ -227,7 +227,36 @@ impl Unlisted {
     }
 }
 
-/// List indexable files under `root`, sorted, honoring `.gitignore`.
+/// Whether `dir` is a linked git worktree: a second checkout of a repository,
+/// which a coding agent often puts inside the first (`.claude/worktrees/`).
+/// Its `.git` is a file that names its git directory, and that directory
+/// holds a `commondir`. A submodule has such a file too, but no `commondir`:
+/// it is code of its own and stays listed. A worktree whose git directory is
+/// gone is told by its place in the main checkout's.
+fn is_linked_worktree(dir: &Path) -> bool {
+    let link = dir.join(".git");
+    if !link.is_file() {
+        return false;
+    }
+    let Ok(text) = std::fs::read_to_string(&link) else {
+        return false;
+    };
+    let Some(named) = text.trim().strip_prefix("gitdir:").map(str::trim) else {
+        return false;
+    };
+    // A relative path is read against the worktree.
+    let git_dir = dir.join(named);
+    if git_dir.is_dir() {
+        return git_dir.join("commondir").is_file();
+    }
+    let named = named.replace('\\', "/");
+    named
+        .rsplit_once('/')
+        .is_some_and(|(parent, _)| parent.ends_with(".git/worktrees"))
+}
+
+/// List indexable files under `root`, sorted, honoring `.gitignore`. A linked
+/// worktree below `root` is left out: it holds the same code a second time.
 pub fn list_files(root: &Path) -> Result<Vec<String>> {
     let mut out = Vec::new();
     let mut walker = WalkBuilder::new(root);
@@ -246,10 +275,13 @@ pub fn list_files(root: &Path) -> Result<Vec<String>> {
             // In a linked worktree and in a submodule `.git` is a file that
             // points at the git directory: it is git's, like the folder.
             let git_link = !is_dir && name == ".git";
+            // `root` itself may be a worktree, and is what was asked for.
+            let copy = is_dir && e.depth() > 0 && is_linked_worktree(e.path());
             !(is_dir
                 && (SKIP_DIRS.contains(&name.as_ref()) || (e.depth() == 1 && name == VAULT_DIR)))
                 && !vendored
                 && !git_link
+                && !copy
         })
         .build();
     for entry in walker {

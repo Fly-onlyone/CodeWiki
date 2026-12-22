@@ -633,3 +633,46 @@ fn modules_that_glob_each_other_in_a_cycle_scan_quickly() {
     }
     assert!(edge_of(&facts, "demo::main", "demo::app::p0::g0", EdgeKind::Calls).is_some());
 }
+
+/// A coding agent's worktree inside the repository is the same code again:
+/// it was indexed as a second copy (issue 36). A submodule is not.
+#[test]
+fn a_worktree_inside_the_repository_is_left_out_and_a_submodule_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "src/lib.rs", "");
+    write(r, ".claude/skills/review.md", "text\n");
+    // Git writes the path with forward slashes on every system.
+    let git = r.join(".git").to_string_lossy().replace('\\', "/");
+    write(r, ".git/worktrees/task/commondir", "../..\n");
+    write(r, ".claude/worktrees/task/src/lib.rs", "");
+    write(
+        r,
+        ".claude/worktrees/task/.git",
+        &format!("gitdir: {git}/worktrees/task\n"),
+    );
+    // Its git directory was pruned; its folder stayed.
+    write(r, "old/src/lib.rs", "");
+    write(r, "old/.git", "gitdir: C:/gone/.git/worktrees/old\n");
+    write(r, ".git/modules/worktrees/sub/HEAD", "");
+    write(r, "worktrees/sub/src/lib.rs", "");
+    write(
+        r,
+        "worktrees/sub/.git",
+        "gitdir: ../../.git/modules/worktrees/sub\n",
+    );
+
+    assert_eq!(
+        list_files(r).unwrap(),
+        [
+            ".claude/skills/review.md",
+            "src/lib.rs",
+            "worktrees/sub/src/lib.rs",
+        ]
+    );
+    // The worktree itself, opened as a project, is listed.
+    assert_eq!(
+        list_files(&r.join(".claude/worktrees/task")).unwrap(),
+        ["src/lib.rs"]
+    );
+}

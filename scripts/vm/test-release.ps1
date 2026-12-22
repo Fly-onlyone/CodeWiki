@@ -2585,7 +2585,7 @@ $layout = @{
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)
     tab         = @(330, 112)   # the first tab
     tab2        = @(440, 112)   # the second tab, when the first is 'Wiki map' (it ends near 370)
-    noteLink    = @(354, 540)   # the link 'cl-core' of _HOME, with the window at 992x688
+    noteLink    = @(350, 503)   # the link 'cl-core' of _HOME, with the window at 992x688 (0.11.1: the renamed crate is narrower, a line less above it)
     detailsBlank = @(-130, 600) # empty space in the details pane of _HOME, below its source list
     reviewAll   = @(311, 158)   # the review queue's header checkbox (select all)
     reviewRow3  = @(388, 304)   # the queue's third row, its label
@@ -2866,12 +2866,14 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cl-core' of _HOME 
     Send-RestedClick -X $bx -Y $by
     Wait-ScreenSettled -TimeoutSec 1
     $x, $y = Get-LayoutPoint -Info $info -Name "noteLink"
+    $nav = Get-AppLogMark
     Send-RestedClick -X $x -Y $y
+    $opened = Wait-AppPage -Navigated -Since $nav -TimeoutSec 5 -PassThru
     Wait-ScreenSettled -TimeoutSec 4
     $shot = Shot "link-folder-map"
     Stop-GuestApp
-    Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cl-core folder's map opens; no 'not found' banner" -Status note -Shots @($shot) `
-        -Observed "window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
+    Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cl-core folder's map opens; no 'not found' banner" -Status $(if ($opened) { "note" } else { "fail" }) -Shots @($shot) -Output $opened `
+        -Observed "$(if (-not $opened) { 'the click drew no page: the app''s log shows no navigation; ' })window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
 }
 
 # GPUI Kit 1.1 makes each link of a note a tab stop that Enter follows. The link goes with its note, and

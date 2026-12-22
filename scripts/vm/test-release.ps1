@@ -205,9 +205,9 @@ $ErrorActionPreference = "Stop"
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
-    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "LK2", "TT1", "PN1", "Z1", "G3", "TH1",
+    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "LK2", "LK3", "TT1", "PN1", "Z1", "G3", "TH1",
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
-    "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
+    "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "FB2", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
     "EF1", "EF2", "EF3",
     "BK1"
@@ -228,6 +228,8 @@ $CaseNeeds = @{
     "SG2" = @("C1", "C5", "D2", "E1", "E3")
     "HS4" = @("C1", "C5", "D2", "E1", "E3")
     "HS5" = @("C1", "C5", "D2", "E1", "E3")
+    "LK3" = @("C1", "C5", "D2", "E1", "E3")
+    "FB2" = @("C1", "C5", "D2", "E1", "E3")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
@@ -2902,6 +2904,48 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cl-core' of _HOME 
 # the keyboard with it: nothing has the focus, and Ctrl+K opens nothing until a click (the app now takes
 # the focus back, app/init.rs, on_focus_lost). A click on a link leaves its note the same way. HS4 is the
 # same check for a row of Home.
+# LK3 and FB2: what the keyboard or find goes to must come into view. The hunt of 0.11.1 found that Tab went on to
+# links below the window while the page stood still, and that find counted a match at the end of a long line of
+# code that nobody could see.
+Test-Case "LK3" "The page follows Tab to a link" "on the wiki map in a small window, Tab past the last link in view scrolls the page to the next ones" {
+    $info = Show-TabWindow
+    $x = $info.Left + [int](640 * $info.Scale)
+    Send-RestedClick -X $x -Y ($info.Top + [int](270 * $info.Scale))
+    Wait-ScreenSettled -TimeoutSec 2
+    $before = Shot "tab-links-before"
+    foreach ($press in 1..6) { Send-Keys "tab"; Hold-For 0.3 -Reason "LK3: a person's pace between two Tabs" }
+    Wait-ScreenSettled -TimeoutSec 3
+    $after = Shot "tab-links-after"
+    # The page's body between the two panes: a ring changes far less than a page that scrolled.
+    $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](150 * $info.Scale)), [int](420 * $info.Scale), [int](500 * $info.Scale))
+    $change = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) -Region $body
+    Add-Result -Id "LK3" -Title "The page follows Tab to a link" -Expect "six Tabs from a click in the page change 5 percent or more of the page's body: it has scrolled" `
+        -Status $(if ($change -ge 0.05) { "pass" } else { "fail" }) -Shots @($before, $after) `
+        -Observed "window placed at 992x688 on the wiki map; clicked in the page, Tab six times: $([math]::Round($change * 100, 1)) percent of the page's body changed; read the second screenshot: a link with the focus ring around it, whole and inside the page"
+    Stop-GuestApp
+}
+
+Test-Case "FB2" "Find shows a match at the end of a long line of code" "in 'Build and Test' at 992x688, find 'warnings' scrolls the code block sideways to the end of the clippy line" {
+    Stop-GuestApp
+    Start-GuestApp -Arguments $guestRepo, "Build and Test"
+    Wait-AppPage -TimeoutSec 15
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+    Wait-ScreenSettled -TimeoutSec 3
+    $before = Shot "find-code-before"
+    Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "warnings"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+    $after = Shot "find-code-after"
+    # The lines above the one with the match move only when the block has scrolled.
+    $lines = @(($info.Left + [int](304 * $info.Scale)), ($info.Top + [int](515 * $info.Scale)), [int](260 * $info.Scale), [int](55 * $info.Scale))
+    $change = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) -Region $lines
+    Add-Result -Id "FB2" -Title "Find shows a match at the end of a long line of code" -Expect "the code block has scrolled sideways: 3 percent or more of its upper lines changed" `
+        -Status $(if ($change -ge 0.03) { "pass" } else { "fail" }) -Shots @($before, $after) `
+        -Observed "Ctrl+F, 'warnings', Enter: $([math]::Round($change * 100, 1)) percent of the block's upper lines changed; read the screenshots: 1 the clippy line cut at the block's right edge, the scrollbar under it, the label 'sh' above the first line and over none; 2 the end of that line, '-D warnings', in view with the match marked"
+    Stop-GuestApp
+}
+
 Test-Case "LK2" "Keys work after a link was followed" "Ctrl+K, with no click first, opens the palette after a click on a link of a note, and after Tab and Enter followed one" {
     $taken = @()
     $problems = @()

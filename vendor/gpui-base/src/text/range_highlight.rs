@@ -1691,6 +1691,8 @@ struct RevealReport {
 #[derive(Debug)]
 pub(super) struct PendingReveal {
     target: RevealTarget,
+    /// Modified for CodeLore: how long the range is.
+    len: usize,
     requested_at: Instant,
     /// What the target's `Inline` reported this frame; `None` when it was not
     /// laid out.
@@ -1714,6 +1716,7 @@ impl PendingReveal {
     pub(super) fn new(text: &RenderedText, range: &Range<usize>, now: Instant) -> Option<Self> {
         Some(Self {
             target: text.index().locate(range)?,
+            len: range.len(),
             requested_at: now,
             report: Arc::default(),
             attempts: 0,
@@ -1776,6 +1779,7 @@ impl PendingReveal {
         Some(RevealRequest {
             key,
             offset,
+            len: self.len,
             inset,
             report: self.report.clone(),
         })
@@ -1814,6 +1818,9 @@ impl PendingReveal {
 pub(crate) struct RevealRequest {
     key: TextLeafKey,
     offset: usize,
+    /// Modified for CodeLore: how long the revealed range is, so that a
+    /// sideways scroll shows all of it and not its first character.
+    len: usize,
     /// How far below the top of the view the line is kept.
     inset: Pixels,
     report: Arc<Mutex<Option<RevealReport>>>,
@@ -1833,6 +1840,7 @@ impl RevealRequest {
         }
         RevealAt {
             offset: self.offset,
+            len: self.len,
             inset: self.inset,
             report: self.report.clone(),
             sideways: None,
@@ -1888,6 +1896,7 @@ mod sideways_tests {
 #[derive(Clone, Debug)]
 pub(crate) struct RevealAt {
     offset: usize,
+    len: usize,
     inset: Pixels,
     report: Arc<Mutex<Option<RevealReport>>>,
     /// Modified for CodeLore: what scrolls the text sideways, a code block or
@@ -1925,6 +1934,11 @@ impl RevealAt {
         self.offset
     }
 
+    /// The revealed text, from its start on; at least one byte long.
+    pub(crate) fn range(&self) -> std::ops::Range<usize> {
+        self.offset..self.offset + self.len.max(1)
+    }
+
     /// How far below the top of the view the line is kept.
     pub(crate) fn inset(&self) -> Pixels {
         self.inset
@@ -1935,6 +1949,7 @@ impl RevealAt {
     pub(crate) fn rebase(&self, start: usize, end: usize) -> Option<Self> {
         (start..end).contains(&self.offset).then(|| Self {
             offset: self.offset - start,
+            len: self.len,
             inset: self.inset,
             report: self.report.clone(),
             sideways: self.sideways.clone(),
@@ -1947,6 +1962,7 @@ impl RevealAt {
     pub(crate) fn clamp(&self, start: usize, end: usize) -> Self {
         Self {
             offset: self.offset.clamp(start, end) - start,
+            len: self.len,
             inset: self.inset,
             report: self.report.clone(),
             sideways: self.sideways.clone(),

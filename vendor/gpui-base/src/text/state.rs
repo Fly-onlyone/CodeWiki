@@ -1127,6 +1127,160 @@ impl TextViewState {
         headings_of(&self.parsed_content.document.blocks)
     }
 
+    pub(super) fn on_action_tab(
+        &mut self,
+        _: &crate::root::Tab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.step_link(true, window, cx);
+    }
+
+    pub(super) fn on_action_tab_prev(
+        &mut self,
+        _: &crate::root::TabPrev,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.step_link(false, window, cx);
+    }
+
+    /// Modified for CodeLore: Tab and Shift-Tab from a link go on to the next
+    /// one also when the list has not drawn its block. Only what is drawn is
+    /// a tab stop, so from the last link in view Tab went on to whatever
+    /// follows the text, past every link below. The list scrolls to the block
+    /// first, and the focus moves once it is drawn. Without a link further on
+    /// the key goes to the window, as it would have.
+    fn step_link(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(from) = window.focused(cx) else {
+            cx.propagate();
+            return;
+        };
+        if self.step_inside(forward, window, cx) {
+            return;
+        }
+        window.focus(&from, cx);
+        let Some(block_ix) = self.link_block_out_of_view(forward) else {
+            cx.propagate();
+            return;
+        };
+        self.list_state.scroll_to_reveal_item(block_ix);
+        cx.notify();
+        self.finish_link_step(from, forward, 3, window, cx);
+    }
+
+    /// Move the focus to the next or the previous tab stop, and say whether
+    /// that is a link of this text further on. The tab order is a circle: in
+    /// a window with nothing else to focus, the last link leads to the first.
+    fn step_inside(&self, forward: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let before = window.focused(cx);
+        window.focus(&self.focus_handle, cx);
+        window.focus_next(cx);
+        let first = window.focused(cx);
+        match &before {
+            Some(before) => window.focus(before, cx),
+            None => window.blur(cx),
+        }
+        let started = before.as_ref() == Some(&self.focus_handle);
+        if !forward && (started || before == first) {
+            return false;
+        }
+        if forward {
+            window.focus_next(cx);
+        } else {
+            window.focus_prev(cx);
+        }
+        let after = window.focused(cx);
+        after != before
+            && (started || !forward || after != first)
+            && after.is_some_and(|to| {
+                to != self.focus_handle && self.focus_handle.contains(&to, window)
+            })
+    }
+
+    /// Carry the step on once a frame has drawn the block it scrolled to, for
+    /// at most `frames` frames.
+    fn finish_link_step(
+        &self,
+        from: FocusHandle,
+        forward: bool,
+        frames: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let state = cx.entity().downgrade();
+        // The first of these runs before the frame that scrolls, the second
+        // after it.
+        window.on_next_frame(move |window, _| {
+            window.on_next_frame(move |window, cx| {
+                _ = state.update(cx, |state, cx| {
+                    // The user went elsewhere meanwhile.
+                    if window.focused(cx).is_some_and(|now| now != from) {
+                        return;
+                    }
+                    let drawn = from.is_rendered(window);
+                    if !drawn {
+                        window.focus(&state.focus_handle, cx);
+                    }
+                    if drawn || forward {
+                        if state.step_inside(forward, window, cx) {
+                            return;
+                        }
+                    } else {
+                        // Back to a block whose links are all above the one
+                        // that is left: its last link is the last in view.
+                        let mut last = None;
+                        while state.step_inside(true, window, cx) {
+                            last = window.focused(cx);
+                        }
+                        if let Some(last) = last {
+                            window.focus(&last, cx);
+                            return;
+                        }
+                    }
+                    window.focus(&from, cx);
+                    if frames > 1 {
+                        cx.notify();
+                        state.finish_link_step(from, forward, frames - 1, window, cx);
+                    }
+                });
+            });
+        });
+    }
+
+    /// The nearest block with a link that the list has not drawn, below what
+    /// is in view or above it.
+    fn link_block_out_of_view(&self, forward: bool) -> Option<usize> {
+        let list = &self.list_state;
+        let blocks = &self.parsed_content.document.blocks;
+        if !self.scrollable || list.item_count() != blocks.len() {
+            return None;
+        }
+        let top = list.logical_scroll_top().item_ix.min(blocks.len());
+        let bottom = list.viewport_bounds().bottom();
+        let holds_link = |ix: &usize| {
+            let mut leaves = Vec::new();
+            super::stream_fade::text_leaves(&blocks[*ix], &mut leaves);
+            leaves.iter().any(|(_, leaf)| match leaf {
+                super::stream_fade::TextLeaf::Paragraph(paragraph) => paragraph
+                    .children
+                    .iter()
+                    .any(|node| node.marks.iter().any(|(_, mark)| mark.link.is_some())),
+                super::stream_fade::TextLeaf::Code(_) => false,
+            })
+        };
+        if forward {
+            (top..blocks.len())
+                .filter(|ix| {
+                    list.bounds_for_item(*ix)
+                        .is_none_or(|bounds| bounds.top() >= bottom)
+                })
+                .find(holds_link)
+        } else {
+            (0..top).rev().find(holds_link)
+        }
+    }
+
     /// How far block `block_ix` starts below the top of the document, as the
     /// blocks were last laid out. `None` when the view does not scroll, has
     /// not been laid out with the current blocks, or has no such block.

@@ -59,7 +59,8 @@ scrollable view also holds room above its first block for something the app
 draws over its top, and changing that room keeps what is on screen in place
 (set_top_space); and a code block or a table that scrolls sideways always
 shows a horizontal scrollbar, and a reveal scrolls it to the text it reveals;
-and a link that the keyboard moves the focus to is scrolled into view; and an
+and a link that the keyboard moves the focus to is scrolled into view, and Tab
+goes on to links in blocks that are not drawn yet; and an
 inline code span wider than its line breaks between words, not inside one
 (src/text/inline_flow.rs).
 The changed files are src/text/style.rs, src/text/inline.rs,

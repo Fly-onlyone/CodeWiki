@@ -1077,6 +1077,9 @@ impl Element for TextView {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
             })
             .on_action(window.listener_for(&state, TextViewState::on_action_select_all))
+            // Modified for CodeLore: Tab goes on to a link further down.
+            .on_action(window.listener_for(&state, TextViewState::on_action_tab))
+            .on_action(window.listener_for(&state, TextViewState::on_action_tab_prev))
             .map(|this| {
                 if self.scrollable {
                     this.child(crate::ScrollBounce::new(
@@ -2048,6 +2051,71 @@ mod tests {
             .map(|i| format!("Block {i}: {}", "lorem ipsum dolor ".repeat(words)))
             .collect::<Vec<_>>()
             .join("\n\n")
+    }
+
+    // Modified for CodeLore: tests of Tab over links that are out of view.
+    #[gpui::test]
+    fn tab_goes_on_to_links_the_list_has_not_drawn(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let filler = document_of(30, 12);
+        let markdown =
+            format!("[one](a)\n\n{filler}\n\n[two](b) and [three](c)\n\n{filler}\n\nend");
+        let (root, cx) = cx.add_window_view(|_, cx| ScrollExtentTestRoot {
+            text_view: cx.new(|cx| TextViewState::markdown(&markdown, cx)),
+        });
+        let cx: &mut VisualTestContext = cx;
+        let settle = |cx: &mut VisualTestContext| {
+            for _ in 0..4 {
+                cx.run_until_parked();
+                cx.update(|window, cx| window.simulate_next_frame(cx));
+                cx.update(|window, cx| window.draw(cx).clear(cx));
+            }
+        };
+        settle(cx);
+        let state = root.read_with(cx, |root, _| root.text_view.clone());
+        let top = |cx: &mut VisualTestContext| {
+            state.read_with(cx, |state, _| {
+                state.list_state().logical_scroll_top().item_ix
+            })
+        };
+        // The bounds of a drawn link say which one has the focus.
+        let press = |cx: &mut VisualTestContext, back: bool| {
+            cx.update(|window, cx| {
+                let focus = window.focused(cx).expect("the text has the focus");
+                if back {
+                    focus.dispatch_action(&crate::root::TabPrev, window, cx);
+                } else {
+                    focus.dispatch_action(&crate::root::Tab, window, cx);
+                }
+            });
+            settle(cx);
+            cx.update(|window, cx| window.focused(cx).expect("something has the focus"))
+        };
+        cx.update(|window, cx| {
+            let focus = state.read(cx).focus_handle.clone();
+            window.focus(&focus, cx);
+        });
+        let one = press(cx, false);
+        assert_eq!(top(cx), 0);
+        // The next link is thirty paragraphs down: the list goes there.
+        let two = press(cx, false);
+        let below = top(cx);
+        assert!(below > 20, "the list stayed at block {below}");
+        cx.update(|window, cx| {
+            assert!(two != one && two.is_rendered(window));
+            assert!(state.read(cx).focus_handle.contains(&two, window));
+        });
+        // Its neighbour is in the same block: nothing scrolls.
+        let three = press(cx, false);
+        assert!(three != two);
+        assert_eq!(top(cx), below);
+        // No link further on: the text gives the key away and keeps its place.
+        assert_eq!(press(cx, false), three);
+        assert_eq!(top(cx), below);
+        // Back the same way, to the last link above first.
+        assert_eq!(press(cx, true), two);
+        assert_eq!(press(cx, true), one);
+        assert_eq!(top(cx), 0);
     }
 
     /// Replacing a document with one that happens to have the *same* block

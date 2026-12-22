@@ -1062,7 +1062,7 @@ impl Inline {
         // The glyph drawing the text at the offset, or, for text with no
         // glyph of its own such as a line break, the next glyph, or the last.
         let offset = reveal.offset();
-        let (row, left, right) = range_boxes(&glyphs, offset..offset + 1)
+        let (row, left, right) = range_boxes(&glyphs, reveal.range())
             .first()
             .copied()
             .or_else(|| {

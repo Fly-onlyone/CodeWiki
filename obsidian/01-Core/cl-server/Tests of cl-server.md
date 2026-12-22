@@ -4,7 +4,7 @@ tags: [core, cl-server, test-suite]
 
 # Tests of cl-server
 
-> Tests of the `cl-server` crate in `crates/cl-server/tests`: 1 file, 6 tests.
+> Tests of the `cl-server` crate in `crates/cl-server/tests`: 1 file, 7 tests.
 
 ## What it protects
 
@@ -22,7 +22,7 @@ Run one test alone by adding its name to the command in `Tests`.
 
 ## Tests
 
-- `crates/cl-server/tests/embed_job.rs` — 6 tests: `a_backend_that_listens_beyond_this_machine_answers_no_job_route`, `an_update_leaves_the_rest_to_a_job_that_embeds_every_repository`, `one_job_runs_at_a_time_and_cancel_stops_it`, `a_job_whose_embedder_fails_says_why_and_can_be_started_again`, `a_test_that_succeeds_tries_the_embedding_again`, `a_backend_that_starts_behind_tries_once`. Run: `cargo test -p cl-server --test embed_job`.
+- `crates/cl-server/tests/embed_job.rs` — 7 tests: `a_backend_that_listens_beyond_this_machine_answers_no_job_route`, `an_update_leaves_the_rest_to_a_job_that_embeds_every_repository`, `one_job_runs_at_a_time_and_cancel_stops_it`, `a_job_whose_embedder_fails_says_why_and_can_be_started_again`, `a_test_that_succeeds_tries_the_embedding_again`, `a_backend_that_starts_behind_tries_once`, `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`. Run: `cargo test -p cl-server --test embed_job`.
 
 ## Protects
 
@@ -39,14 +39,14 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Error]]
 - [[Error Module]]
 - [[Gate Module]]
+- [[Hash Module]]
 - [[Hit]]
 - [[Host]]
 - [[Inner]]
 - [[Job (cl-server)]]
 - [[Jobs (cl-server)]]
 - [[Key]]
-- [[LocalEmbedder]]
-- and 28 more
+- and 29 more
 
 ## Gotchas
 

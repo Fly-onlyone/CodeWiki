@@ -59,10 +59,10 @@ Defined at the crate root:
 - [[Semantic Module]] — uses `behind`, `configure`, `set_inline_budget`
 - [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`, `update_in`
 - [[Jobs (cl-server)]] — uses `close`, `default`, `status`
+- [[cl-index]] — uses `documents`, `vector_hashes`
+- [[Hash Module]] — uses `hmac_sha256`, `sha256_hex`
 - [[Repos Module]] — uses `mark_worktrees`, `prune_worktrees`
 - [[Proposal Module]] — uses `create`, `get`
-- [[Error]] — uses `external`, `invalid`
-- [[LocalEmbedder]] — uses `LocalEmbedder`, `default`
 
 ## Used by
 
@@ -71,7 +71,7 @@ Defined at the crate root:
 
 ## Tested by
 
-23 tests inline in the crate's source files.
+25 tests inline in the crate's source files.
 
 - [[Tests of cl-server]]
 - [[Tests of cl-server (api.rs)]]

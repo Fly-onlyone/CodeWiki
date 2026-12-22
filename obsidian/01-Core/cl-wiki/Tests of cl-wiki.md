@@ -86,7 +86,7 @@ The briefing tests make repositories with a given number of proposals and read t
 - [[Comp]]
 - [[Comp Module]]
 - [[Confidence]]
-- and 127 more
+- and 124 more
 
 ## Gotchas
 

@@ -44,18 +44,18 @@ A search of one kind lists the pinned hits, then the fused list. A search of eve
 - `embed_documents` — `embed_documents_with` to the end. Returns how many documents were embedded.
 - `pub fn set_inline_budget(budget: Option<Duration>)` — let `refresh` embed for about `budget` and leave the rest waiting (`behind` then says so); `None` takes the limit away. The backend sets this: an update holds its lock and its client's patience while it embeds, and a first embedding with a neural model takes minutes. The embedder that needs no model is through thousands of documents within any budget, so for it nothing changes. A program that sets nothing embeds everything where it stands. It is time and not a count of documents, because a document takes one model a hundred times as long as another.
 - `pub fn refresh(index: &mut Index, kinds: &[&str], documents: &[Document])` — `embed_documents_with` with the process embedder, within the inline budget. A failing embedder (for example an unreachable Ollama) is reported and leaves full-text search working.
-- `pub fn refresh_one(index: &mut Index, document: &Document)` — `refresh` for one document that changed, whatever the index holds beside it. Its vector joins the others only when the same embedder made them; otherwise, and when the embedder fails, the kind is marked as waiting (`behind`) and the next whole run embeds it.
+- `pub fn refresh_one(index: &mut Index, document: &Document)` — `refresh` for one document that changed and is in the index already. Its vector joins the others only when the same embedder made them; otherwise the kind is marked as waiting (`behind`) and a whole run, the background job's or a sync's, embeds it. When the embedder fails the kind waits too, and the next document that is refreshed takes along what waits.
 - `struct QueryVector` — the text of a search as a vector, with the kinds of document whose stored vectors it can be compared with: those the same embedder made.
 - `ranked` — the hits of `kind` for `text`: full-text matches, merged with the vector matches by reciprocal rank fusion when the search has a `query` vector.
 - `fn shared(mut lists: Vec<(&str, VecDeque<Hit>)>, places: usize) -> Vec<Hit>` — up to `places` hits taken from the lists of the kinds in the order of `ROUND`, each list from its best hit on. A kind whose list is used up is passed over, so the others take its places.
 - `search_with` — search with full-text and vector matches merged by reciprocal rank fusion. Without an embedder this is plain full-text search. A search of one `kind` lists the best hits of that kind. A search of every kind ranks each kind by itself and shares the places between them (see `ROUND`): a short document, such as a symbol, outscores a long note on the same words and the same meaning, so one ranking of all kinds would list symbols alone wherever many of them match. The hits that answer the query by name come first in both. A score compares hits of one kind only.
 - `pub fn search(index: &Index, text: &str, kind: Option<&str>, limit: usize) -> Result<Vec<Hit>>` — `search_with` using the process embedder.
 
-And 14 more items.
+And 15 more items.
 
 ## Depends on
 
-- [[cl-index]] — uses `document_opening`, `replace_documents`, `search_tiered`, `store_vectors`
+- [[cl-index]] — uses `document_opening`, `documents`, `replace_documents`, `search_tiered`
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
 - [[Index]] — uses `Index`, `meta`, `open_in_memory`, `set_meta`
 - [[LocalEmbedder]] — uses `LocalEmbedder`, `default`, `embed_one`
@@ -77,7 +77,7 @@ And 14 more items.
 
 ## Tested by
 
-19 tests inline in `crates/cl-wiki/src/semantic.rs`.
+20 tests inline in `crates/cl-wiki/src/semantic.rs`.
 
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
 

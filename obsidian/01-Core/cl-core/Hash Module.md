@@ -38,11 +38,11 @@ Small hashing helpers. CodeLore hashes file and note content to tell whether any
 ## Used by
 
 - [[cl-wiki]] — from `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `input_of`
+- [[cl-server]] — from `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`, `signature`
 - [[codelore]] — from `hand_made`, `the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks`
 - [[Proposal Module]] — from `create_agent`, `create_retire`
 - [[Own Project Tests Module]] — from `a_file_that_changed_since_its_note_was_written_is_stale`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`
 - [[Sources Module]] — from `file_hash`, `hash_holds`
-- [[cl-server]] — from `signature`
 - [[Hook Briefed Module]] — from `file`
 - [[Paths Module]] — from `repo_id`
 
@@ -51,12 +51,14 @@ Small hashing helpers. CodeLore hashes file and note content to tell whether any
 6 tests inline in `crates/cl-core/src/hash.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/webhook.rs`
+- [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`
 - [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`
 
 ```sh
 cargo test -p cl-core --lib hash::
 cargo test -p cl-server --test api
+cargo test -p cl-server --test embed_job
 cargo test -p cl-wiki --test explanations
 cargo test -p codelore --test hook
 ```

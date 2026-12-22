@@ -64,7 +64,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Semantic Module]] — from `a_budget_that_ran_out_leaves_the_rest_waiting`, `a_note_titled_like_the_query_stays_above_vector_matches`, `a_run_refuses_vectors_that_do_not_match_its_batch`, `a_run_that_is_stopped_goes_on_where_it_stopped`
+- [[Semantic Module]] — from `a_budget_that_ran_out_leaves_the_rest_waiting`, `a_document_the_embedder_failed_on_is_embedded_with_the_next_one`, `a_note_titled_like_the_query_stays_above_vector_matches`, `a_run_refuses_vectors_that_do_not_match_its_batch`
 - [[cl-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`
 - [[Service Module]] — from `built`, `index_note`, `index_notes`, `open_existing_index_in`
 - [[Query Module]] — from `answer`, `context`, `dependency_path`, `overview`

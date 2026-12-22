@@ -94,7 +94,7 @@ Defined at the crate root:
 
 ## Tested by
 
-241 tests inline in the crate's source files.
+242 tests inline in the crate's source files.
 
 - [[Tests of cl-wiki]]
 - [[Tests of cl-wiki (pipeline.rs)]]

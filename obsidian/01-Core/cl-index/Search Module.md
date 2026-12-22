@@ -51,21 +51,11 @@ Writing is done by `replace_documents`, which replaces whole kinds, and by `repl
 
 13 tests inline in `crates/cl-index/src/search.rs`.
 
-- [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/agents.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/contracts.rs`, `crates/cl-wiki/tests/coverage.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/submit.rs`
-- and 9 more
 
 ```sh
 cargo test -p cl-index --lib search::
-cargo test -p cl-server --test api
 cargo test -p cl-server --test embed_job
-cargo test -p cl-wiki --test agentdocs
-cargo test -p cl-wiki --test briefing
-cargo test -p cl-wiki --test contracts
-cargo test -p cl-wiki --test coverage
-cargo test -p cl-wiki --test decisions
-cargo test -p cl-wiki --test explanations
 ```
 
 ## What the tests protect

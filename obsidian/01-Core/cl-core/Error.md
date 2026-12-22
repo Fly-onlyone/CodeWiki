@@ -40,7 +40,7 @@ Members:
 - [[cl-embed]] — from `checked`, `finish`, `from_config`, `get_json`
 - [[Settings Module (cl-server)]] — from `apply`, `change`, `checked`, `listing_problem`
 - [[Query Module]] — from `check_vault_path`, `dependency_path`, `find_entry`, `read_note_as`
-- [[Repos Module]] — from `add`, `get`, `load`, `remove`
+- [[Repos Module]] — from `folder`, `get`, `load`, `remove`
 - [[Explanations Module]] — from `approve_keeping_by`, `brief`, `not_explainable`, `note_text`
 - [[Coverage Module]] — from `import`, `parse_cobertura`, `parse_lcov`, `save`
 - [[Generate Module]] — from `generate_with`, `keep_placed_pictures`, `write_note`, `write_readme`

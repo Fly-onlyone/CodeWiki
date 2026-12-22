@@ -51,7 +51,7 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Repos Module]] — uses `RepoEntry`, `add`, `find`, `get`
+- [[Repos Module]] — uses `RepoEntry`, `add`, `find`, `folder`
 - [[Workspace Module (cl-server)]] — uses `Workspace`, `WorkspaceContractsView`, `repo_contracts`, `workspace`
 - [[Api Module]] — uses `Api`, `ApiError`, `blocking`, `into_response`
 - [[Service Module]] — uses `index_notes`, `reindex`, `update_in`

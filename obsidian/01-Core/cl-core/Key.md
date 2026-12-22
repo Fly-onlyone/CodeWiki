@@ -39,7 +39,7 @@ Members:
 - [[Scan Module]] — from `a_file_removed_during_the_scan_is_left_out`, `a_file_replaced_by_a_folder_during_the_scan_is_left_out`, `a_file_that_cannot_be_read_still_fails_the_scan`, `a_workflow_file_has_one_size_whatever_its_line_endings`
 - [[Settings Module (cl-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
-- [[Wire Tests Module]] — from `a_404_under_the_new_name_asks_the_old_one`, `a_newer_release_is_found_and_downloaded_through_a_redirect`, `a_package_larger_than_the_limit_is_refused`, `a_package_that_does_not_match_its_checksum_is_deleted`
+- [[Api Module]] — from `a_folder_of_another_machine_is_refused_while_a_writer_holds_the_lock`, `a_listed_project_is_found_while_a_writer_holds_the_lock`, `fixture`, `log_request`
 
 ## Tested by
 

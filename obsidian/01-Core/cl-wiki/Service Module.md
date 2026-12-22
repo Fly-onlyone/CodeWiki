@@ -64,11 +64,11 @@ And 1 more private item with no comment.
 - [[cl-wiki]] — from `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `an_index_that_was_never_built_is_not_opened`, `apply_writes_both_files_and_preserves_the_authors_text`
 - [[Analysis Module]] — from `dead_code`, `doc_drift`, `health`, `hotspots`
 - [[Commands Module (commands)]] — from `reindex`, `search`, `status`, `symbol`
+- [[cl-server]] — from `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`, `a_vault_written_after_its_list_was_read_moves_notes_rev`, `waits`
 - [[Repos Module (api)]] — from `approve_everything`, `reindex_repo`, `run_update`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `review_proposal`
 - [[Embed Job Module]] — from `after_update`, `embed_repo`, `resume`
 - [[Decisions Module (commands)]] — from `agent_docs`, `decisions`, `why`
-- [[Testing Module]] — from `coverage`, `impacted_tests`, `tests`
 
 ## Tested by
 

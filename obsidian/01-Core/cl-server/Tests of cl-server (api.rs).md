@@ -58,11 +58,9 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[AppState]]
 - [[Claims]]
 - [[Claims Module]]
-- [[Document]]
 - [[Gate Module]]
 - [[Gone]]
 - [[Hash Module]]
-- [[Hit]]
 - [[Host]]
 - [[Inner]]
 - [[Key]]
@@ -71,7 +69,9 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[NoteEntry]]
 - [[NoteGate]]
 - [[Notes Module (api)]]
-- and 25 more
+- [[Pending Module]]
+- [[Proposal Module]]
+- and 22 more
 
 ## Gotchas
 

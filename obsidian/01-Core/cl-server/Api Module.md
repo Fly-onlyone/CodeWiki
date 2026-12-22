@@ -70,7 +70,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 
 ## Tested by
 
-6 tests inline in `crates/cl-server/src/api.rs`.
+8 tests inline in `crates/cl-server/src/api.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/repos.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`

@@ -41,17 +41,17 @@ The listing can be minutes older than the reads. `is_gone` decides whether a lis
 - `const LEGACY_IGNORE_FILE: &str` — the name `IGNORE_FILE` had when CodeLore was called CodeWiki. A repository may still have one, at its root or in a folder; it is read as well, and where both name a path, `.codeloreignore` wins. A later release removes it.
 - `const IGNORE_FILES: [&str; 2]` — every ignore file, the legacy one first so that the new one takes precedence over it.
 - `pub struct Unlisted` — what `list_files` never lists, told from a repo-relative path alone, without a walk: the vault, a folder of `SKIP_DIRS`, a `.git` link, and what the `.codeloreignore` (or legacy `.codewikiignore`) at the root names. A change to such a path cannot change the wiki. It is not the whole of what the walk leaves out: `.gitignore`, a `.codeloreignore` in a folder below the root, Go's `vendor` and a linked worktree are not asked. A path this does not cover may therefore still be left out, so a caller that takes "not covered" for "may matter" errs on the safe side only.
-- `fn is_linked_worktree(dir: &Path) -> bool` — whether `dir` is a linked git worktree: a second checkout of a repository, which a coding agent often puts inside the first (`.claude/worktrees/`). Its `.git` is a file that names its git directory, and that directory holds a `commondir`. A submodule has such a file too, but no `commondir`: it is code of its own and stays listed. A worktree whose git directory is gone is told by its place in the main checkout's.
-- `pub fn list_files(root: &Path) -> Result<Vec<String>>` — list indexable files under `root`, sorted, honoring `.gitignore`. A linked worktree below `root` is left out: it holds the same code a second time.
+- `fn named_git_dir(dir: &Path) -> Option<PathBuf>` — the git directory that the file `.git` in `dir` names: `dir` is a linked worktree or a submodule. `None` for a plain folder and a main checkout.
+- `fn shared_git_dir(git_dir: &Path) -> Option<PathBuf>` — the git directory that the worktree with `git_dir` shares with its repository. `None` for a submodule, whose git directory is its own.
+- `fn is_second_checkout(root: &Path, dir: &Path) -> bool` — whether `dir`, a folder below `root`, is a linked git worktree of code that is read already: a second checkout, which a coding agent often puts inside the first (`.claude/worktrees/`). That is so when the repository's main checkout is in `root` or holds it, or when `root` is a worktree of the same repository. A worktree of a repository that is elsewhere is the only copy here and stays listed, and so are the worktrees beside a bare repository, which has no checkout, and a submodule. A worktree whose git directory is gone is told by its place in the main checkout's. `root` is a canonical path.
+- `pub fn list_files(root: &Path) -> Result<Vec<String>>` — list indexable files under `root`, sorted, honoring `.gitignore`. A linked worktree of the same code below `root` is left out (`is_second_checkout`).
 - `fn first_seen(seen: &mut HashMap<String, usize>, qualified: &str, at: usize) -> bool` — whether `qualified` is new, and if so, note that its symbol goes at `at`.
 - `pub fn scan_repo(root: &Path) -> Result<RepoFacts>` — scan the whole repository at `root`.
 - `fn scan_listed(root: &Path, paths: &[String]) -> Result<RepoFacts>` — scan the files `paths` names, as the repository at `root` has them now.
 - `struct Scan<'a>` — what the scan reads about the whole repository before it parses a file, and what it has gathered from the files so far.
 - `fn read_crates(root: &Path, paths: &[String]) -> Result<Vec<CrateInfo>>` — the crates of the repository, from its `Cargo.toml` files.
-- `fn read_go_modules(root: &Path, paths: &[String]) -> GoBuild` — the Go modules of the repository name the packages inside them, and what they require tells which imports leave the repository.
-- `fn read_go_names(root: &Path, paths: &[String]) -> HashMap<String, String>` — the names the Go packages give themselves tell what an import is called.
 
-And 8 more items.
+And 10 more items.
 
 ## Depends on
 
@@ -77,7 +77,7 @@ And 8 more items.
 
 ## Tested by
 
-38 tests inline in `crates/cl-parse/src/scan.rs`.
+39 tests inline in `crates/cl-parse/src/scan.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/health.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`

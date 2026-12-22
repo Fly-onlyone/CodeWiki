@@ -42,7 +42,7 @@ Members:
 
 ## Tested by
 
-19 tests inline in `crates/cl-wiki/src/semantic.rs`.
+20 tests inline in `crates/cl-wiki/src/semantic.rs`.
 
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
 

@@ -27,7 +27,8 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 - `fn file(data_dir: &Path) -> PathBuf` — private function, returns `PathBuf`; called by `load`, `save`.
 - `pub fn load(data_dir: &Path) -> Result<Vec<RepoEntry>>` — public function, returns `Result<Vec<RepoEntry>>`; called by `add`, `backend_status`, `embed_all`, `find` and 10 more.
 - `fn save(data_dir: &Path, repos: &[RepoEntry]) -> Result<()>` — private function, returns `Result<()>`; called by `add`, `mark_worktrees`, `prune_worktrees`, `remove`.
-- `pub fn find(data_dir: &Path, path: &str) -> Result<Option<RepoEntry>>` — the registered repository at `path`, if it is registered.
+- `pub fn folder(path: &str) -> Result<PathBuf>` — the folder `path` names on this machine, in its canonical form; an error when there is none. A bridge of another machine names a folder of its own.
+- `pub fn find(data_dir: &Path, root: &Path) -> Result<Option<RepoEntry>>` — the registered repository at `root`, a path `folder` gave, if it is registered.
 - `pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry>` — add a repository by path. Adding the same path twice returns the existing entry.
 - `pub fn mark_worktrees(data_dir: &Path) -> Result<()>` — mark the entries that are linked worktrees and were registered before worktrees were told apart. Asks git once for each unmarked entry whose folder exists, so it runs at the backend's start, not on each listing.
 - `pub fn prune_worktrees(data_dir: &Path) -> Result<Vec<RepoEntry>>` — forget every linked worktree whose folder is gone, with its index: the folder of a worktree does not come back, unlike a repository on a drive that is unplugged for a while. Returns the entries forgotten.
@@ -46,7 +47,7 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 
 - [[Repos Module (api)]] — from `ListedRepo`, `add_repo`, `get_repo`, `git_hook`
 - [[Workspace Module (cl-server)]] — from `open`, `repo_contracts`, `summarize`, `workspace`
-- [[Api Module]] — from `backend_status`, `fixture`, `pending_proposals`
+- [[Api Module]] — from `backend_status`, `fixture`, `pending_proposals`, `the_list_of_projects_does_not_wait_to_forget_a_worktree`
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `resume`
 - [[cl-server]] — from `serve`
 - [[Repo (api)]] — from `open`

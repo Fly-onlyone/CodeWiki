@@ -570,6 +570,33 @@ function Get-MainWindow($name) {
 }
 '@
 
+# What the guest was doing when a window did not appear: the program's processes, how the task that started
+# it ended, the last lines of the logs in its data folder, and what Defender and Windows recorded in the
+# last three minutes. U4 of 0.11.1's full pass failed with none of it, and the guest was gone by then.
+function Get-NoWindowScript {
+    param([Parameter(Mandatory)][string]$ProcessName)
+    @"
+"processes: `$(@(Get-Process '$($ProcessName -replace '-app$', '')*' -ErrorAction SilentlyContinue | ForEach-Object { "`$(`$_.Name) `$(`$_.Id) from `$(`$_.StartTime.ToString('HH:mm:ss')), `$([math]::Round(`$_.CPU, 1)) s of processor time" }) -join '; ')"
+Get-ScheduledTask -TaskName 'vmtest-app-*' -ErrorAction SilentlyContinue | Sort-Object TaskName | Select-Object -Last 1 | ForEach-Object {
+    `$info = `$_ | Get-ScheduledTaskInfo
+    "task: `$(`$_.TaskName) `$(`$_.State), started `$(`$info.LastRunTime.ToString('HH:mm:ss')), result `$(`$info.LastTaskResult), `$(`$_.Actions[0].Execute) `$(`$_.Actions[0].Arguments)"
+}
+foreach (`$folder in 'CodeLore', 'CodeWiki') {
+    foreach (`$file in 'app.log', 'backend.log') {
+        `$path = Join-Path `$env:LOCALAPPDATA "`$folder\logs\`$file"
+        if (Test-Path `$path) { "`${folder}\`${file}:"; Get-Content `$path -Tail 8 }
+    }
+}
+`$since = (Get-Date).AddMinutes(-3)
+foreach (`$log in 'Microsoft-Windows-Windows Defender/Operational', 'Application') {
+    Get-WinEvent -FilterHashtable @{ LogName = `$log; StartTime = `$since } -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object {
+        "`$log `$(`$_.TimeCreated.ToString('HH:mm:ss')) `$(`$_.Id): `$((`$_.Message -split "``n")[0])"
+    }
+}
+"free memory: `$([math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)) MB"
+"@
+}
+
 # Wait for a program's window, click its top edge so that it has the keyboard
 # focus, and return where it is on the guest's screen (Left, Top, Right,
 # Bottom, in pixels). A window that Start-GuestExe opened does not get the
@@ -597,7 +624,8 @@ if (`$window -ne [IntPtr]::Zero) {
 }
 "@
     if ($run.Output -notmatch 'rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)') {
-        throw "no window of '$ProcessName' appeared within $TimeoutSec seconds: $($run.Output) $($run.Stderr)"
+        $why = try { (Invoke-GuestScript -TimeoutSec 60 -Script (Get-NoWindowScript $ProcessName)).Output.Trim() } catch { "not read: $($_.Exception.Message)" }
+        throw "no window of '$ProcessName' appeared within $TimeoutSec seconds: $($run.Output) $($run.Stderr)`n$why"
     }
     $window = [pscustomobject]@{ Left = [int]$Matches[1]; Top = [int]$Matches[2]; Right = [int]$Matches[3]; Bottom = [int]$Matches[4] }
     Send-Click -X ([int](($window.Left + $window.Right) / 2)) -Y ($window.Top + 10)

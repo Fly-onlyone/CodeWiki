@@ -17,13 +17,13 @@ Sends error reports to Sentry from the long-running programs: the app, the backe
 
 ## How it works
 
-`init` replaces the plain log setup. `start` calls `choose`: the environment DSN always wins, and the built-in one is used only when the consent file says `on`. The build gets its DSN from `CODELORE_SENTRY_DSN`, or from the older `CODEWIKI_SENTRY_DSN` when the new one is missing or empty. A DSN that does not parse means no reports, not a crash. The mode is stored once in `MODE`. Sentry is set up with no personal data, a stack trace on every event, the release `codelore@<version>`, and the trace rate from the environment (default 0.1, a value outside 0 to 1 is ignored).
+`init` replaces the plain log setup. `start` calls `choose`: the environment DSN always wins, and the built-in one is used only when the consent file says `on`. The build gets its DSN from `CODELORE_SENTRY_DSN`, or from the older `CODEWIKI_SENTRY_DSN` when the new one is missing or empty. A DSN that does not parse means no reports, not a crash. The mode is stored once in `MODE`. Sentry is set up with no personal data, a stack trace on every event, the release `codelore@<version>`, and the trace rate from the environment (default 0.1).
 
 The log layer maps records. An Error record becomes a report. Info and Warn become the trail (breadcrumbs). Debug and Trace are dropped. Panics are left to Sentry's own hook. Records from the sending crates (`sentry`, `ureq`, `rustls`) are ignored, so reporting cannot report on itself. The `page` target, the app's line that names a drawn note, is ignored too. gpui's failed load of the font probe family is not even trail.
 
-Two kinds of Error record are only trail, because the app is not broken: a recovered graphics device loss (code 0x887A0005 and the errors that follow), and gpui failing to read the pointer's place while Windows shows another desktop (code 0x80070005). A hung device, and any other failure of that read, still give a report. `map_record` makes these choices.
+Two kinds of Error record are only trail, because the app is not broken: a recovered graphics device loss (code 0x887A0005 and the errors that follow), and gpui failing to read the pointer's place while Windows shows another desktop (code 0x80070005). A hung device, and any other failure of that read, still give a report. The device records are recognised by a target that starts with `gpui_`, whichever gpui crate writes them. `map_record` makes these choices.
 
-Every event passes `before_send`, which asks `allowed` again, then calls `scrub::event`, then sets the grouping fingerprint (see [[Group Module]]). Each breadcrumb passes `scrub::breadcrumb`. In switch mode `allowed` reads the consent file, but at most every five seconds. `set_consent` writes or removes the file. `sending` tells whether this process reports now, and the backend traces a request only then. `task_hub` gives each request its own Sentry hub.
+Every event passes `before_send`, which asks `allowed` again, then calls `scrub::event`, then sets the grouping fingerprint (see [[Group Module]]). Each breadcrumb passes `scrub::breadcrumb`. In switch mode `allowed` reads the consent file at most every five seconds. `set_consent` writes or removes the file. `sending` tells whether this process reports now, and the backend traces a request only then.
 
 ## Items
 

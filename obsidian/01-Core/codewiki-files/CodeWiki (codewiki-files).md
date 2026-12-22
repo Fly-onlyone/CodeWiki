@@ -4,7 +4,7 @@ tags: [core, codewiki-files]
 
 # CodeWiki (codewiki-files)
 
-> PowerShell and Batch source of the repository with 39 source files, mapped at file level.
+> PowerShell and Batch source of the repository with 40 source files, mapped at file level.
 
 ## What it does
 
@@ -12,7 +12,7 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 13292 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 13638 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 2031 lines
 - `scripts/sync-scale.ps1` — PowerShell, 899 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
@@ -40,11 +40,11 @@ SC2 and SC3 run `guest/scan-race.ps1`: a sync reads a repository while its last 
 
 ## Items
 
-Holds 39 source files with 19957 lines in 4 folders: 37 in PowerShell and 2 in Batch.
+Holds 40 source files with 20521 lines in 4 folders: 38 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 39 source files, 19957 lines
+- [[Scripts Folder]] — 40 source files, 20521 lines
 
 ## Gotchas
 

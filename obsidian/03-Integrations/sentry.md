@@ -45,16 +45,17 @@ The only credential is the DSN, a project address. It comes from the `SENTRY_DSN
 
 ## Gotchas
 
-- Turning the switch on takes effect at the next start. Turning it off holds within about five seconds: the file is read again at most every five seconds, and each event is checked before it is sent.
-- `send_default_pii` is false, and the scrub rules run in `before_send`. A new field on an event that holds user text needs a scrub rule.
-- The request log and the trace record method, path or route, status and time only. Never add the query, headers or body to either: they carry search text, notes and the bearer token.
+- Turning the switch on takes effect at the next start. Turning it off holds within about five seconds: each event is checked before it is sent.
+- `send_default_pii` is false, and the scrub rules run in `before_send`. A new event field that holds user text needs a scrub rule.
+- The request log and the trace record method, path or route, status and time only. Never add the query, headers or body: they carry search text, notes and the bearer token.
 - A 400, 404 or 429 answer of the backend is a refused request, not an error: only a 500 is logged at Error and so becomes a report.
 - The scrub rules cover events and breadcrumbs. The log files follow their own rules.
 - A DSN that does not parse means no reports, with no error.
 - The environment name is `development` for a debug build and `production` for a release, unless `SENTRY_ENVIRONMENT` is set.
 - Request traces are recorded only while reports are sending.
-- `group::fingerprint` adds the shape of the message (digit runs become N) to the default grouping of an event that has a message and no exception. Without it, every failure logged at one call site shares one issue. A panic keeps the default.
-- A path with spaces is followed past a space only in limited cases: a separator within the next three words, or a file extension within the next eight. A folder name with spaces can still leave a tail.
+- The graphics device loss rule accepts any log target that starts with `gpui_`. gpui 0.3 moved these records to another crate, and a rule that named one crate let every driver update through as a report. It also depends on gpui's message wording, so check it after a gpui upgrade.
+- `group::fingerprint` adds the shape of the message (digit runs become N) to the default grouping of an event with a message and no exception. Without it, every failure logged at one call site shares one issue. A panic keeps the default.
+- A path with spaces is followed past a space only when a separator comes within three words, or a file extension within eight. A folder name with spaces can still leave a tail.
 - Debug builds keep the switch under a different folder name (`CodeLore-Dev`) than release builds.
 
 ## See also

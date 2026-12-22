@@ -25,7 +25,7 @@ Imported by 10 source files. Main users:
 
 ## Configuration
 
-- `crates/codelore-mcp/Cargo.toml` — declares the dependency: version `3.9.0`, locked `3.13.0`, features `server`, `transport-io`
+- `crates/codelore-mcp/Cargo.toml` — declares the dependency: version `3.9.0`, locked `3.16.0`, features `server`, `transport-io`
 
 ## Wire-up
 

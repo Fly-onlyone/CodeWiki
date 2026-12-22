@@ -8,7 +8,7 @@ tags: [core, codelore-app]
 
 ## What it does
 
-`codelore-app` is the Windows desktop app. It shows the wiki of a repository: notes, graphs, reports, settings and the review of proposals. It draws with GPUI and the `gpui-mui` controls. The app links none of the engine crates. Every fact comes from the CodeLore backend over HTTP, and the app starts that backend when it needs one. The one thing it does alone is update its own installation, through `cl-update`.
+`codelore-app` is the Windows desktop app. It shows the wiki of a repository: notes, graphs, reports, settings and the review of proposals. It draws with GPUI, through GPUI Kit, and the `gpui-mui` controls. The app links none of the engine crates. Every fact comes from the CodeLore backend over HTTP, and the app starts that backend when it needs one. The one thing it does alone is update its own installation, through `cl-update`.
 
 It stays in the tray when its window closes, and it can start with Windows. An installation that was updated from CodeWiki, as CodeLore was called, has its Windows entries moved to the new name when the app starts (the start at sign-in, the Start Menu shortcut, the notification identity and the Settings > Apps entry).
 

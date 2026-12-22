@@ -20,7 +20,7 @@ Imported by 3 source files. Main users:
 
 ## Configuration
 
-- `crates/cl-index/Cargo.toml` — declares the dependency: version `0.43.0`, locked `0.43.0`, features `bundled`
+- `crates/cl-index/Cargo.toml` — declares the dependency: version `0.44.0`, locked `0.44.0`, features `bundled`
 
 ## Wire-up
 

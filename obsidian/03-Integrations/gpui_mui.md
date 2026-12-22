@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`gpui-mui` is an unofficial port of Material UI components to GPUI: buttons, checkboxes, tabs, menus, selects, autocomplete, snackbars, icons and motion helpers, drawn to Material UI's measurements on top of `gpui_kit`. Its springs and entrance animations come from a second published crate, `gpui-kinetic` (0.2.1 in the lock file), which `gpui-mui` 0.3 depends on. The app does not name `gpui-kinetic` in its manifest. The crate lives in its own repository and is published on crates.io, and `codelore-app` depends on version 0.3.1, built for `gpui-kit` 1.0.0 on GPUI 0.3.0. Version 0.3.1 adds a vertical scrollbar to the lists of menus and autocomplete. Inside the app it is reached as `mui`, because `crates/codelore-app/src/mui.rs` re-exports it. The palette takes its row height from the crate's list (`ROW_HEIGHT`) to count how many rows fit a window.
+`gpui-mui` is an unofficial port of Material UI components to GPUI: buttons, checkboxes, tabs, menus, selects, autocomplete, snackbars, icons and motion helpers, drawn to Material UI's measurements on top of `gpui_kit`. Its springs and entrance animations come from a second published crate, `gpui-kinetic` (0.2.1 in the lock file), which `gpui-mui` 0.3 depends on. The app does not name `gpui-kinetic` in its manifest. The crate lives in its own repository and is published on crates.io. `codelore-app` depends on version 0.3.1, which the lock file builds against `gpui-kit` 1.1.0 on GPUI 0.3.0. Inside the app it is reached as `mui`, because `crates/codelore-app/src/mui.rs` re-exports it. The palette takes its row height from the crate's list (`ROW_HEIGHT`) to count how many rows fit a window.
 
 ## Used for
 
@@ -49,7 +49,7 @@ No sign-in. It is a local library with no network access.
 - The find card's layout depends on `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. A new crate version that changes these sizes breaks them until the constants follow.
 - `mui::motion::drawer` is driven by the call itself: call it in each frame for each drawer, or the value stops moving.
 - Tests that need the app's bundled themes stay in `crates/codelore-app/src/mui.rs`, since the published crate cannot see them. One checks that the lifted autocomplete list keeps its text readable in every bundled dark theme.
-- Keep `gpui-kit` pinned at exactly 1.0.0 beside this crate. The workspace needs Rust 1.100.
+- `gpui-kit` is pinned to an exact version beside this crate (`=1.1.0` now). Raise it only together with a `gpui-mui` that works with it. The workspace needs Rust 1.100.
 
 ## See also
 

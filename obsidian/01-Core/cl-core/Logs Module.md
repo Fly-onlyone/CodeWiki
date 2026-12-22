@@ -10,7 +10,7 @@ tags: [core, cl-core, module]
 
 Gives every CodeLore program a log file. The desktop app and the backend it starts have no console, so without files their reports would be lost. Each program appends to `<log dir>/<name>.log`. Past 1 MB (`LIMIT`) the file is moved to `<name>.old.log`, replacing the older one, so at most two files per program exist. A program run from a terminal also sees the lines on standard error.
 
-The module also keeps secrets out of the files. Below Info, only records of CodeLore's own crates and GPUI are kept, whatever level is chosen. One record is dropped on purpose at any level: gpui's failure to load the probe font family, which fails by design.
+The module also keeps secrets out of the files. Below Info, only records of CodeLore's own crates and GPUI are kept, whatever level is chosen. One record is dropped on purpose at any level: a warning from a `gpui` target that the probe font family failed to load, which fails by design.
 
 ## Source
 

@@ -107,7 +107,7 @@ Unprotected: `install` itself, the whole sequence of download, stage, version ch
 - `.old` files stay until the next start of the app, because the running programs still use them.
 - `install` takes the backend stop as a closure, so this crate does not know how the backend runs.
 - `PROGRAMS` lists the three CodeLore programs a package must hold. A package missing one is rejected before any file is replaced. `LEGACY_PROGRAMS` are the same programs under the old names. A package holds them too, but nothing in the update checks them.
-- The download uses `ureq`, the zip is read with deflate only, and the Apps entry needs `windows-registry` (version 0.6, the same as the desktop app uses), which is built on Windows only. On other systems the entry step finds nothing to update.
+- The download uses `ureq`, the zip is read with deflate only, and the Apps entry needs `windows-registry` (version 0.101, the same as the desktop app uses), which is built on Windows only. On other systems the entry step finds nothing to update.
 
 ## See also
 

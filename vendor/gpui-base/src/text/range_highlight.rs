@@ -32,7 +32,7 @@ use std::{
 #[cfg(target_family = "wasm")]
 use web_time::Instant;
 
-use gpui::{Bounds, EntityId, Hsla, Pixels, SharedString};
+use gpui::{Bounds, EntityId, Hsla, Pixels, ScrollHandle, SharedString, Window, point, px};
 
 use super::{
     document::ParsedDocument,
@@ -1835,8 +1835,52 @@ impl RevealRequest {
             offset: self.offset,
             inset: self.inset,
             report: self.report.clone(),
+            sideways: None,
         }
         .rebase(start, end)
+    }
+}
+
+/// Modified for CodeLore: the sideways offset that shows `text` (its left and
+/// right edge where `offset` puts them) inside `view`, with `ROOM` beside it.
+/// Text that shows already leaves the offset alone.
+fn sideways_offset(
+    offset: Pixels,
+    text: (Pixels, Pixels),
+    view: (Pixels, Pixels),
+    max_offset: Pixels,
+) -> Pixels {
+    const ROOM: Pixels = px(48.);
+    let by = if text.1 > view.1 {
+        view.1 - text.1 - ROOM
+    } else if text.0 < view.0 {
+        view.0 - text.0 + ROOM
+    } else {
+        return offset;
+    };
+    (offset + by).clamp(-max_offset.max(px(0.)), px(0.))
+}
+
+#[cfg(test)]
+mod sideways_tests {
+    use super::sideways_offset;
+    use gpui::px;
+
+    #[test]
+    fn a_reveal_scrolls_sideways_only_as_far_as_the_text_needs() {
+        let view = (px(100.), px(400.));
+        let at = |offset, left, right| {
+            sideways_offset(px(offset), (px(left), px(right)), view, px(500.))
+        };
+        // In view: nothing moves.
+        assert_eq!(at(-20., 150., 160.), px(-20.));
+        // Past the right edge: into view with room beside it.
+        assert_eq!(at(0., 700., 710.), px(-358.));
+        // Left of the view, after a match far right: back.
+        assert_eq!(at(-358., 60., 70.), px(-270.));
+        // Never past either end.
+        assert_eq!(at(0., 890., 900.), px(-500.));
+        assert_eq!(at(-30., 90., 95.), px(0.));
     }
 }
 
@@ -1846,9 +1890,37 @@ pub(crate) struct RevealAt {
     offset: usize,
     inset: Pixels,
     report: Arc<Mutex<Option<RevealReport>>>,
+    /// Modified for CodeLore: what scrolls the text sideways, a code block or
+    /// a wide table; the reveal moves it too.
+    sideways: Option<ScrollHandle>,
 }
 
 impl RevealAt {
+    /// The reveal in a text that `handle` scrolls sideways.
+    pub(crate) fn sideways(mut self, handle: Option<ScrollHandle>) -> Self {
+        self.sideways = handle;
+        self
+    }
+
+    /// Scroll `line` into view sideways, with a little of what is beside it.
+    /// It is where the current offset puts it, and moves with the next frame.
+    pub(crate) fn scroll_sideways(&self, line: Bounds<Pixels>, window: &mut Window) {
+        let Some(handle) = &self.sideways else {
+            return;
+        };
+        let offset = handle.offset();
+        let x = sideways_offset(
+            offset.x,
+            (line.left(), line.right()),
+            (handle.bounds().left(), handle.bounds().right()),
+            handle.max_offset().x,
+        );
+        if x != offset.x {
+            handle.set_offset(point(x, offset.y));
+            window.request_animation_frame();
+        }
+    }
+
     pub(crate) fn offset(&self) -> usize {
         self.offset
     }
@@ -1865,6 +1937,7 @@ impl RevealAt {
             offset: self.offset - start,
             inset: self.inset,
             report: self.report.clone(),
+            sideways: self.sideways.clone(),
         })
     }
 
@@ -1876,6 +1949,7 @@ impl RevealAt {
             offset: self.offset.clamp(start, end) - start,
             inset: self.inset,
             report: self.report.clone(),
+            sideways: self.sideways.clone(),
         }
     }
 

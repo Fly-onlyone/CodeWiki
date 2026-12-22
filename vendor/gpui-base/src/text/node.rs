@@ -1187,6 +1187,7 @@ fn set_leaf_key(state: &mut Arc<Mutex<InlineState>>, key: u64) {
         hovered_link: None,
         selection: None,
         link_focus: Vec::new(),
+        focused_link: None,
     }));
 }
 
@@ -2894,6 +2895,16 @@ impl CodeBlock {
 
         let scroll_x = matches!(style.code_block().overflow.x, Some(Overflow::Scroll));
         let scroll_y = matches!(style.code_block().overflow.y, Some(Overflow::Scroll));
+        let scroll_handle = (scroll_x || scroll_y).then(|| {
+            window
+                .use_keyed_state(
+                    block_element_id("codeblock-scroll", self.span, options.ix),
+                    cx,
+                    |_, _| ScrollHandle::default(),
+                )
+                .read(cx)
+                .clone()
+        });
         let code = Inline::new(
             self.state.clone(),
             vec![],
@@ -2911,7 +2922,11 @@ impl CodeBlock {
             node_cx.link_click_handler.clone(),
         )
         .range_backgrounds(node_cx.range_backgrounds(leaf_key).to_vec())
-        .reveal(node_cx.reveal_at(leaf_key, 0, self.code().len()));
+        .reveal(
+            node_cx
+                .reveal_at(leaf_key, 0, self.code().len())
+                .map(|reveal| reveal.sideways(scroll_handle.clone().filter(|_| scroll_x))),
+        );
         // In a block the code is only ever as wide as the block, so lines
         // that don't wrap would paint past its edge with nothing to scroll.
         // As the only item of a flex row, the code is at least as wide as its
@@ -2954,15 +2969,7 @@ impl CodeBlock {
         // The id scopes the caller's action ids per code block, so plain ids
         // like `"copy"` don't collide across blocks.
         let id = block_element_id("codeblock", self.span, options.ix);
-        let block = if scroll_x || scroll_y {
-            let scroll_handle = window
-                .use_keyed_state(
-                    block_element_id("codeblock-scroll", self.span, options.ix),
-                    cx,
-                    |_, _| ScrollHandle::default(),
-                )
-                .read(cx)
-                .clone();
+        let block = if let Some(scroll_handle) = scroll_handle {
             // Scroll mode is opted in by setting `style.code_block`'s
             // `overflow.x` or `overflow.y` to `Overflow::Scroll`.
             // The masks consume the wheel in the capture phase, so an ancestor
@@ -3029,6 +3036,14 @@ impl CodeBlock {
             },
         )
     }
+}
+
+thread_local! {
+    /// Modified for CodeLore: what scrolls the table sideways whose cells are
+    /// being rendered, while a reveal is pending ([`NodeContext::reveal_at`]).
+    /// Not in the context, which background parsing takes along.
+    static SIDEWAYS: std::cell::RefCell<Option<ScrollHandle>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// A context for rendering nodes, contains link references.
@@ -3127,7 +3142,10 @@ impl NodeContext {
     /// The pending reveal, when it starts in the text leaf `key` between
     /// `start` and `end`, rebased to `start`.
     fn reveal_at(&self, key: Option<TextLeafKey>, start: usize, end: usize) -> Option<RevealAt> {
-        self.reveal.as_ref()?.at(key, start, end)
+        self.reveal
+            .as_ref()?
+            .at(key, start, end)
+            .map(|reveal| reveal.sideways(SIDEWAYS.with_borrow(Clone::clone)))
     }
 }
 
@@ -4414,7 +4432,23 @@ impl BlockNode {
             })
             .collect();
 
+        let scroll_handle = scroll.then(|| {
+            window
+                .use_keyed_state(
+                    block_element_id("table-scroll", table.span, options.ix),
+                    cx,
+                    |_, _| ScrollHandle::default(),
+                )
+                .read(cx)
+                .clone()
+        });
+        // Modified for CodeLore: a pending reveal also moves the table
+        // sideways, to a column that is out of view.
+        if node_cx.reveal.is_some() {
+            SIDEWAYS.set(scroll_handle.clone());
+        }
         let rows = Self::render_table_rows(table, &columns, node_cx, window, cx);
+        SIDEWAYS.take();
         let frame = StyleRefinement::default()
             .text_size(text_size)
             .bg(style
@@ -4423,15 +4457,7 @@ impl BlockNode {
             .border_1()
             .border_color(style.border())
             .refine_style(style.table());
-        let body = if scroll {
-            let scroll_handle = window
-                .use_keyed_state(
-                    block_element_id("table-scroll", table.span, options.ix),
-                    cx,
-                    |_, _| ScrollHandle::default(),
-                )
-                .read(cx)
-                .clone();
+        let body = if let Some(scroll_handle) = scroll_handle {
             let min_total_w = columns
                 .iter()
                 .map(|column| column.min + column.divider)
@@ -4446,7 +4472,10 @@ impl BlockNode {
             // gesture is locked to its starting axis and a horizontal swipe
             // is consumed before an ancestor scroller (`gpui::list` under
             // `TextView::scrollable`) can take its vertical component.
-            horizontal_scroll_area(
+            //
+            // Modified for CodeLore: the scrollbar tells that a column goes on
+            // past the edge, as in a code block.
+            let area = horizontal_scroll_area(
                 block_element_id("table", table.span, options.ix),
                 &scroll_handle,
                 &frame,
@@ -4456,8 +4485,16 @@ impl BlockNode {
                 // `w(min_total_w)` keeps the floors once they are reached,
                 // letting the track exceed the viewport and scroll.
                 div().min_w_full().w(px(min_total_w)).children(rows),
-            )
-            .into_any_element()
+            );
+            div()
+                .id(block_element_id("table-bar", table.span, options.ix))
+                .relative()
+                .w_full()
+                .child(area)
+                .child(div().absolute().inset_0().child(
+                    Scrollbar::horizontal(&scroll_handle).mode(crate::ScrollbarMode::Always),
+                ))
+                .into_any_element()
         } else {
             div()
                 // Scopes the row ids to this table, as the scroll area's id

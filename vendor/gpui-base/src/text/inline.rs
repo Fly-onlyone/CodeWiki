@@ -520,6 +520,9 @@ pub(crate) struct InlineState {
     /// One focus handle per link, in reading order, so each link is a tab
     /// stop that keeps its focus across frames.
     pub(super) link_focus: Vec<gpui::FocusHandle>,
+    /// Modified for CodeLore: the link that had the focus in the last frame,
+    /// so that the list scrolls to a link once, when the focus reaches it.
+    pub(super) focused_link: Option<usize>,
 }
 
 impl PartialEq for InlineState {
@@ -1084,6 +1087,7 @@ impl Inline {
         // the view, which the app draws something over, and
         // `REVEAL_BOTTOM_MARGIN` above its bottom edge.
         let inset = reveal.inset();
+        reveal.scroll_sideways(line, window);
         window.request_autoscroll(reveal_autoscroll_bounds(line, inset));
         // A list scrolls the line to its edge, which layout may miss by a
         // fraction of a pixel.
@@ -1133,14 +1137,24 @@ impl Inline {
         if self.links.is_empty() {
             return;
         }
-        let handles = {
+        // Modified for CodeLore: Tab reaches links that the list draws outside
+        // its view. The list scrolls to one when the keyboard moves the focus
+        // to it, and only then, so that the wheel can leave it again.
+        let (handles, reached) = {
             let Ok(mut state) = self.state.lock() else {
                 return;
             };
             state
                 .link_focus
                 .resize_with(self.links.len(), || cx.focus_handle().tab_stop(true));
-            state.link_focus.clone()
+            let focused = state
+                .link_focus
+                .iter()
+                .position(|handle| handle.is_focused(window));
+            let reached = focused
+                .filter(|_| focused != state.focused_link && window.last_input_was_keyboard());
+            state.focused_link = focused;
+            (state.link_focus.clone(), reached)
         };
         let layout = self.styled_text.layout().clone();
         let ring = crate::theme::ActiveTheme::theme(cx).tokens.colors.ring;
@@ -1149,6 +1163,9 @@ impl Inline {
             let Some(target) = Self::first_line_bounds(&layout, &self.text, range, bounds) else {
                 continue;
             };
+            if reached == Some(index) {
+                window.request_autoscroll(reveal_autoscroll_bounds(target, REVEAL_BOTTOM_MARGIN));
+            }
             let name: SharedString = self
                 .text
                 .get(range.clone())

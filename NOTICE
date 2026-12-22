@@ -57,9 +57,11 @@ markdown_headings), and a reveal of a range keeps its line below an inset the
 app sets (set_reveal_inset) and a margin above the pane's bottom edge; a
 scrollable view also holds room above its first block for something the app
 draws over its top, and changing that room keeps what is on screen in place
-(set_top_space); and a code block that scrolls sideways shows a horizontal
-scrollbar; and an inline code span wider than its line breaks between words,
-not inside one (src/text/inline_flow.rs).
+(set_top_space); and a code block or a table that scrolls sideways always
+shows a horizontal scrollbar, and a reveal scrolls it to the text it reveals;
+and a link that the keyboard moves the focus to is scrolled into view; and an
+inline code span wider than its line breaks between words, not inside one
+(src/text/inline_flow.rs).
 The changed files are src/text/style.rs, src/text/inline.rs,
 src/text/inline_flow.rs, src/text/range_highlight.rs, src/text/document.rs,
 src/text/state.rs and src/text/node.rs; each says so at

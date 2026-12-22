@@ -102,8 +102,11 @@ fn style(cx: &App) -> TextViewStyle {
     let mut table = StyleRefinement::default().rounded(theme.radius);
     // Let a wide table scroll sideways once its columns cannot shrink more.
     table.overflow.x = Some(Overflow::Scroll);
+    // The room above the code is the text view's own: more in a block that
+    // names its language, whose label would lie over the first line.
     let mut code_block = code_block_text(base_size)
-        .p_3()
+        .px_3()
+        .pb_3()
         .rounded(theme.radius)
         .border_1()
         .bg(glass::tint(theme.muted, theme.primary, CODE_FILL))

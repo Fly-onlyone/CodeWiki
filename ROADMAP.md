@@ -5,10 +5,14 @@ Status as of 2026-12-22. "Verified" means covered by automated tests or by a liv
 ## Current state
 
 - 18 crates. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (1993 tests) and `cargo deny check advisories bans sources` all pass. The licenses of dependencies are no longer checked, by the owner's decision of 2026-11-20.
-- After 0.11.0, not released:
-  - a backend that many note writers no longer take from every other client (issue 36). The MCP bridge's project lookup, made before every tool call, waited for the write lock behind every submitted note and every sync; it no longer takes that lock. A submitted note indexes itself, not the whole vault. Calls that wait more than a minute are answered as busy, syncs that wait together run once, the tray says how many agent calls wait, and the hooks order at most eight writers at a time. Measured with 64 writers on 922 notes: the lookup went from 4.15 s (median; 20 s at most) to under 0.03 s, and submitted notes from 1.8 a second to between 9 and 12. Seen on this machine only, not yet in the guest;
-  - a git worktree inside the repository (`.claude/worktrees/`) is no longer indexed as a second copy of the code; submodules still are indexed;
-  - the internal crates are named `cl-*`, no longer `cw-*`, and this repository's own wiki is in `obsidian/.codelore/`.
+- Version 0.11.1 is the sixteenth release, a patch (the version bump is `57a20e21`). It brings:
+  - a backend that many note writers no longer take from every other client (issue 36). The MCP bridge's project lookup, made before every tool call, waited for the write lock behind every submitted note and every sync; it no longer takes that lock, also for a bridge on another machine. A submitted note indexes itself, not the whole vault. Calls that wait more than a minute are answered as busy, syncs that wait together run once, the tray says how many agent calls wait, and the hooks order at most eight writers at a time. Measured with 64 writers on 922 notes on the host: the lookup went from 4.15 s (median; 20 s at most) to under 0.03 s, and submitted notes from 1.8 a second to between 9 and 12;
+  - a git worktree inside the repository (`.claude/worktrees/`) that is no longer indexed as a second copy of the code; submodules, and a worktree that is the only copy of its code, still are indexed;
+  - the vector of a note's newest text, when the note was saved while the background job embedded its wiki;
+  - the app on GPUI Kit 1.1 (issue 35): the links of a note can be reached with Tab and followed with Enter, and the vendored gpui-base keeps one patch less;
+  - error reports that leave out a graphics driver update again: gpui 0.3 had moved the records the rule looks for;
+  - the internal crates named `cl-*`, no longer `cw-*`, and this repository's own wiki in `obsidian/.codelore/`. A user sees no change.
+
 - Version 0.11.0 is the fifteenth release (the version bump is `cbff26e8`), tagged `v0.11.0` on `d691f5d3` and published on 2026-12-20. It brings:
   - a new name, CodeLore, and a new icon, with the move made for the user: an update from 0.10.x keeps the settings, repositories, indexes, autostart and the Start Menu entry, and the old names keep working (`CODEWIKI_*` variables, `.codewiki` wikis, the `codewiki` programs, which start CodeLore's, and a CodeWiki-named zip for the updater of 0.10); `codelore migrate-vault` renames a wiki's folder;
   - the plugins renamed `codelore`: Claude Code moves `codewiki@codewiki` to `codelore@codewiki` after a marketplace update;

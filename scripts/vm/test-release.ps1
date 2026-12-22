@@ -2921,7 +2921,7 @@ Test-Case "LK3" "The page follows Tab to a link" "on the wiki map in a small win
     $change = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) -Region $body
     Add-Result -Id "LK3" -Title "The page follows Tab to a link" -Expect "six Tabs from a click in the page change 5 percent or more of the page's body: it has scrolled" `
         -Status $(if ($change -ge 0.05) { "pass" } else { "fail" }) -Shots @($before, $after) `
-        -Observed "window placed at 992x688 on the wiki map; clicked in the page, Tab six times: $([math]::Round($change * 100, 1)) percent of the page's body changed; read the second screenshot: a link with the focus ring around it, whole and inside the page"
+        -Observed "window placed at 992x688 on the wiki map, whose first two links are in view; clicked in the page, Tab six times: $([math]::Round($change * 100, 1)) percent of the page's body changed; read the second screenshot: a link with the focus ring around it, whole and inside the page"
     Stop-GuestApp
 }
 
@@ -4978,7 +4978,8 @@ Test-Case "HS4" "Keys work after opening a recent project from Home" "a click on
 
 # HS5: Home opens with the focus in its search field, so typing filters the list with no click. HS1 clicks the
 # field first, and the full pass of 0.11.1 passed with the field dead: the app had taken its focus in the frame
-# before the page was drawn. Both ways to Home: a start on it, and its button on another page.
+# before the page was drawn. Both ways to Home: a start on it, and its button on another page. Start-GuestApp clicks
+# the title bar to bring the window to the front, which must not take the keyboard from the field either.
 Test-Case "HS5" "Home takes typing at once" "with no click in the field, typing filters Home's list: after a start on Home, and after Home's button was clicked on the wiki map" {
     Initialize-HsProjects
     $problems = @(); $taken = @(); $seen = @()
@@ -13587,7 +13588,9 @@ Test-Case "U4" "CodeLore updates itself" "the previous CodeLore is offered the n
         Add-Result -Id "U4" -Title "CodeLore updates itself" -Expect "needs -PreviousZip" -Status note -Observed "skipped: no -PreviousZip (the previous release's CodeLore-<version>-windows-x64.zip), which this case updates"
         return
     }
-    Reset-SetupGuest -IfDirty
+    # Always, not -IfDirty: U3 leaves an installation in Programs\CodeWiki, and install.cmd then updates that
+    # one, as it should, while this case looks in Programs\CodeLore (both full passes of 0.11.1).
+    Reset-SetupGuest
     # The reset deleted the logs: the marks into them are of files that are gone.
     $script:ErrorMarks = @{}
     $oldVersion = Get-ZipVersion $PreviousZip

@@ -676,3 +676,51 @@ fn a_worktree_inside_the_repository_is_left_out_and_a_submodule_is_not() {
         ["src/lib.rs"]
     );
 }
+
+/// A worktree is left out only where its code is read already.
+#[test]
+fn a_worktree_that_is_the_only_copy_of_its_code_stays_listed() {
+    let link = |r: &Path, worktree: &str, git_dir: &Path| {
+        let git_dir = git_dir.to_string_lossy().replace('\\', "/");
+        write(
+            r,
+            &format!("{worktree}/.git"),
+            &format!("gitdir: {git_dir}\n"),
+        );
+        write(r, &format!("{worktree}/lib.rs"), "");
+    };
+    // The repository is elsewhere: this folder has only its worktree.
+    let elsewhere = tempfile::tempdir().unwrap();
+    write(elsewhere.path(), "main/lib.rs", "");
+    write(
+        elsewhere.path(),
+        "main/.git/worktrees/task/commondir",
+        "../..\n",
+    );
+    let git_dir = elsewhere.path().join("main/.git/worktrees/task");
+    let here = tempfile::tempdir().unwrap();
+    link(here.path(), "task", &git_dir);
+    assert_eq!(list_files(here.path()).unwrap(), ["task/lib.rs"]);
+
+    // A folder that holds the main checkout too has the code twice.
+    link(elsewhere.path(), "task", &git_dir);
+    assert_eq!(list_files(elsewhere.path()).unwrap(), ["main/lib.rs"]);
+
+    // The worktrees beside a bare repository, which has no checkout.
+    let bare = tempfile::tempdir().unwrap();
+    let b = bare.path();
+    write(b, ".git", "gitdir: ./.bare\n");
+    for name in ["main", "task"] {
+        let git_dir = format!(".bare/worktrees/{name}");
+        write(b, &format!("{git_dir}/commondir"), "../..\n");
+        link(b, name, &b.join(&git_dir));
+    }
+    let listed = list_files(b).unwrap();
+    for path in ["main/lib.rs", "task/lib.rs"] {
+        assert!(listed.iter().any(|p| p == path), "{listed:?}");
+    }
+
+    // A worktree inside a worktree of the same repository.
+    link(&b.join("main"), "inner", &b.join(".bare/worktrees/task"));
+    assert_eq!(list_files(&b.join("main")).unwrap(), ["lib.rs"]);
+}

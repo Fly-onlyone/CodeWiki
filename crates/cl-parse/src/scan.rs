@@ -227,36 +227,58 @@ impl Unlisted {
     }
 }
 
-/// Whether `dir` is a linked git worktree: a second checkout of a repository,
-/// which a coding agent often puts inside the first (`.claude/worktrees/`).
-/// Its `.git` is a file that names its git directory, and that directory
-/// holds a `commondir`. A submodule has such a file too, but no `commondir`:
-/// it is code of its own and stays listed. A worktree whose git directory is
-/// gone is told by its place in the main checkout's.
-fn is_linked_worktree(dir: &Path) -> bool {
+/// The git directory that the file `.git` in `dir` names: `dir` is a linked
+/// worktree or a submodule. `None` for a plain folder and a main checkout.
+fn named_git_dir(dir: &Path) -> Option<PathBuf> {
     let link = dir.join(".git");
     if !link.is_file() {
-        return false;
+        return None;
     }
-    let Ok(text) = std::fs::read_to_string(&link) else {
+    let text = std::fs::read_to_string(&link).ok()?;
+    // A relative path is read against the folder.
+    Some(dir.join(text.trim().strip_prefix("gitdir:")?.trim()))
+}
+
+/// The git directory that the worktree with `git_dir` shares with its
+/// repository. `None` for a submodule, whose git directory is its own.
+fn shared_git_dir(git_dir: &Path) -> Option<PathBuf> {
+    let named = std::fs::read_to_string(git_dir.join("commondir")).ok()?;
+    git_dir.join(named.trim()).canonicalize().ok()
+}
+
+/// Whether `dir`, a folder below `root`, is a linked git worktree of code
+/// that is read already: a second checkout, which a coding agent often puts
+/// inside the first (`.claude/worktrees/`). That is so when the repository's
+/// main checkout is in `root` or holds it, or when `root` is a worktree of
+/// the same repository. A worktree of a repository that is elsewhere is the
+/// only copy here and stays listed, and so are the worktrees beside a bare
+/// repository, which has no checkout, and a submodule. A worktree whose git
+/// directory is gone is told by its place in the main checkout's.
+///
+/// `root` is a canonical path.
+fn is_second_checkout(root: &Path, dir: &Path) -> bool {
+    let Some(git_dir) = named_git_dir(dir) else {
         return false;
     };
-    let Some(named) = text.trim().strip_prefix("gitdir:").map(str::trim) else {
+    if !git_dir.is_dir() {
+        let named = git_dir.to_string_lossy().replace('\\', "/");
+        return named
+            .rsplit_once('/')
+            .is_some_and(|(parent, _)| parent.ends_with(".git/worktrees"));
+    }
+    let Some(shared) = shared_git_dir(&git_dir) else {
         return false;
     };
-    // A relative path is read against the worktree.
-    let git_dir = dir.join(named);
-    if git_dir.is_dir() {
-        return git_dir.join("commondir").is_file();
-    }
-    let named = named.replace('\\', "/");
-    named
-        .rsplit_once('/')
-        .is_some_and(|(parent, _)| parent.ends_with(".git/worktrees"))
+    let main = shared
+        .parent()
+        .filter(|_| shared.file_name().is_some_and(|name| name == ".git"));
+    main.is_some_and(|main| main.starts_with(root) || root.starts_with(main))
+        || named_git_dir(root).and_then(|own| shared_git_dir(&own)) == Some(shared)
 }
 
 /// List indexable files under `root`, sorted, honoring `.gitignore`. A linked
-/// worktree below `root` is left out: it holds the same code a second time.
+/// worktree of the same code below `root` is left out
+/// ([`is_second_checkout`]).
 pub fn list_files(root: &Path) -> Result<Vec<String>> {
     let mut out = Vec::new();
     let mut walker = WalkBuilder::new(root);
@@ -265,8 +287,9 @@ pub fn list_files(root: &Path) -> Result<Vec<String>> {
     for name in IGNORE_FILES {
         walker.add_custom_ignore_filename(name);
     }
+    let whole = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let walker = walker
-        .filter_entry(|e| {
+        .filter_entry(move |e| {
             let name = e.file_name().to_string_lossy();
             let is_dir = e.file_type().is_some_and(|t| t.is_dir());
             // Go's `vendor` folder is a copy of the dependencies, which
@@ -276,7 +299,7 @@ pub fn list_files(root: &Path) -> Result<Vec<String>> {
             // points at the git directory: it is git's, like the folder.
             let git_link = !is_dir && name == ".git";
             // `root` itself may be a worktree, and is what was asked for.
-            let copy = is_dir && e.depth() > 0 && is_linked_worktree(e.path());
+            let copy = is_dir && e.depth() > 0 && is_second_checkout(&whole, e.path());
             !(is_dir
                 && (SKIP_DIRS.contains(&name.as_ref()) || (e.depth() == 1 && name == VAULT_DIR)))
                 && !vendored

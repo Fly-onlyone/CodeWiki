@@ -1,6 +1,6 @@
 use super::package_json::parse_package_json;
 use super::*;
-use cw_parse::resolve_js_entry;
+use cl_parse::resolve_js_entry;
 
 #[test]
 fn recognises_test_files() {
@@ -156,7 +156,7 @@ fn discovery(files: &[(&str, &str)]) -> Units {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     let root = dir.path().to_path_buf();
     discover(&facts, "repo", &|path| {
         std::fs::read_to_string(root.join(path)).ok()

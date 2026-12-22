@@ -1,5 +1,5 @@
 //! A program a test starts moves the CodeWiki folders of the roots it was
-//! given and no others: `cw_core::env::remove_own_in` is what keeps a test run
+//! given and no others: `cl_core::env::remove_own_in` is what keeps a test run
 //! from renaming the folders of the machine it runs on.
 
 #![cfg(windows)]
@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use cw_core::paths::{APP_FOLDER, LEGACY_APP_FOLDER};
+use cl_core::paths::{APP_FOLDER, LEGACY_APP_FOLDER};
 
 /// An old data folder under `root` (`roaming` or `local`) holding a file.
 fn seed(root: &Path, kind: &str) {
@@ -27,7 +27,7 @@ fn a_started_program_moves_only_the_folders_of_its_own_roots() {
     let work = tempfile::tempdir().unwrap();
 
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore"));
-    let output = cw_core::env::remove_own_in(&mut command, &roots)
+    let output = cl_core::env::remove_own_in(&mut command, &roots)
         .current_dir(work.path())
         .args(["agents", "list"])
         .output()

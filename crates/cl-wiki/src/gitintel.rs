@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::process::Command;
 
-use cw_core::{Edge, EdgeKind, Result, Symbol};
-use cw_index::Index;
+use cl_core::{Edge, EdgeKind, Result, Symbol};
+use cl_index::Index;
 use serde::{Deserialize, Serialize};
 
 /// Commits examined; older history says little about today's risk.
@@ -247,7 +247,7 @@ fn analyze(commits: &[Commit]) -> GitIntel {
 /// Store mined history in the index.
 pub fn save(index: &Index, intel: &GitIntel) -> Result<()> {
     let json = serde_json::to_string(intel)
-        .map_err(|e| cw_core::Error::external("encoding git history", e))?;
+        .map_err(|e| cl_core::Error::external("encoding git history", e))?;
     index.set_meta(META_KEY, &json)
 }
 

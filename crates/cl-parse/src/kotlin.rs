@@ -71,7 +71,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use cw_core::{Error, Result, SymbolKind, Visibility};
+use cl_core::{Error, Result, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
 use crate::ident::sanitize;

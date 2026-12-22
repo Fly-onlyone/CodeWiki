@@ -100,7 +100,7 @@ pub fn set_open_last(on: bool) {
 /// Whether `dir` looks like a repository: it holds `.git` (a folder, or a
 /// file in a git worktree or submodule) or a CodeLore vault.
 pub fn looks_like_repo(dir: &Path) -> bool {
-    dir.join(".git").exists() || cw_core::vault_meta::exists(&dir.join(cw_core::VAULT_DIR))
+    dir.join(".git").exists() || cl_core::vault_meta::exists(&dir.join(cl_core::VAULT_DIR))
 }
 
 /// The folder to open, from the first argument, the working folder and the

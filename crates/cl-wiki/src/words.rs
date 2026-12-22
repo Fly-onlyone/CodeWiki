@@ -2,7 +2,7 @@
 //! their noun, lists joined with "and". The planner, the renderer and the
 //! file-level map share them, so they stand apart from all three.
 
-use cw_vault::lint::is_line_ref;
+use cl_vault::lint::is_line_ref;
 
 use crate::workflows::is_invisible;
 
@@ -130,7 +130,7 @@ mod tests {
     fn title_cases_identifiers() {
         assert_eq!(title_case("hash"), "Hash");
         assert_eq!(title_case("note_lifecycle"), "Note Lifecycle");
-        assert_eq!(title_case("cw-core"), "Cw Core");
+        assert_eq!(title_case("cl-core"), "Cl Core");
     }
 
     #[test]

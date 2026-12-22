@@ -41,7 +41,7 @@
 
 use std::collections::HashSet;
 
-use cw_core::{Error, Result, SymbolKind, Visibility};
+use cl_core::{Error, Result, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
 use crate::lang::{Sink, block_doc, collapse, field_all, named};
@@ -663,7 +663,7 @@ impl<'a> Extractor<'a, '_> {
         }
     }
 
-    fn finish(&self, symbol: &mut cw_core::Symbol, ctx: &Ctx, template: Option<&Template>) {
+    fn finish(&self, symbol: &mut cl_core::Symbol, ctx: &Ctx, template: Option<&Template>) {
         if !ctx.namespace.is_empty() {
             symbol.attrs.push(namespace_attr(&ctx.namespace));
         }

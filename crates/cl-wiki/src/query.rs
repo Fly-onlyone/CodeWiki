@@ -5,11 +5,11 @@
 
 use std::path::Path;
 
-use cw_core::{Edge, EdgeKind, Error, Result, Symbol, VAULT_DIR, file_node};
-use cw_graph::{Graph, shortest_path};
-use cw_index::{Hit, Index};
-use cw_vault::lifecycle::{self, NoteState};
-use cw_vault::{NoteEntry, NoteKind, Origin, VaultMeta, proposal};
+use cl_core::{Edge, EdgeKind, Error, Result, Symbol, VAULT_DIR, file_node};
+use cl_graph::{Graph, shortest_path};
+use cl_index::{Hit, Index};
+use cl_vault::lifecycle::{self, NoteState};
+use cl_vault::{NoteEntry, NoteKind, Origin, VaultMeta, proposal};
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::DEPENDENCY_KINDS;
@@ -36,7 +36,7 @@ pub struct NoteInfo {
     /// Why the note is still in the vault, when what it describes is gone
     /// from the repository (`state` is then `gone`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gone: Option<cw_vault::Gone>,
+    pub gone: Option<cl_vault::Gone>,
 }
 
 /// Where a note's explanation stands. Rules write a note's facts; what the
@@ -64,7 +64,7 @@ pub struct NoteContent {
     /// The note's pictures, each for one of its sections; empty in a view
     /// for an agent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub pictures: Vec<cw_illustrate::Picture>,
+    pub pictures: Vec<cl_illustrate::Picture>,
     /// Headings of the sections `text` leaves out, in a view that is not
     /// the whole note.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -142,7 +142,7 @@ pub struct Overview {
     pub status: Status,
     /// Text of `_HOME.md`, empty before the first generation.
     pub home: String,
-    pub crates: Vec<cw_parse::CrateInfo>,
+    pub crates: Vec<cl_parse::CrateInfo>,
 }
 
 /// A related symbol with how sure the resolver is of the relation.
@@ -299,8 +299,8 @@ pub fn read_note_as(root: &Path, path_or_name: &str, view: View) -> Result<NoteC
             left_out,
         });
     }
-    let pictures = std::fs::read_to_string(vault.join(cw_illustrate::file_for(&entry.path)))
-        .map(|file| cw_illustrate::parse_pictures(&file))
+    let pictures = std::fs::read_to_string(vault.join(cl_illustrate::file_for(&entry.path)))
+        .map(|file| cl_illustrate::parse_pictures(&file))
         .unwrap_or_default();
     Ok(NoteContent {
         info: info(entry, &vault),
@@ -494,7 +494,7 @@ pub fn answer(root: &Path, index: &Index, question: &str) -> Result<Answer> {
     let mut parts = Vec::new();
     for hit in sources.iter().filter(|h| h.kind == "note").take(3) {
         if let Ok(text) = std::fs::read_to_string(vault.join(&hit.key)) {
-            let note = cw_vault::Note::parse(&text);
+            let note = cl_vault::Note::parse(&text);
             if let Some(summary) = note.summary {
                 parts.push(format!(
                     "{} — {summary} (see `{}/{}`)",

@@ -1,5 +1,5 @@
 [package]
-name = "cw-illustrate"
+name = "cl-illustrate"
 description = "The pictures of a CodeLore note: their components, their limits and the file that keeps them"
 version.workspace = true
 edition.workspace = true

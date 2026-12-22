@@ -203,9 +203,9 @@ impl AppView {
     /// the focus a closed layer gives back, and the start arguments.
     fn start_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let palette = if cx.theme().is_dark() {
-            cw_mermaid::Palette::Dark
+            cl_mermaid::Palette::Dark
         } else {
-            cw_mermaid::Palette::Light
+            cl_mermaid::Palette::Light
         };
         self.display_scale = window.scale_factor();
         if palette != self.palette {
@@ -456,8 +456,8 @@ impl AppView {
 /// none, so there the name alone.
 pub(crate) fn window_title(repo: Option<&str>, home: bool) -> String {
     match repo {
-        Some(name) if !home => format!("{} — {name}", cw_core::APP_NAME),
-        _ => cw_core::APP_NAME.to_string(),
+        Some(name) if !home => format!("{} — {name}", cl_core::APP_NAME),
+        _ => cl_core::APP_NAME.to_string(),
     }
 }
 

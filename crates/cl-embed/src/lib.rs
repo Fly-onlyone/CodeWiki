@@ -24,13 +24,13 @@ use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use cw_core::{Error, Result};
+use cl_core::{Error, Result};
 use serde_json::{Value, json};
 
 /// Environment variable selecting the embedder: the setting's.
-pub const EMBED_ENV: &str = cw_core::settings::EMBED_PROVIDER.env;
+pub const EMBED_ENV: &str = cl_core::settings::EMBED_PROVIDER.env;
 /// Model name for the HTTP embedders: the setting's.
-pub const EMBED_MODEL_ENV: &str = cw_core::settings::EMBED_MODEL.env;
+pub const EMBED_MODEL_ENV: &str = cl_core::settings::EMBED_MODEL.env;
 /// The embedders a user can choose, in the order a page lists them.
 pub const PROVIDERS: [&str; 8] = [
     "local",
@@ -555,10 +555,10 @@ impl Server {
     pub fn url_env(self) -> &'static str {
         match self {
             Self::OpenAi => "OPENAI_BASE_URL",
-            Self::LmStudio => cw_core::settings::LMSTUDIO_URL.env,
-            Self::LlamaCpp => cw_core::settings::LLAMACPP_URL.env,
-            Self::Lemonade => cw_core::settings::LEMONADE_URL.env,
-            Self::MistralRs => cw_core::settings::MISTRALRS_URL.env,
+            Self::LmStudio => cl_core::settings::LMSTUDIO_URL.env,
+            Self::LlamaCpp => cl_core::settings::LLAMACPP_URL.env,
+            Self::Lemonade => cl_core::settings::LEMONADE_URL.env,
+            Self::MistralRs => cl_core::settings::MISTRALRS_URL.env,
         }
     }
 
@@ -566,9 +566,9 @@ impl Server {
     pub fn key_env(self) -> Option<&'static str> {
         match self {
             Self::OpenAi => Some("OPENAI_API_KEY"),
-            Self::LmStudio => Some(cw_core::settings::LMSTUDIO_KEY.env),
-            Self::LlamaCpp => Some(cw_core::settings::LLAMACPP_KEY.env),
-            Self::Lemonade => Some(cw_core::settings::LEMONADE_KEY.env),
+            Self::LmStudio => Some(cl_core::settings::LMSTUDIO_KEY.env),
+            Self::LlamaCpp => Some(cl_core::settings::LLAMACPP_KEY.env),
+            Self::Lemonade => Some(cl_core::settings::LEMONADE_KEY.env),
             Self::MistralRs => None,
         }
     }
@@ -794,7 +794,7 @@ fn env(name: &str) -> Option<String> {
 /// `CODELORE_` variable falls back to its legacy `CODEWIKI_` name. Blank
 /// counts as unset.
 fn env_in(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
-    cw_core::env::named_with(name, |name| {
+    cl_core::env::named_with(name, |name| {
         lookup(name).filter(|value| !value.trim().is_empty())
     })
 }
@@ -858,7 +858,7 @@ pub fn from_config(lookup: impl Fn(&str) -> Option<String>) -> Result<Option<Box
 }
 
 /// The models the provider chosen by the settings in effect offers.
-pub fn list_models_in(resolved: &cw_core::settings::Resolved) -> Result<Option<Vec<Listed>>> {
+pub fn list_models_in(resolved: &cl_core::settings::Resolved) -> Result<Option<Vec<Listed>>> {
     list_models(|name| resolved.get(name))
 }
 
@@ -869,7 +869,7 @@ pub fn from_env() -> Result<Option<Box<dyn Embedder>>> {
 
 /// The embedder chosen by the settings in effect: the environment over the
 /// settings file.
-pub fn from_settings(resolved: &cw_core::settings::Resolved) -> Result<Option<Box<dyn Embedder>>> {
+pub fn from_settings(resolved: &cl_core::settings::Resolved) -> Result<Option<Box<dyn Embedder>>> {
     from_config(|name| resolved.get(name))
 }
 
@@ -909,8 +909,8 @@ mod tests {
     #[test]
     fn splits_identifiers_into_words() {
         assert_eq!(
-            words("PageRank_score in cw-graph v2"),
-            ["page", "rank", "score", "in", "cw", "graph", "v2"]
+            words("PageRank_score in cl-graph v2"),
+            ["page", "rank", "score", "in", "cl", "graph", "v2"]
         );
         assert_eq!(words("HTTPServer"), ["httpserver"]);
         assert!(words("  ..  ").is_empty());

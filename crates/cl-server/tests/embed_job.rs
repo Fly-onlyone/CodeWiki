@@ -18,11 +18,11 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use cw_core::{Error, Result};
-use cw_embed::{Embedder, LocalEmbedder};
-use cw_server::{Host, ServerConfig, router};
-use cw_wiki::semantic::behind;
-use cw_wiki::service::{DOCUMENT_KINDS, open_existing_index_in};
+use cl_core::{Error, Result};
+use cl_embed::{Embedder, LocalEmbedder};
+use cl_server::{Host, ServerConfig, router};
+use cl_wiki::semantic::behind;
+use cl_wiki::service::{DOCUMENT_KINDS, open_existing_index_in};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -41,7 +41,7 @@ fn no_env(_: &str) -> Option<String> {
 /// holds what the machine's environment names, and an update would call
 /// that server. Every harness calls this before its router or `serve` runs.
 fn no_model_server() {
-    cw_wiki::semantic::configure(&cw_core::settings::Resolved::from_parts(
+    cl_wiki::semantic::configure(&cl_core::settings::Resolved::from_parts(
         &Default::default(),
         no_env,
     ));
@@ -520,7 +520,7 @@ async fn a_backend_that_starts_behind_tries_once() {
     assert!(h.waits("failing"));
 
     let (bound_tx, bound_rx) = std::sync::mpsc::channel();
-    let server = tokio::spawn(cw_server::serve(
+    let server = tokio::spawn(cl_server::serve(
         config(h.data.path(), true, failing_at_start),
         "127.0.0.1:0".parse().unwrap(),
         move |addr| {

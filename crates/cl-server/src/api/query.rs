@@ -5,7 +5,7 @@ use super::*;
 pub(super) async fn list_files(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<Vec<cw_core::FileRecord>> {
+) -> Api<Vec<cl_core::FileRecord>> {
     blocking(move || Repo::open(&state, &id)?.index()?.files()).await
 }
 
@@ -26,7 +26,7 @@ pub(super) async fn find_symbols(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<SymbolsQuery>,
-) -> Api<Vec<cw_core::Symbol>> {
+) -> Api<Vec<cl_core::Symbol>> {
     blocking(move || {
         let index = Repo::open(&state, &id)?.index()?;
         match &q.file {
@@ -46,10 +46,10 @@ pub(super) async fn symbol_detail(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<NameQuery>,
-) -> Api<cw_wiki::query::SymbolDetail> {
+) -> Api<cl_wiki::query::SymbolDetail> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        cw_wiki::query::symbol_detail(&repo.root, &repo.index()?, &q.name)
+        cl_wiki::query::symbol_detail(&repo.root, &repo.index()?, &q.name)
     })
     .await
 }
@@ -63,10 +63,10 @@ pub(super) async fn context(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<TargetQuery>,
-) -> Api<cw_wiki::query::Context> {
+) -> Api<cl_wiki::query::Context> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        cw_wiki::query::context(&repo.root, &repo.index()?, &q.target)
+        cl_wiki::query::context(&repo.root, &repo.index()?, &q.target)
     })
     .await
 }
@@ -83,7 +83,7 @@ pub(super) async fn dependency_path(
     Query(q): Query<PathQuery>,
 ) -> Api<Vec<String>> {
     blocking(move || {
-        cw_wiki::query::dependency_path(&Repo::open(&state, &id)?.index()?, &q.from, &q.to)
+        cl_wiki::query::dependency_path(&Repo::open(&state, &id)?.index()?, &q.from, &q.to)
     })
     .await
 }
@@ -110,7 +110,7 @@ pub(super) struct GraphData {
 pub(super) async fn graph(State(state): State<AppState>, Path(id): Path<String>) -> Api<GraphData> {
     blocking(move || {
         let index = Repo::open(&state, &id)?.index()?;
-        let symbols: std::collections::HashMap<String, cw_core::Symbol> = index
+        let symbols: std::collections::HashMap<String, cl_core::Symbol> = index
             .symbols()?
             .into_iter()
             .map(|s| (s.qualified.clone(), s))
@@ -136,7 +136,7 @@ pub(super) async fn graph(State(state): State<AppState>, Path(id): Path<String>)
         let mut edges: Vec<[u32; 2]> = index
             .edges()?
             .iter()
-            .filter(|e| cw_wiki::analyze::DEPENDENCY_KINDS.contains(&e.kind))
+            .filter(|e| cl_wiki::analyze::DEPENDENCY_KINDS.contains(&e.kind))
             .filter_map(|e| Some([*position.get(&e.src)?, *position.get(&e.dst)?]))
             .collect();
         edges.sort_unstable();
@@ -167,14 +167,14 @@ pub(super) async fn search(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<SearchQuery>,
-) -> Api<Vec<cw_index::Hit>> {
+) -> Api<Vec<cl_index::Hit>> {
     blocking(move || {
         let index = Repo::open(&state, &id)?.index()?;
         let (kind, limit) = (q.kind.as_deref(), q.limit.min(100));
         if q.mode.as_deref() == Some("text") {
-            cw_wiki::semantic::search_with(&index, None, &q.q, kind, limit)
+            cl_wiki::semantic::search_with(&index, None, &q.q, kind, limit)
         } else {
-            cw_wiki::semantic::search(&index, &q.q, kind, limit)
+            cl_wiki::semantic::search(&index, &q.q, kind, limit)
         }
     })
     .await
@@ -189,13 +189,13 @@ pub(super) async fn ask(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(body): Json<AskBody>,
-) -> Api<cw_wiki::query::Answer> {
+) -> Api<cl_wiki::query::Answer> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
         let index = repo.index()?;
         // The summaries of the notes that match best. Whoever asks is an
         // agent, which reads on from there.
-        cw_wiki::query::answer(&repo.root, &index, &body.question)
+        cl_wiki::query::answer(&repo.root, &index, &body.question)
     })
     .await
 }

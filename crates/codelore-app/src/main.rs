@@ -3,7 +3,7 @@
 //! A native viewer for the vault and the live index. All data comes from the
 //! backend over HTTP; this binary links none of the engine crates. The one
 //! thing it does outside the backend is update its own installation
-//! (`cw-update`).
+//! (`cl-update`).
 
 // Release builds are a GUI app: no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -64,7 +64,7 @@ mod zoom;
 
 use std::rc::Rc;
 
-use cw_client::{Backend, encode};
+use cl_client::{Backend, encode};
 use gpui_kit::base::motion::{Presence, Transition};
 use gpui_kit::base::{
     GlobalState, MarkdownNode, RangeHighlight, TextView, TextViewState, markdown_ast,
@@ -197,7 +197,7 @@ const TRAY_HINT: &str = "tray_hint";
 /// What Windows knows the app as when it shows a notification. A development
 /// build has its own, so that its notifications and taskbar button are not
 /// taken for an installed CodeLore's.
-const APP_IDENTITY: &str = if cw_core::DEV_BUILD {
+const APP_IDENTITY: &str = if cl_core::DEV_BUILD {
     "CodeLore.App.Dev"
 } else {
     "CodeLore.App"
@@ -548,7 +548,7 @@ struct AppView {
     waiting_task: Option<Task<()>>,
     /// How many notes auto explaining explains in a session, or `None` while
     /// it is off; read when the Waiting notes page opens.
-    auto_explain: Option<cw_core::auto_explain::Count>,
+    auto_explain: Option<cl_core::auto_explain::Count>,
     focus: FocusHandle,
     theme_menu_open: bool,
     /// The row of the theme menu that the keys act on.
@@ -712,7 +712,7 @@ struct AppView {
     /// They are drawn in the note, under those headings.
     figures: Vec<(String, openui_lang::Node)>,
     /// Palette diagrams were last drawn with; redrawn when the theme flips.
-    palette: cw_mermaid::Palette,
+    palette: cl_mermaid::Palette,
     /// How see-through the surfaces are; worked out again on every frame.
     glass: glass::Levels,
     /// The zoom level the open menus were placed at. A menu hangs from where
@@ -824,12 +824,12 @@ fn main() {
     // Before anything opens a file in the data folders: a user of CodeWiki
     // has them under the old names, which are renamed once here. Patiently:
     // CodeWiki 0.10's updater starts this app before the old one has ended.
-    cw_core::paths::move_legacy_folders_patiently();
+    cl_core::paths::move_legacy_folders_patiently();
     // Set `CODELORE_MOTION_SCALE` to a number above 1 to stretch every motion
     // by that factor, so that a window capture can catch an animation half
     // way. Read once, before anything moves.
     mui::motion::speed::set(mui::motion::parse_scale(
-        cw_core::env::var("MOTION_SCALE").as_deref(),
+        cl_core::env::var("MOTION_SCALE").as_deref(),
     ));
     // A release build has no console, so nothing the app or GPUI reports
     // would be kept anywhere: every record at Info and above goes to
@@ -838,10 +838,10 @@ fn main() {
     // The level is the one chosen in the settings, unless `CODELORE_LOG`
     // names another for this run.
     let level = prefs::read(settings_view::LOG_LEVEL_PREF)
-        .and_then(|name| cw_core::logs::level_named(&name))
+        .and_then(|name| cl_core::logs::level_named(&name))
         .unwrap_or(log::LevelFilter::Info);
     // Error reports start with the log, when the user turned them on.
-    let _telemetry = cw_telemetry::init("app", level);
+    let _telemetry = cl_telemetry::init("app", level);
     // Before anything of GPUI: a launch that hands over to the running app
     // ends here, with no window of its own.
     let (to_app, inbox) = async_channel::unbounded();
@@ -875,7 +875,7 @@ fn init_app(cx: &mut App) {
     // brand colors, and the name and logo of a toast's header (the name
     // Windows shows above the app's notifications).
     let mut host = mui::Host {
-        name: Some(cw_core::APP_NAME.into()),
+        name: Some(cl_core::APP_NAME.into()),
         logo: Some(icons::LOGO.into()),
         ..mui::Host::DEFAULT
     };
@@ -924,7 +924,7 @@ fn open_main_window(
     cx: &mut App,
 ) {
     let opened = gpui_kit::open_window(window_options(cx), cx, move |window, cx| {
-        window.set_window_title(cw_core::APP_NAME);
+        window.set_window_title(cl_core::APP_NAME);
         // gpui-kit paints the theme background over the whole window, which
         // hides the backdrop. Clear it; the app's own surfaces are the glass.
         // gpui-kit makes its root once this returns, and the window shows no
@@ -992,17 +992,17 @@ fn open_main_window(
                 instance::release();
                 // GPUI may end the process before `main` drops the
                 // reports' guard: send what is queued now.
-                cw_telemetry::flush();
+                cl_telemetry::flush();
                 let backend = app.read(cx).backend_to_stop();
                 // Every backend this app started, not only the one in use:
                 // a replaced one that still runs too.
                 let stops = stops_backend_on_quit(
-                    cw_client::uses_remote(),
+                    cl_client::uses_remote(),
                     app.read(cx).update.installing(),
                 );
                 cx.background_executor().spawn(async move {
                     if stops {
-                        cw_client::stop_on_quit(backend.as_ref(), QUIT_STOP_BUDGET);
+                        cl_client::stop_on_quit(backend.as_ref(), QUIT_STOP_BUDGET);
                     }
                 })
             }

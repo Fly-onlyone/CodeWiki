@@ -91,7 +91,7 @@ pub fn is_foreground(window: Hwnd) -> bool {
 /// most frugal cores and speeds (EcoQoS) and after every other process
 /// (idle priority). Off, both go back to what Windows decides by itself.
 /// A process this one starts after would get the idle priority as well, so
-/// whatever it starts names its own (`cw_client::spawn_backend`). A failure
+/// whatever it starts names its own (`cl_client::spawn_backend`). A failure
 /// changes nothing but the speed, so it is only logged.
 pub fn set_efficiency_mode(on: bool) {
     use windows_sys::Win32::System::Threading::{

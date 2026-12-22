@@ -11,20 +11,20 @@ workspace = true
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }
-cw-client = { path = "../cw-client" }
-cw-core = { path = "../cw-core" }
-cw-index = { path = "../cw-index" }
-cw-server = { version = "0.11.0", path = "../cw-server" }
-cw-telemetry = { path = "../cw-telemetry" }
-cw-vault = { path = "../cw-vault" }
-cw-wiki = { path = "../cw-wiki" }
+cl-client = { path = "../cl-client" }
+cl-core = { path = "../cl-core" }
+cl-index = { path = "../cl-index" }
+cl-server = { version = "0.11.0", path = "../cl-server" }
+cl-telemetry = { path = "../cl-telemetry" }
+cl-vault = { path = "../cl-vault" }
+cl-wiki = { path = "../cl-wiki" }
 getrandom = "0.4.3"
 log = "0.4"
 serde_json = "1"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal"] }
 
 [dev-dependencies]
-cw-illustrate = { path = "../cw-illustrate" }
+cl-illustrate = { path = "../cl-illustrate" }
 tempfile = "3"
 
 [build-dependencies]

@@ -25,7 +25,7 @@ The time judged is processor time in user mode: the wall clock and the kernel ti
 freshly written files depend on the antivirus and on free memory, and vary several times over
 between identical runs. The memory is the higher of the peak working set and the peak commit.
 
-Everything is written under <Work>\cw-sync-scale and deleted at the end. The settings and the
+Everything is written under <Work>\cl-sync-scale and deleted at the end. The settings and the
 index of the runs go there too (CODELORE_DATA_DIR, APPDATA, LOCALAPPDATA; the CODEWIKI_* twins are cleared), never to the user's own.
 The two roots matter: every program renames CodeWiki's folders under them to CodeLore's when it starts, and the
 CodeWiki an owner has installed would lose its live folders to a run that used the real ones.
@@ -574,7 +574,7 @@ public static class SyncScaleMemory
 }
 '@
 
-$root = Join-Path $Work "cw-sync-scale"
+$root = Join-Path $Work "cl-sync-scale"
 
 function Remove-Tree([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return }

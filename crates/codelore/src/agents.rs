@@ -8,14 +8,14 @@ use crate::AgentsAction;
 /// Run `codelore agents`. A list that cannot be read is reported, never
 /// overwritten, and every action then fails.
 pub(crate) fn run(action: AgentsAction, json: bool) -> ExitCode {
-    use cw_core::agents_off::{self, Added, Block, Removed};
-    let data = cw_core::paths::data_dir();
-    let broken = |_: cw_core::Error| {
+    use cl_core::agents_off::{self, Added, Block, Removed};
+    let data = cl_core::paths::data_dir();
+    let broken = |_: cl_core::Error| {
         eprintln!("{}", agents_off::unreadable(&agents_off::file(&data)));
         ExitCode::FAILURE
     };
     // The list was read; writing it failed.
-    let unwritten = |e: cw_core::Error| {
+    let unwritten = |e: cl_core::Error| {
         eprintln!("could not change the list of folders kept from coding agents: {e}");
         ExitCode::FAILURE
     };

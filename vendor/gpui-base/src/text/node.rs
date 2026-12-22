@@ -1,6 +1,6 @@
-// Modified for CodeWiki: a code block whose style sets `overflow.x` to
+// Modified for CodeLore: a code block whose style sets `overflow.x` to
 // `Scroll` keeps its lines unwrapped and scrolls sideways (`CodeBlock::render`;
-// see NOTICE at the root of the CodeWiki repository).
+// see NOTICE at the root of the CodeLore repository).
 
 use std::{
     borrow::Cow,
@@ -2876,7 +2876,7 @@ impl CodeBlock {
                     .child(lang)
             });
 
-        // Modified for CodeWiki: a closure, as the sideways-scrolling layout
+        // Modified for CodeLore: a closure, as the sideways-scrolling layout
         // below builds the code text inside a frame of its own instead of
         // `block`.
         let inline = || {
@@ -2899,7 +2899,7 @@ impl CodeBlock {
             .range_backgrounds(node_cx.range_backgrounds(leaf_key).to_vec())
             .reveal(node_cx.reveal_at(leaf_key, 0, self.code().len()))
         };
-        // Modified for CodeWiki: `overflow.x` of `Scroll` scrolls the lines
+        // Modified for CodeLore: `overflow.x` of `Scroll` scrolls the lines
         // sideways instead of wrapping them; with `overflow.y` of `Scroll`
         // too, the vertical mode below stays as it was.
         let scroll_x = matches!(style.code_block().overflow.x, Some(Overflow::Scroll))
@@ -2938,7 +2938,7 @@ impl CodeBlock {
         // like `"copy"` don't collide across blocks.
         let id = block_element_id("codeblock", self.span, options.ix);
         let block = if scroll_x {
-            // Modified for CodeWiki: the lines stay unwrapped (`nowrap` on the
+            // Modified for CodeLore: the lines stay unwrapped (`nowrap` on the
             // frame, which the text inherits) in a horizontal scroll area like
             // a table's, with a horizontal scrollbar. The area clips with
             // `overflow_hidden` and takes the wheel through a sibling

@@ -1062,6 +1062,177 @@ dependencies = [
 ]
 
 [[package]]
+name = "cl-client"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "log",
+ "semver",
+ "serde_json",
+ "ureq",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "cl-core"
+version = "0.11.0"
+dependencies = [
+ "hex",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "cl-embed"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "cl-graph"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+]
+
+[[package]]
+name = "cl-illustrate"
+version = "0.11.0"
+dependencies = [
+ "openui-lang",
+ "serde",
+]
+
+[[package]]
+name = "cl-index"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "cl-parse",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "cl-mermaid"
+version = "0.11.0"
+dependencies = [
+ "merman",
+ "png",
+]
+
+[[package]]
+name = "cl-parse"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "ignore",
+ "log",
+ "serde",
+ "serde-saphyr 3.0.0",
+ "serde_json",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+ "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-c-sharp",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-kotlin-ng",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "cl-server"
+version = "0.11.0"
+dependencies = [
+ "axum",
+ "cl-core",
+ "cl-embed",
+ "cl-illustrate",
+ "cl-index",
+ "cl-telemetry",
+ "cl-vault",
+ "cl-wiki",
+ "http-body-util",
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tower",
+]
+
+[[package]]
+name = "cl-telemetry"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "log",
+ "sentry",
+]
+
+[[package]]
+name = "cl-update"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "hex",
+ "log",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "windows-registry",
+ "zip",
+]
+
+[[package]]
+name = "cl-vault"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "log",
+ "serde",
+ "serde_json",
+ "similar 3.2.1",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "cl-wiki"
+version = "0.11.0"
+dependencies = [
+ "cl-core",
+ "cl-embed",
+ "cl-graph",
+ "cl-illustrate",
+ "cl-index",
+ "cl-parse",
+ "cl-vault",
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "clap"
 version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1120,15 +1291,15 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 name = "codelore"
 version = "0.11.0"
 dependencies = [
+ "cl-client",
+ "cl-core",
+ "cl-illustrate",
+ "cl-index",
+ "cl-server",
+ "cl-telemetry",
+ "cl-vault",
+ "cl-wiki",
  "clap",
- "cw-client",
- "cw-core",
- "cw-illustrate",
- "cw-index",
- "cw-server",
- "cw-telemetry",
- "cw-vault",
- "cw-wiki",
  "embed-resource",
  "getrandom 0.4.4",
  "log",
@@ -1142,12 +1313,12 @@ name = "codelore-app"
 version = "0.11.0"
 dependencies = [
  "async-channel",
- "cw-client",
- "cw-core",
- "cw-illustrate",
- "cw-mermaid",
- "cw-telemetry",
- "cw-update",
+ "cl-client",
+ "cl-core",
+ "cl-illustrate",
+ "cl-mermaid",
+ "cl-telemetry",
+ "cl-update",
  "embed-resource",
  "gpui-kit",
  "gpui-mui",
@@ -1166,9 +1337,9 @@ dependencies = [
 name = "codelore-mcp"
 version = "0.11.0"
 dependencies = [
- "cw-client",
- "cw-core",
- "cw-telemetry",
+ "cl-client",
+ "cl-core",
+ "cl-telemetry",
  "embed-resource",
  "log",
  "rmcp",
@@ -1516,177 +1687,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
 dependencies = [
  "cmov",
-]
-
-[[package]]
-name = "cw-client"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "log",
- "semver",
- "serde_json",
- "ureq",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "cw-core"
-version = "0.11.0"
-dependencies = [
- "hex",
- "log",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "cw-embed"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "cw-graph"
-version = "0.11.0"
-dependencies = [
- "cw-core",
-]
-
-[[package]]
-name = "cw-illustrate"
-version = "0.11.0"
-dependencies = [
- "openui-lang",
- "serde",
-]
-
-[[package]]
-name = "cw-index"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "cw-parse",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "cw-mermaid"
-version = "0.11.0"
-dependencies = [
- "merman",
- "png",
-]
-
-[[package]]
-name = "cw-parse"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "ignore",
- "log",
- "serde",
- "serde-saphyr 3.0.0",
- "serde_json",
- "tempfile",
- "toml 1.2.3+spec-1.1.0",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-c-sharp",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-kotlin-ng",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "cw-server"
-version = "0.11.0"
-dependencies = [
- "axum",
- "cw-core",
- "cw-embed",
- "cw-illustrate",
- "cw-index",
- "cw-telemetry",
- "cw-vault",
- "cw-wiki",
- "http-body-util",
- "log",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tower",
-]
-
-[[package]]
-name = "cw-telemetry"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "log",
- "sentry",
-]
-
-[[package]]
-name = "cw-update"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "hex",
- "log",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "ureq",
- "windows-registry",
- "zip",
-]
-
-[[package]]
-name = "cw-vault"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "log",
- "serde",
- "serde_json",
- "similar 3.2.1",
- "tempfile",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "cw-wiki"
-version = "0.11.0"
-dependencies = [
- "cw-core",
- "cw-embed",
- "cw-graph",
- "cw-illustrate",
- "cw-index",
- "cw-parse",
- "cw-vault",
- "log",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -4556,7 +4556,7 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 name = "legacy-names"
 version = "0.11.0"
 dependencies = [
- "cw-update",
+ "cl-update",
  "embed-resource",
  "semver",
  "tempfile",

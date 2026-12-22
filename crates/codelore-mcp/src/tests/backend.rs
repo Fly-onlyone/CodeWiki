@@ -2,7 +2,7 @@
 //! is gone.
 
 use super::*;
-use cw_client::Backend;
+use cl_client::Backend;
 
 /// A backend whose port is open and that answers nothing, as a starved one
 /// does: it keeps every connection.
@@ -30,7 +30,7 @@ fn a_busy_backend_is_kept() {
     let dir = tempfile::tempdir().unwrap();
     // Its process runs (it holds the lock of its data folder) and its port
     // is open, but it answers nothing in time.
-    let _held = cw_core::backend_lock::acquire(dir.path()).unwrap();
+    let _held = cl_core::backend_lock::acquire(dir.path()).unwrap();
     let url = silent_backend();
     publish(dir.path(), &url);
     let slot = Mutex::new(Backend::published_in(dir.path()));

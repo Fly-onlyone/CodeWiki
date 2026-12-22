@@ -100,7 +100,7 @@ impl Activity {
     /// `root`, and take its stamp (`vault_seen`). This reads the file
     /// system: call it off the async runtime.
     pub fn look_at_vault(&self, repo: &str, root: &Path) {
-        let manifest = cw_core::vault_meta::dir(&root.join(cw_core::VAULT_DIR)).join("notes.jsonl");
+        let manifest = cl_core::vault_meta::dir(&root.join(cl_core::VAULT_DIR)).join("notes.jsonl");
         let stamp = std::fs::metadata(manifest)
             .and_then(|meta| meta.modified().map(|time| (time, meta.len())))
             .ok();
@@ -140,7 +140,7 @@ impl Activity {
             at => json!(at),
         };
         json!({
-            "version": cw_core::VERSION,
+            "version": cl_core::VERSION,
             "now": now(),
             "updates": updates,
             "bridge": { "last_call": last_call },
@@ -243,6 +243,6 @@ mod tests {
         let last_call = report["bridge"]["last_call"].as_u64().unwrap();
         assert!(last_call > 0);
         assert!(last_call <= report["now"].as_u64().unwrap());
-        assert_eq!(report["version"], cw_core::VERSION);
+        assert_eq!(report["version"], cl_core::VERSION);
     }
 }

@@ -376,7 +376,7 @@ impl AppView {
             drag_last: None,
             drag_moved: false,
             figures: Vec::new(),
-            palette: cw_mermaid::Palette::Dark,
+            palette: cl_mermaid::Palette::Dark,
             glass: glass::Levels::OPAQUE,
             zoom_seen: zoom::percent(cx),
             pane_width: 0.0,

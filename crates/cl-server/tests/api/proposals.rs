@@ -7,12 +7,12 @@ async fn repo_with_proposals(h: &Harness) -> (String, Vec<String>) {
     let (id, _) = h.register(h.repo.path()).await;
     h.post(&format!("/v1/repos/{id}/update"), None).await;
     let vault = h.repo.path().join("obsidian");
-    let meta = cw_vault::VaultMeta::load(&vault).unwrap();
+    let meta = cl_vault::VaultMeta::load(&vault).unwrap();
     let mut ids = Vec::new();
     for (n, (note_id, entry)) in meta.notes.iter().take(2).enumerate() {
         let current = fs::read_to_string(vault.join(&entry.path)).unwrap();
         let proposed = format!("{current}\nZebrafish {n} wrote this.\n");
-        let p = cw_vault::proposal::create(
+        let p = cl_vault::proposal::create(
             &vault,
             note_id,
             &entry.path,
@@ -25,7 +25,7 @@ async fn repo_with_proposals(h: &Harness) -> (String, Vec<String>) {
         ids.push(p.id);
     }
     assert_eq!(ids.len(), 2, "the wiki wrote at least two notes");
-    let p = cw_vault::proposal::create(
+    let p = cl_vault::proposal::create(
         &vault,
         "extra",
         "01-Core/Extra.md",
@@ -69,9 +69,9 @@ async fn the_status_names_a_proposal_that_replaced_another() {
     assert_eq!(before["proposals"][&id], 3);
 
     let vault = h.repo.path().join("obsidian");
-    let old = cw_vault::proposal::get(&vault, &ids[0]).unwrap();
+    let old = cl_vault::proposal::get(&vault, &ids[0]).unwrap();
     let current = fs::read_to_string(vault.join(&old.note_path)).unwrap();
-    let newer = cw_vault::proposal::create(
+    let newer = cl_vault::proposal::create(
         &vault,
         &old.note_id,
         &old.note_path,
@@ -265,7 +265,7 @@ async fn deciding_needs_ids_and_a_known_decision() {
 #[tokio::test]
 async fn approve_everything_approves_what_an_update_queues() {
     let h = Harness::new();
-    cw_core::proposal_review::save_in(h.data.path(), cw_core::proposal_review::Mode::ApproveAll)
+    cl_core::proposal_review::save_in(h.data.path(), cl_core::proposal_review::Mode::ApproveAll)
         .unwrap();
     let id = repo_with_a_hand_edited_note(&h).await;
     let report = h.post(&format!("/v1/repos/{id}/update"), None).await;
@@ -303,11 +303,11 @@ async fn approve_everything_approves_what_an_update_queues() {
 #[tokio::test]
 async fn without_approve_everything_an_update_leaves_the_proposal_waiting() {
     for mode in [
-        cw_core::proposal_review::Mode::Ask,
-        cw_core::proposal_review::Mode::Auto,
+        cl_core::proposal_review::Mode::Ask,
+        cl_core::proposal_review::Mode::Auto,
     ] {
         let h = Harness::new();
-        cw_core::proposal_review::save_in(h.data.path(), mode).unwrap();
+        cl_core::proposal_review::save_in(h.data.path(), mode).unwrap();
         let id = repo_with_a_hand_edited_note(&h).await;
         h.post(&format!("/v1/repos/{id}/update"), None).await;
         assert_eq!(h.get("/v1/status").await["proposals"][&id], 1, "{mode:?}");
@@ -317,11 +317,11 @@ async fn without_approve_everything_an_update_leaves_the_proposal_waiting() {
 #[tokio::test]
 async fn an_agent_submission_that_waits_is_not_marked_approved() {
     for mode in [
-        cw_core::proposal_review::Mode::Ask,
-        cw_core::proposal_review::Mode::Auto,
+        cl_core::proposal_review::Mode::Ask,
+        cl_core::proposal_review::Mode::Auto,
     ] {
         let h = Harness::new();
-        cw_core::proposal_review::save_in(h.data.path(), mode).unwrap();
+        cl_core::proposal_review::save_in(h.data.path(), mode).unwrap();
         let (id, _) = h.register(h.repo.path()).await;
         h.post(&format!("/v1/repos/{id}/update"), None).await;
         let note = h
@@ -355,7 +355,7 @@ async fn an_agent_submission_that_waits_is_not_marked_approved() {
 #[tokio::test]
 async fn approve_everything_approves_what_an_agent_proposes() {
     let h = Harness::new();
-    cw_core::proposal_review::save_in(h.data.path(), cw_core::proposal_review::Mode::ApproveAll)
+    cl_core::proposal_review::save_in(h.data.path(), cl_core::proposal_review::Mode::ApproveAll)
         .unwrap();
     let (id, _) = h.register(h.repo.path()).await;
     h.post(&format!("/v1/repos/{id}/update"), None).await;

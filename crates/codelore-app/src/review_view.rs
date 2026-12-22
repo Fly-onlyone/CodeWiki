@@ -15,7 +15,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
-use cw_client::{Backend, DecideResult};
+use cl_client::{Backend, DecideResult};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -545,7 +545,7 @@ impl AppView {
         // The page reads the mode when it opens; a poll reads it only when
         // something came. One that approve everything leaves to a person
         // still shows in the Review count.
-        let quiet = !news.is_empty() && review::applied_at_once(cw_core::proposal_review::load());
+        let quiet = !news.is_empty() && review::applied_at_once(cl_core::proposal_review::load());
         for (id, count, increase) in news {
             log::info!("{increase} new proposals in {id}; {count} wait");
             if counted_only && open.as_deref() == Some(id.as_str()) && self.notes_loaded {

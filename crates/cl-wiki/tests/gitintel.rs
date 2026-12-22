@@ -6,9 +6,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use cw_index::Index;
-use cw_wiki::gitintel::{self, RiskLevel};
-use cw_wiki::service;
+use cl_index::Index;
+use cl_wiki::gitintel::{self, RiskLevel};
+use cl_wiki::service;
 
 fn git(root: &Path, author: &str, args: &[&str]) {
     let status = Command::new("git")

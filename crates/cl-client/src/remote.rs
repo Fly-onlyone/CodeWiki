@@ -4,11 +4,11 @@
 //! Its address and token are in `remote.json` in the data directory. Only
 //! clients write that file: the backend keeps its own settings in another
 //! one, so neither can overwrite the other's change. The token is stored
-//! encrypted for the current user (`cw_core::secret`).
+//! encrypted for the current user (`cl_core::secret`).
 
 use std::path::{Path, PathBuf};
 
-use cw_core::secret;
+use cl_core::secret;
 use serde_json::{Value, json};
 
 /// The file's name in the data directory.

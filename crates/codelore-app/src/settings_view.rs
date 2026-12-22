@@ -17,12 +17,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
-use cw_client::{Backend, Origin};
-use cw_core::agent_facts;
-use cw_core::agent_projects;
-use cw_core::agents_off::{self, Added, Removed};
-use cw_core::auto_explain::{self, Count};
-use cw_core::proposal_review::{self, Mode};
+use cl_client::{Backend, Origin};
+use cl_core::agent_facts;
+use cl_core::agent_projects;
+use cl_core::agents_off::{self, Added, Removed};
+use cl_core::auto_explain::{self, Count};
+use cl_core::proposal_review::{self, Mode};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
@@ -194,13 +194,13 @@ impl State {
             connect: None,
             agents_off: read_agents_off(),
             agents_note: None,
-            auto_explain: auto_explain::load(&cw_core::paths::data_dir()),
-            auto_explain_count: auto_explain::load_count(&cw_core::paths::data_dir()),
+            auto_explain: auto_explain::load(&cl_core::paths::data_dir()),
+            auto_explain_count: auto_explain::load_count(&cl_core::paths::data_dir()),
             proposal_review: proposal_review::load(),
             review_danger_armed: false,
-            agents_open: agent_projects::open_allowed(&cw_core::paths::data_dir()),
-            agents_close: agent_projects::close_allowed(&cw_core::paths::data_dir()),
-            agents_facts: agent_facts::allowed(&cw_core::paths::data_dir()),
+            agents_open: agent_projects::open_allowed(&cl_core::paths::data_dir()),
+            agents_close: agent_projects::close_allowed(&cl_core::paths::data_dir()),
+            agents_facts: agent_facts::allowed(&cl_core::paths::data_dir()),
             menu: None,
             menu_focus,
         };
@@ -316,7 +316,7 @@ impl AppView {
         self.reload_proposal_review();
         self.reload_agent_projects();
         // The address of the saved backend, to see and to change.
-        let saved = cw_client::saved_remote().map(|remote| remote.url);
+        let saved = cl_client::saved_remote().map(|remote| remote.url);
         self.settings
             .pending
             .insert(FieldId::RemoteUrl, saved.unwrap_or_default());
@@ -630,8 +630,8 @@ impl AppView {
                 .background_executor()
                 .spawn(async move {
                     let token = (!token.is_empty()).then_some(token.as_str());
-                    cw_client::check_remote(&url, token)?;
-                    cw_client::save_remote(&url, token)?;
+                    cl_client::check_remote(&url, token)?;
+                    cl_client::save_remote(&url, token)?;
                     if let Some(local) = local
                         && let Err(error) = local.shutdown()
                     {
@@ -671,9 +671,9 @@ impl AppView {
                 self.put_settings(change(section, field, value), None, cx);
             }
             Action::LogLevel(name) => {
-                if let Some(level) = cw_core::logs::level_named(name) {
+                if let Some(level) = cl_core::logs::level_named(name) {
                     prefs::write(LOG_LEVEL_PREF, name);
-                    cw_core::logs::set_level(level);
+                    cl_core::logs::set_level(level);
                     log::info!("the log level is now {name}");
                     cx.notify();
                 }
@@ -703,7 +703,7 @@ impl AppView {
             Action::TestEmbedder => self.test_embedder(cx),
             Action::RefreshEmbedModels => self.refresh_embed_models(cx),
             Action::ConnectRemote => self.connect_remote(cx),
-            Action::UseLocalBackend => match cw_client::use_local() {
+            Action::UseLocalBackend => match cl_client::use_local() {
                 Ok(()) => {
                     log::info!("going back to the backend on this machine");
                     self.settings.connect = None;
@@ -715,8 +715,8 @@ impl AppView {
                 }
             },
             Action::ForgetRemote => {
-                let in_use = cw_client::saved_remote().is_some_and(|remote| remote.in_use);
-                match cw_client::forget_remote() {
+                let in_use = cl_client::saved_remote().is_some_and(|remote| remote.in_use);
+                match cl_client::forget_remote() {
                     Ok(()) => {
                         self.settings.connect = None;
                         self.settings
@@ -725,7 +725,7 @@ impl AppView {
                         self.settings
                             .pending
                             .insert(FieldId::RemoteToken, String::new());
-                        if in_use && cw_client::env_remote().is_none() {
+                        if in_use && cl_client::env_remote().is_none() {
                             self.switch_backend(cx);
                         }
                     }
@@ -748,7 +748,7 @@ impl AppView {
                 );
             }
             Action::OpenDataFolder => {
-                let dir = cw_core::paths::data_dir();
+                let dir = cl_core::paths::data_dir();
                 log::info!("opening the data folder {}", dir.display());
                 cx.open_with_system(&dir);
             }

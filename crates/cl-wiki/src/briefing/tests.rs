@@ -1,5 +1,5 @@
 use super::*;
-use cw_core::MANIFEST_DIR;
+use cl_core::MANIFEST_DIR;
 
 const START: Option<&str> = Some("startup");
 const FIFTY: Count = Count::Notes(50);

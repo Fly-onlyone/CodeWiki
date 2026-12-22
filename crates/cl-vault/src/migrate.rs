@@ -1,13 +1,13 @@
 //! `codelore migrate-vault`: rename a vault's meta folder from the name it
 //! had under CodeWiki ([`LEGACY_MANIFEST_DIR`]) to [`MANIFEST_DIR`].
 //!
-//! Nothing renames it by itself ([`cw_core::vault_meta`]): the folder is
+//! Nothing renames it by itself ([`cl_core::vault_meta`]): the folder is
 //! committed with the notes, so its owner chooses when the rename lands.
 
 use std::path::{Path, PathBuf};
 
-use cw_core::vault_meta::LEGACY_MANIFEST_DIR;
-use cw_core::{Error, MANIFEST_DIR, Result};
+use cl_core::vault_meta::LEGACY_MANIFEST_DIR;
+use cl_core::{Error, MANIFEST_DIR, Result};
 
 /// What [`migrate`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]

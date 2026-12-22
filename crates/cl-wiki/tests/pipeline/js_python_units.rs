@@ -181,8 +181,8 @@ fn the_installed_description_of_a_package_reads_through_node_modules() {
     run(&root);
     let facts = scan_repo(&root).unwrap();
     let metrics = analyze(&facts);
-    let machine = cw_wiki::manifests::Machine::with_cargo_home(&root, None);
-    cw_wiki::generate_with(&root, &facts, &metrics, Some("commit-2".into()), &machine).unwrap();
+    let machine = cl_wiki::manifests::Machine::with_cargo_home(&root, None);
+    cl_wiki::generate_with(&root, &facts, &metrics, Some("commit-2".into()), &machine).unwrap();
     let react = read(&root.join("obsidian"), "03-Integrations/react.md");
     assert!(
         react.contains("React is a JavaScript library for building user interfaces."),
@@ -374,7 +374,7 @@ fn an_explained_python_module_survives_the_change_of_its_module_path() {
     let new = note_of("Orders Module.md");
     assert_ne!(old, new);
     assert!(
-        report.moved.contains(&cw_wiki::Moved {
+        report.moved.contains(&cl_wiki::Moved {
             from: old.clone(),
             to: new.clone()
         }),

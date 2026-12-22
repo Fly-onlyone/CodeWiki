@@ -7,9 +7,9 @@
 
 use std::path::Path;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_index::Index;
-use cw_vault::{Note, NoteKind, VaultMeta};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_index::Index;
+use cl_vault::{Note, NoteKind, VaultMeta};
 
 use crate::gitintel;
 
@@ -105,7 +105,7 @@ pub fn render(root: &Path, index: &Index) -> Result<String> {
     let meta_dir = VaultMeta::dir(&vault);
     let meta_name = meta_dir
         .file_name()
-        .map_or(cw_core::MANIFEST_DIR.into(), |name| name.to_string_lossy());
+        .map_or(cl_core::MANIFEST_DIR.into(), |name| name.to_string_lossy());
     out.push_str(&format!(
         "\nNotes you edit by hand are never overwritten; CodeLore proposes changes to them for review. Do not edit `{VAULT_DIR}/{meta_name}/`.\n"
     ));

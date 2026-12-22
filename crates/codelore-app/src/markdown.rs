@@ -8,7 +8,7 @@ pub const NOTE_SCHEME: &str = "codelore://note/";
 pub const DIAGRAM_BLOCK: &str = "codelore-diagram";
 
 pub(crate) fn encode(value: &str) -> String {
-    cw_client::encode(value)
+    cl_client::encode(value)
 }
 
 /// Decode `%XX` escapes produced by [`encode`].

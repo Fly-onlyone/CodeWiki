@@ -92,7 +92,7 @@ fn an_explanation_follows_its_subject_to_a_new_place() {
     let report = run(dir.path());
     assert_eq!(
         report.moved,
-        [cw_wiki::Moved {
+        [cl_wiki::Moved {
             from: PRICE.into(),
             to: MOVED_PRICE.into()
         }],
@@ -162,7 +162,7 @@ fn a_move_with_two_possible_ends_carries_nothing() {
     assert!(report.moved.is_empty(), "{report:?}");
     assert_eq!(report.possible_moves, [PRICE], "{report:?}");
     // The old note is a note of something gone, and is treated as one.
-    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Unsaved)]);
+    assert_eq!(kept_gone(&report), [(PRICE, cl_vault::Gone::Unsaved)]);
     assert_eq!(read(&vault, PRICE), before);
     let meta = VaultMeta::load(&vault).unwrap();
     for id in ["type:money::Price", "type:cash::Price"] {
@@ -322,7 +322,7 @@ pub mod pricing;
     let kept = "01-Core/money/Pricing Module (money).md";
     assert_eq!(
         report.moved,
-        [cw_wiki::Moved {
+        [cl_wiki::Moved {
             from: deep.into(),
             to: kept.into()
         }],
@@ -425,7 +425,7 @@ fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
     let report = run(root);
     assert_eq!(
         report.moved,
-        [cw_wiki::Moved {
+        [cl_wiki::Moved {
             from: SHOP_PRICING.into(),
             to: STORE_PRICING.into()
         }],
@@ -461,7 +461,7 @@ fn a_note_an_older_sync_carried_takes_its_new_folders_name() {
             continue;
         }
         write(&vault, &entry.path, &old);
-        entry.body_hash = cw_vault::body_hash(&old);
+        entry.body_hash = cl_vault::body_hash(&old);
         // The facts of `Price` never named the note: only its explanation.
         if entry.path != PRICE {
             entry.input_hash = "rendered by an older sync".into();
@@ -473,7 +473,7 @@ fn a_note_an_older_sync_carried_takes_its_new_folders_name() {
     let report = run(root);
     assert_eq!(
         report.moved,
-        [cw_wiki::Moved {
+        [cl_wiki::Moved {
             from: LEFT_PRICING.into(),
             to: STORE_PRICING.into()
         }],
@@ -533,8 +533,8 @@ fn without_git_written_work_outlives_its_subject() {
     assert_eq!(
         kept_gone(&report),
         [
-            (PRICE, cw_vault::Gone::Unsaved),
-            (PRICING_MODULE, cw_vault::Gone::Unsaved)
+            (PRICE, cl_vault::Gone::Unsaved),
+            (PRICING_MODULE, cl_vault::Gone::Unsaved)
         ]
     );
     assert_eq!(read(&vault, PRICE), explained);
@@ -542,7 +542,7 @@ fn without_git_written_work_outlives_its_subject() {
     assert!(vault.join("01-Core/engine/Price.openui").exists());
     assert_eq!(
         entry_of(dir.path(), PRICE).gone,
-        Some(cw_vault::Gone::Unsaved)
+        Some(cl_vault::Gone::Unsaved)
     );
     // The next run says the same and still deletes nothing.
     assert_eq!(kept_gone(&run(dir.path())).len(), 2);
@@ -563,8 +563,8 @@ fn written_work_waits_until_the_deletion_is_committed() {
     assert_eq!(
         kept_gone(&report),
         [
-            (PRICE, cw_vault::Gone::Uncommitted),
-            (PRICING_MODULE, cw_vault::Gone::Uncommitted)
+            (PRICE, cl_vault::Gone::Uncommitted),
+            (PRICING_MODULE, cl_vault::Gone::Uncommitted)
         ]
     );
     assert!(vault.join(PRICE).exists() && vault.join(PRICING_MODULE).exists());
@@ -601,19 +601,19 @@ fn committed_written_work_goes_once_the_deletion_is_committed() {
     // An explanation is never deleted by a sync: the explained note waits
     // in the retire proposal, with the file it was written from.
     assert!(!report.removed.iter().any(|p| p == PRICE), "{report:?}");
-    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Pending)]);
+    assert_eq!(kept_gone(&report), [(PRICE, cl_vault::Gone::Pending)]);
     assert!(read(&vault, PRICE).contains(PRICE_WORKS));
     let retire: Vec<proposal::Proposal> = proposal::list(&vault)
         .unwrap()
         .into_iter()
-        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .filter(|p| p.kind == cl_vault::ProposalKind::Retire)
         .collect();
     assert_eq!(retire.len(), 1, "{retire:?}");
     assert_eq!(retire[0].retire[0].path, PRICE);
     assert_eq!(retire[0].retire[0].cited, ["crates/engine/src/pricing.rs"]);
 
     // Approving it deletes the note and its pictures.
-    cw_wiki::explanations::approve(dir.path(), &retire[0].id).unwrap();
+    cl_wiki::explanations::approve(dir.path(), &retire[0].id).unwrap();
     assert!(!vault.join(PRICE).exists());
     assert!(!vault.join("01-Core/engine/Price.openui").exists());
     assert!(VaultMeta::load(&vault).unwrap().by_path(PRICE).is_none());
@@ -630,7 +630,7 @@ fn a_note_git_cannot_bring_back_stays() {
     write(&vault, PRICE, &edited);
 
     let report = run(dir.path());
-    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Unsaved)]);
+    assert_eq!(kept_gone(&report), [(PRICE, cl_vault::Gone::Unsaved)]);
     assert_eq!(read(&vault, PRICE), edited);
     assert!(
         report.removed.iter().any(|p| p == PRICING_MODULE),
@@ -640,6 +640,6 @@ fn a_note_git_cannot_bring_back_stays() {
     // Once it is committed, the next run proposes to retire it.
     commit_all(dir.path(), "wiki");
     let report = run(dir.path());
-    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Pending)]);
+    assert_eq!(kept_gone(&report), [(PRICE, cl_vault::Gone::Pending)]);
     assert!(vault.join(PRICE).exists());
 }

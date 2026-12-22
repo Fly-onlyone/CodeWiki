@@ -18,7 +18,7 @@ CodeLore checks every note it writes against a house style and throws away text 
 
 ## Shape of a note
 
-1. **Frontmatter** holds only `tags`, and the list is not empty. Example: `tags: [core, cw-wiki, module]`.
+1. **Frontmatter** holds only `tags`, and the list is not empty. Example: `tags: [core, cl-wiki, module]`.
 2. **Title**: one `# Title` heading. The file name is the title plus `.md`.
 3. **Summary**: one sentence in a `>` blockquote directly under the title. It says what the thing is for, not how it works.
 4. **Sections**: `## ` headings from the note's template, in the template's order. Leave a section out rather than leave it empty. Keep the headings the note already has.
@@ -62,7 +62,7 @@ In an integration note, **What it does** says what the package is, **Used for** 
 
 - Clear technical prose in English, 50 to 200 words in the whole note (maps excepted). A module, crate, type or test suite note explains more and may run to 1200 words, as may a CI workflow note, an integration note to 400 words. Explain why, not only what. Write for a developer who is new to the code: say what a thing is for before you name its parts.
 - Put every identifier, file name and command in backticks.
-- Refer to code by its repo-relative path in backticks, such as `crates/cw-wiki/src/briefing.rs`. Never add a line number.
+- Refer to code by its repo-relative path in backticks, such as `crates/cl-wiki/src/briefing.rs`. Never add a line number.
 - Use `**bold**` only for a constraint the reader must not break.
 - Keep the bullets under `## Source` and `## Items` as they are; CodeLore writes them from the index.
 - Add `## Gotchas` only when the code shows something a maintainer could get wrong: an ordering constraint, a hidden side effect, an invariant that is not obvious, a failure mode.

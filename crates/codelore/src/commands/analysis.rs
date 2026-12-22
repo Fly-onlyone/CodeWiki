@@ -2,14 +2,14 @@
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_wiki::service;
+use cl_core::Result;
+use cl_wiki::service;
 
 use super::print_json;
 
 pub(super) fn dead_code(root: &Path) -> Result<()> {
     let index = service::open_index(root)?;
-    for d in cw_wiki::health::dead_code(&index)? {
+    for d in cl_wiki::health::dead_code(&index)? {
         println!(
             "{:?}  {}:{}  {} ({}, {} lines) — {}",
             d.certainty, d.file, d.line, d.qualified, d.kind, d.lines, d.reason
@@ -20,7 +20,7 @@ pub(super) fn dead_code(root: &Path) -> Result<()> {
 
 pub(super) fn doc_drift(root: &Path) -> Result<()> {
     let index = service::open_index(root)?;
-    let report = cw_wiki::health::doc_drift(root, &index)?;
+    let report = cl_wiki::health::doc_drift(root, &index)?;
     println!(
         "coverage: {:.1}% ({} of {} source files cited by a note)",
         report.coverage * 100.0,
@@ -38,7 +38,7 @@ pub(super) fn doc_drift(root: &Path) -> Result<()> {
 
 pub(super) fn health(root: &Path) -> Result<()> {
     let index = service::open_index(root)?;
-    for h in cw_wiki::health::file_health(&index)? {
+    for h in cl_wiki::health::file_health(&index)? {
         if h.findings.is_empty() {
             continue;
         }
@@ -52,8 +52,8 @@ pub(super) fn health(root: &Path) -> Result<()> {
 
 pub(super) fn hotspots(root: &Path) -> Result<()> {
     let index = service::open_index(root)?;
-    let intel = cw_wiki::gitintel::load(&index)?;
-    for h in cw_wiki::gitintel::hotspots(&index, &intel, 25)? {
+    let intel = cl_wiki::gitintel::load(&index)?;
+    for h in cl_wiki::gitintel::hotspots(&index, &intel, 25)? {
         println!(
             "{:>5.1}  {:>4} commits  {:>5} lines  bus {}  {}",
             h.score, h.commits, h.lines, h.bus_factor, h.path
@@ -64,18 +64,18 @@ pub(super) fn hotspots(root: &Path) -> Result<()> {
 
 pub(super) fn risk(root: &Path, file: Option<String>) -> Result<()> {
     let index = service::open_index(root)?;
-    let intel = cw_wiki::gitintel::load(&index)?;
+    let intel = cl_wiki::gitintel::load(&index)?;
     match file {
         Some(file) => {
-            let risk = cw_wiki::gitintel::file_risk(&index, &intel, &file.replace('\\', "/"))?;
+            let risk = cl_wiki::gitintel::file_risk(&index, &intel, &file.replace('\\', "/"))?;
             println!("{} — {:?} ({}/100)", risk.path, risk.level, risk.score);
             for reason in &risk.reasons {
                 println!("  - {reason}");
             }
         }
         None => {
-            let changed = cw_wiki::gitintel::working_tree_changes(root);
-            let risk = cw_wiki::gitintel::change_risk(&index, &intel, &changed)?;
+            let changed = cl_wiki::gitintel::working_tree_changes(root);
+            let risk = cl_wiki::gitintel::change_risk(&index, &intel, &changed)?;
             println!(
                 "{} changed files — {:?} ({}/100)",
                 changed.len(),
@@ -98,13 +98,13 @@ pub(super) fn risk(root: &Path, file: Option<String>) -> Result<()> {
 }
 
 pub(super) fn security(root: &Path, json: bool, level: String) -> Result<()> {
-    let floor = cw_wiki::ci::Level::parse(&level).ok_or_else(|| {
-        cw_core::Error::invalid(format!(
+    let floor = cl_wiki::ci::Level::parse(&level).ok_or_else(|| {
+        cl_core::Error::invalid(format!(
             "unknown --level value '{level}'; use note, warning or error"
         ))
     })?;
     let index = service::open_index(root)?;
-    let mut findings = cw_wiki::security::scan(root, &index)?;
+    let mut findings = cl_wiki::security::scan(root, &index)?;
     findings.retain(|f| f.level >= floor);
     if json {
         return print_json(serde_json::to_string_pretty(&findings));
@@ -125,7 +125,7 @@ pub(super) fn security(root: &Path, json: bool, level: String) -> Result<()> {
 
 pub(super) fn refactor(root: &Path, json: bool, limit: usize) -> Result<()> {
     let index = service::open_index(root)?;
-    let mut plan = cw_wiki::refactor::plan(&index)?;
+    let mut plan = cl_wiki::refactor::plan(&index)?;
     plan.truncate(limit);
     if json {
         return print_json(serde_json::to_string_pretty(&plan));

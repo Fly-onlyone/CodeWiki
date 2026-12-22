@@ -19,10 +19,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
-use cw_core::{Error, Result};
-use cw_embed::Embedder;
-use cw_wiki::semantic::{Run, behind};
-use cw_wiki::service::{self, DOCUMENT_KINDS};
+use cl_core::{Error, Result};
+use cl_embed::Embedder;
+use cl_wiki::semantic::{Run, behind};
+use cl_wiki::service::{self, DOCUMENT_KINDS};
 use serde::Serialize;
 use serde_json::{Value, json};
 

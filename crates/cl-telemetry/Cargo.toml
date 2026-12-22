@@ -1,5 +1,5 @@
 [package]
-name = "cw-telemetry"
+name = "cl-telemetry"
 description = "Error reports of CodeLore's programs to Sentry: opt-in, scrubbed of paths and request data"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-core = { path = "../cw-core" }
+cl-core = { path = "../cl-core" }
 log = { version = "0.4", features = ["std"] }
 # The default transport is reqwest with native-tls; ureq with rustls is the
 # HTTP stack the rest of the workspace already uses.

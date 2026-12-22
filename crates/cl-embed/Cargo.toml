@@ -1,5 +1,5 @@
 [package]
-name = "cw-embed"
+name = "cl-embed"
 description = "Text embeddings for CodeLore's semantic search: a word-form hashing embedder and HTTP providers"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-core = { path = "../cw-core" }
+cl-core = { path = "../cl-core" }
 serde_json = "1"
 ureq = { version = "3.5.1", features = ["json"] }
 

@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use cw_core::{Error, Result, SymbolKind, Visibility};
+use cl_core::{Error, Result, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
 use crate::lang::{Sink, collapse, dedent, dotted, field_all, marker_name, named, split_qualified};
@@ -664,7 +664,7 @@ if __name__ == "__main__":
         parse_python("pkg/sub/text.py", "pkg::sub::text", false, SOURCE).unwrap()
     }
 
-    fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cw_core::Symbol {
+    fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cl_core::Symbol {
         p.symbols
             .iter()
             .find(|s| s.qualified == q)

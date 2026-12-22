@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use cw_core::{sha256_hex, source_hash};
-use cw_vault::SourceRef;
+use cl_core::{sha256_hex, source_hash};
+use cl_vault::SourceRef;
 
 /// The bytes of the repository file `path`; nothing for a file that is gone
 /// or leaves the repository.

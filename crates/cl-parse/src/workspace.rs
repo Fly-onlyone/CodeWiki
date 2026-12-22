@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use cw_core::{Error, Result};
+use cl_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 /// One Cargo package found in the repository.
@@ -303,13 +303,13 @@ mod tests {
 
     #[test]
     fn parses_package_manifest() {
-        let text = "[package]\nname = \"cw-core\"\ndescription = \"Core\"\n[dependencies]\nserde-json = \"1\"\nhex = \"0.4\"\n[dev-dependencies]\ntempfile = \"3\"\n[target.'cfg(windows)'.dependencies]\nwindows-sys = \"0.61\"\nhex = \"0.4\"\n";
-        let files = vec!["crates/cw-core/src/lib.rs".to_string()];
-        let c = parse_manifest("crates/cw-core", text, &files)
+        let text = "[package]\nname = \"cl-core\"\ndescription = \"Core\"\n[dependencies]\nserde-json = \"1\"\nhex = \"0.4\"\n[dev-dependencies]\ntempfile = \"3\"\n[target.'cfg(windows)'.dependencies]\nwindows-sys = \"0.61\"\nhex = \"0.4\"\n";
+        let files = vec!["crates/cl-core/src/lib.rs".to_string()];
+        let c = parse_manifest("crates/cl-core", text, &files)
             .unwrap()
             .unwrap();
-        assert_eq!(c.name, "cw_core");
-        assert_eq!(c.package, "cw-core");
+        assert_eq!(c.name, "cl_core");
+        assert_eq!(c.package, "cl-core");
         assert_eq!(c.deps, ["hex", "serde_json"]);
         assert_eq!(
             c.code_deps,
@@ -374,16 +374,16 @@ mod tests {
     #[test]
     fn maps_files_to_modules() {
         let crates = vec![
-            krate("cw_core", "crates/cw-core", true),
+            krate("cl_core", "crates/cl-core", true),
             krate("app", "", false),
         ];
         let m = |f: &str| module_path(&crates, f);
-        assert_eq!(m("crates/cw-core/src/lib.rs"), "cw_core");
-        assert_eq!(m("crates/cw-core/src/hash.rs"), "cw_core::hash");
-        assert_eq!(m("crates/cw-core/src/a/mod.rs"), "cw_core::a");
-        assert_eq!(m("crates/cw-core/src/a/b.rs"), "cw_core::a::b");
-        assert_eq!(m("crates/cw-core/src/main.rs"), "cw_core::main");
-        assert_eq!(m("crates/cw-core/tests/it.rs"), "cw_core::tests::it");
+        assert_eq!(m("crates/cl-core/src/lib.rs"), "cl_core");
+        assert_eq!(m("crates/cl-core/src/hash.rs"), "cl_core::hash");
+        assert_eq!(m("crates/cl-core/src/a/mod.rs"), "cl_core::a");
+        assert_eq!(m("crates/cl-core/src/a/b.rs"), "cl_core::a::b");
+        assert_eq!(m("crates/cl-core/src/main.rs"), "cl_core::main");
+        assert_eq!(m("crates/cl-core/tests/it.rs"), "cl_core::tests::it");
         assert_eq!(m("src/main.rs"), "app");
         assert_eq!(m("src/bin/tool.rs"), "app::bin::tool");
         assert_eq!(m("src/bin/tool/main.rs"), "app::bin::tool");

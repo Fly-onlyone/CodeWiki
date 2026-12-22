@@ -82,7 +82,7 @@ impl AppView {
     /// the repository is local.
     pub(crate) fn note_file(&self, path: &str) -> Option<std::path::PathBuf> {
         let file = std::path::Path::new(&self.repo.as_ref()?.path)
-            .join(cw_core::VAULT_DIR)
+            .join(cl_core::VAULT_DIR)
             .join(path);
         file.is_file().then_some(file)
     }
@@ -189,10 +189,10 @@ impl AppView {
                     .flatten()
                     .filter_map(|picture| {
                         let source = picture["source"].as_str()?;
-                        if !cw_illustrate::review(source).is_empty() {
+                        if !cl_illustrate::review(source).is_empty() {
                             return None;
                         }
-                        let root = cw_illustrate::check(source).root?;
+                        let root = cl_illustrate::check(source).root?;
                         Some((picture["section"].as_str()?.to_string(), root))
                     })
                     .collect();
@@ -500,7 +500,7 @@ impl AppView {
                 cx.notify();
             }
             Action::ErrorReports(on) => {
-                match cw_telemetry::set_consent(*on) {
+                match cl_telemetry::set_consent(*on) {
                     Ok(()) => log::info!("send error reports: {}", if *on { "on" } else { "off" }),
                     Err(e) => {
                         log::warn!("could not keep the choice of error reports: {e}");
@@ -524,7 +524,7 @@ impl AppView {
     /// Show the folder of the log files in Explorer, so that a user can
     /// attach `app.log` and `backend.log` to a bug report.
     pub(crate) fn open_logs(&self, cx: &mut Context<Self>) {
-        let dir = cw_core::logs::dir();
+        let dir = cl_core::logs::dir();
         if let Err(e) = std::fs::create_dir_all(&dir) {
             log::warn!("could not create the logs folder {}: {e}", dir.display());
         }

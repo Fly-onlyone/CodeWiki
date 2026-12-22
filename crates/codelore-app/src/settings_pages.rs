@@ -11,10 +11,10 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use cw_client::Origin;
-use cw_core::auto_explain::{self, Count};
-use cw_core::proposal_review::Mode;
-use cw_telemetry::Reporting;
+use cl_client::Origin;
+use cl_core::auto_explain::{self, Count};
+use cl_core::proposal_review::Mode;
+use cl_telemetry::Reporting;
 use serde_json::Value;
 
 use crate::doc::{
@@ -87,7 +87,7 @@ pub struct Model<'a> {
     /// The address `CODELORE_URL` names, when it is set.
     pub env_url: Option<&'a str>,
     /// The backend saved in the app's settings, in use or not.
-    pub saved_remote: Option<&'a cw_client::Remote>,
+    pub saved_remote: Option<&'a cl_client::Remote>,
     /// The news about the last try to connect to a saved backend.
     pub connect: Option<&'a Note>,
     /// `(name, folder)` of each registered repository.
@@ -200,7 +200,7 @@ fn appearance(model: &Model) -> Vec<Block> {
                     text("Your own themes load from the "),
                     code("themes"),
                     text(" folder in "),
-                    code(format!("%APPDATA%\\{}", cw_core::paths::APP_FOLDER)),
+                    code(format!("%APPDATA%\\{}", cl_core::paths::APP_FOLDER)),
                     text(", in the same JSON format."),
                 ]),
                 Block::Switch {
@@ -870,7 +870,7 @@ fn diagnostics(model: &Model) -> Vec<Block> {
 fn error_reports(model: &Model) -> Block {
     let (on, locked) = match model.error_reports {
         Reporting::Switch => (model.error_reports_on, None),
-        Reporting::Environment => (true, Some(format!("Set by {}", cw_telemetry::DSN_ENV))),
+        Reporting::Environment => (true, Some(format!("Set by {}", cl_telemetry::DSN_ENV))),
         Reporting::Unavailable => (false, Some("This build has no error reporting".into())),
     };
     card(

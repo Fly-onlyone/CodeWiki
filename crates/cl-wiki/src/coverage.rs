@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{Error, Result, SymbolKind};
-use cw_index::Index;
+use cl_core::{Error, Result, SymbolKind};
+use cl_index::Index;
 use serde::{Deserialize, Serialize};
 
 use crate::gitintel;
@@ -23,8 +23,8 @@ use crate::rustscan::is_test_path;
 pub const META_KEY: &str = "coverage";
 
 /// Where a report is looked for when no path is given, relative to the
-/// repository root. The list is in `cw-core`, so the app can name the places.
-pub const DEFAULT_REPORTS: [&str; 12] = cw_core::COVERAGE_REPORTS;
+/// repository root. The list is in `cl-core`, so the app can name the places.
+pub const DEFAULT_REPORTS: [&str; 12] = cl_core::COVERAGE_REPORTS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -570,7 +570,7 @@ pub fn report(index: &Index, data: &CoverageData, limit: usize) -> Result<Covera
 
     let mut files = data.files.clone();
     files.sort_by(|a, b| a.percent.total_cmp(&b.percent).then(a.path.cmp(&b.path)));
-    let mut absent: Vec<cw_core::FileRecord> = index
+    let mut absent: Vec<cl_core::FileRecord> = index
         .files()?
         .into_iter()
         .filter(|f| f.language.has_symbol_support() && !is_test_path(&f.path))

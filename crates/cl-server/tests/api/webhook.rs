@@ -2,7 +2,7 @@ use super::*;
 
 /// `X-Hub-Signature-256` value for `body` under `secret`.
 fn signature(secret: &str, body: &str) -> String {
-    let mac = cw_core::hash::hmac_sha256(secret.as_bytes(), body.as_bytes());
+    let mac = cl_core::hash::hmac_sha256(secret.as_bytes(), body.as_bytes());
     let hex: String = mac.iter().map(|b| format!("{b:02x}")).collect();
     format!("sha256={hex}")
 }

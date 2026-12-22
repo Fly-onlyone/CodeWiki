@@ -6,7 +6,7 @@
 //! answers slowly is busy, as on a starved machine, and is kept: a client
 //! never starts a backend beside a live one for the same data directory. The
 //! process is known by the `Child` this program kept when it started it, or
-//! else by the lock the backend holds (`cw_core::backend_lock`), which also
+//! else by the lock the backend holds (`cl_core::backend_lock`), which also
 //! makes a second `codelore serve` exit at once. A refused connection does
 //! not make a backend gone while its process holds the lock: one that is
 //! starting, or stalled before it accepts, may refuse.
@@ -16,7 +16,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use cw_core::backend_lock;
+use cl_core::backend_lock;
 use serde_json::Value;
 
 use crate::{
@@ -282,16 +282,16 @@ pub(crate) fn serve_command(binary: &Path, data_dir: &Path) -> Command {
         // The backend writes `backend.json` where this program waits for
         // it. Without the variable, a release `codelore` found on `PATH`
         // would use the installed CodeLore's folder, not a development
-        // build's (`cw_core::paths::APP_FOLDER`).
-        .env(cw_core::paths::DATA_DIR_ENV, data_dir)
+        // build's (`cl_core::paths::APP_FOLDER`).
+        .env(cl_core::paths::DATA_DIR_ENV, data_dir)
         // The backend writes `backend.log` itself, in the folder this
         // program logs to, a relative `CODELORE_LOG_DIR` included.
-        .env(cw_core::logs::LOG_DIR_ENV, cw_core::logs::dir())
+        .env(cl_core::logs::LOG_DIR_ENV, cl_core::logs::dir())
         // The mark of a program started under CodeWiki's names, which this
         // one has when a shim started it (`codewiki-mcp`, `codewiki`): the
         // backend serves every client, the app and renamed plugins too, for
         // as long as it runs.
-        .env_remove(cw_core::env::LEGACY_ENV)
+        .env_remove(cl_core::env::LEGACY_ENV)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         // Not inherited: a pipe from here that nobody reads any more (an
@@ -516,7 +516,7 @@ impl Backend {
                     // A backend from before an update keeps serving the old
                     // code. Replace it, but never one that is newer: an older
                     // client must not stop the backend a newer one started.
-                    if !is_older(&version, cw_core::VERSION) || !backend.stop() {
+                    if !is_older(&version, cl_core::VERSION) || !backend.stop() {
                         // Its log stays where it was started, which may not
                         // be the folder this program logs to.
                         log::info!("using the running backend {version} at {}", backend.url);
@@ -549,7 +549,7 @@ impl Backend {
         timeout: Duration,
     ) -> Result<Self, String> {
         let live = || Self::running_in(data_dir).map(|(backend, _)| backend);
-        let log = cw_core::logs::path("backend");
+        let log = cl_core::logs::path("backend");
         let mut mine = None;
         let mut told = false;
         let mut waited = Instant::now();
@@ -615,7 +615,7 @@ impl Backend {
         let data_dir = self
             .process
             .as_ref()
-            .map_or_else(cw_core::paths::data_dir, |p| p.data_dir.clone());
+            .map_or_else(cl_core::paths::data_dir, |p| p.data_dir.clone());
         self.replace_in(
             &data_dir,
             &STARTS,
@@ -709,7 +709,7 @@ impl Backend {
     /// The process of this backend, when it is certain to be the one that
     /// serves its data directory: the process `backend.json` named when this
     /// backend was found, `backend.json` names it still, and it holds the
-    /// lock by its own word (`cw_core::backend_lock::holder`). A process id
+    /// lock by its own word (`cl_core::backend_lock::holder`). A process id
     /// alone may by now be another program's. Never this process.
     pub(crate) fn certain_pid(&self) -> Option<u32> {
         let process = self.process.as_ref()?;

@@ -94,7 +94,7 @@ pub fn init(cx: &mut App) {
 /// the focus, which turns the app idle after a while, sets it to see motion.
 pub fn refresh(cx: &mut App) {
     static CAPTURED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let captured = *CAPTURED.get_or_init(|| cw_core::env::var_os("BACKDROP_DRIFT").is_some());
+    let captured = *CAPTURED.get_or_init(|| cl_core::env::var_os("BACKDROP_DRIFT").is_some());
     let reduces = cx
         .try_global::<State>()
         .is_some_and(|state| state.pref.reduces(state.system_reduces));

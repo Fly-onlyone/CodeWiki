@@ -194,7 +194,7 @@ pub struct FileRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SymbolKind {
-    /// A header and the source of its name in C and C++; see `cw-parse`.
+    /// A header and the source of its name in C and C++; see `cl-parse`.
     Module,
     Function,
     /// Also a C++ member, constructors, destructors and operators included.
@@ -305,7 +305,7 @@ impl Visibility {
 }
 
 /// A named code entity. `qualified` is unique within a repository, for example
-/// `cw_core::hash::sha256_hex` or `cw_core::model::Language::from_path`.
+/// `cl_core::hash::sha256_hex` or `cl_core::model::Language::from_path`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Symbol {
     pub qualified: String,

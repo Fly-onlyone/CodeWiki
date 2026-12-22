@@ -72,7 +72,7 @@ pub(crate) struct PathParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct NoteParams {
-    /// Note name (`Scan Module`) or vault path (`01-Core/cw-parse/Scan Module.md`).
+    /// Note name (`Scan Module`) or vault path (`01-Core/cl-parse/Scan Module.md`).
     pub(crate) note: String,
     /// Also return a `How it works` that is only the rule-made walk-through
     /// of which function calls which. Left out by default: the code shows it.
@@ -144,7 +144,7 @@ pub(crate) struct ContractsParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct WaitingParams {
-    /// Only notes in this folder of the wiki, for example `01-Core/cw-parse`.
+    /// Only notes in this folder of the wiki, for example `01-Core/cl-parse`.
     #[serde(default)]
     pub(crate) folder: Option<String>,
     /// Only notes about one of these repo-relative files, for example the files you just changed.
@@ -163,7 +163,7 @@ pub(crate) struct WaitingParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct BriefParams {
-    /// Note name (`Scan Module`) or vault path (`01-Core/cw-parse/Scan Module.md`).
+    /// Note name (`Scan Module`) or vault path (`01-Core/cl-parse/Scan Module.md`).
     pub(crate) note: String,
     /// Repository root path. Defaults to the directory the agent runs in.
     #[serde(default)]

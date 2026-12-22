@@ -10,13 +10,13 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use cw_core::hash::{constant_time_eq, hmac_sha256};
-use cw_core::proposal_review::{self, Mode};
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_index::Index;
-use cw_telemetry::sentry::{self, SentryFutureExt as _};
-use cw_vault::proposal;
-use cw_wiki::{explanations, service};
+use cl_core::hash::{constant_time_eq, hmac_sha256};
+use cl_core::proposal_review::{self, Mode};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_index::Index;
+use cl_telemetry::sentry::{self, SentryFutureExt as _};
+use cl_vault::proposal;
+use cl_wiki::{explanations, service};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -76,10 +76,10 @@ async fn require_token(State(state): State<AppState>, request: Request, next: Ne
     match presented {
         Some(token) if constant_time_eq(token.as_bytes(), state.0.config.token.as_bytes()) => {
             // Counted only with the token: anyone can send the header.
-            let from_bridge = [cw_core::CLIENT_HEADER, cw_core::LEGACY_CLIENT_HEADER]
+            let from_bridge = [cl_core::CLIENT_HEADER, cl_core::LEGACY_CLIENT_HEADER]
                 .into_iter()
                 .filter_map(|name| request.headers().get(name))
-                .any(|client| client.as_bytes() == cw_core::MCP_CLIENT.as_bytes());
+                .any(|client| client.as_bytes() == cl_core::MCP_CLIENT.as_bytes());
             if from_bridge {
                 state.0.activity.bridge_called();
             }
@@ -158,7 +158,7 @@ fn span_status(status: StatusCode) -> sentry::protocol::SpanStatus {
 async fn trace_request(request: Request, next: Next) -> Response {
     let route = request.extensions().get::<MatchedPath>();
     let name = trace_name(request.method().as_str(), route.map(MatchedPath::as_str));
-    let Some(name) = name.filter(|_| cw_telemetry::sending()) else {
+    let Some(name) = name.filter(|_| cl_telemetry::sending()) else {
         return next.run(request).await;
     };
     let traced = async move {
@@ -170,7 +170,7 @@ async fn trace_request(request: Request, next: Next) -> Response {
         transaction.finish();
         response
     };
-    traced.bind_hub(cw_telemetry::task_hub()).await
+    traced.bind_hub(cl_telemetry::task_hub()).await
 }
 
 pub fn routes(state: AppState) -> Router {
@@ -250,7 +250,7 @@ pub fn routes(state: AppState) -> Router {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({ "status": "ok", "name": "codelore", "version": cw_core::VERSION }))
+    Json(json!({ "status": "ok", "name": "codelore", "version": cl_core::VERSION }))
 }
 
 /// The claims on waiting notes. Take it inside the write lock, never the

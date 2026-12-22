@@ -100,7 +100,7 @@ fn parsed() -> ParsedFile {
     parse_typescript("src/app.ts", "src::app", SOURCE, &resolver).unwrap()
 }
 
-fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cw_core::Symbol {
+fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cl_core::Symbol {
     p.symbols
         .iter()
         .find(|s| s.qualified == q)

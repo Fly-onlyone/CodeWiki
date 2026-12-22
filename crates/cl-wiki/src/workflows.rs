@@ -6,7 +6,7 @@
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
-use cw_parse::{Job, RepoFacts, Step, Workflow};
+use cl_parse::{Job, RepoFacts, Step, Workflow};
 
 use crate::commands::{Label, label_of_line, without_prefixes, words_of};
 use crate::units::Units;

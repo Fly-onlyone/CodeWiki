@@ -17,8 +17,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use cw_core::VAULT_DIR;
-use cw_vault::VaultMeta;
+use cl_core::VAULT_DIR;
+use cl_vault::VaultMeta;
 
 use crate::testmap::{ImpactedTestFile, TestFile, TestKind, TestMap};
 use crate::units::Units;
@@ -455,7 +455,7 @@ pub(crate) fn scripted_tests<'a>(
 ) -> Vec<String> {
     let paths: Vec<&str> = paths.into_iter().collect();
     // A nested vault made by CodeWiki keeps its meta folder's old name.
-    let manifests = cw_core::vault_meta::NAMES.map(|dir| format!("/{dir}/manifest.json"));
+    let manifests = cl_core::vault_meta::NAMES.map(|dir| format!("/{dir}/manifest.json"));
     let vaults: Vec<&str> = paths
         .iter()
         .filter_map(|path| {

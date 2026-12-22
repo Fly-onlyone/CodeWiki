@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use cw_core::{Error, Result, sha256_hex};
-use cw_vault::lifecycle::{self, Action, NoteState};
-use cw_vault::{NoteEntry, NoteKind, Origin, Registry, SourceRef, VaultMeta, body_hash, proposal};
+use cl_core::{Error, Result, sha256_hex};
+use cl_vault::lifecycle::{self, Action, NoteState};
+use cl_vault::{NoteEntry, NoteKind, Origin, Registry, SourceRef, VaultMeta, body_hash, proposal};
 
 use super::adopt::read_optional;
 use super::sync::Run;
@@ -385,7 +385,7 @@ impl Run<'_> {
         if explained
             .sections
             .iter()
-            .any(|h| h == cw_vault::TESTS_SECTION)
+            .any(|h| h == cl_vault::TESTS_SECTION)
         {
             for test in input.listed {
                 if !explained.sources.iter().any(|s| s.path == *test) {
@@ -437,14 +437,14 @@ fn weave_kept(
     kind: NoteKind,
     links: &Links,
     owners_too: bool,
-) -> cw_vault::Woven {
+) -> cl_vault::Woven {
     let mut headings: Vec<String> = entry
         .explained
         .as_ref()
         .map(|explained| explained.sections.clone())
         .unwrap_or_default();
     if owners_too {
-        let (_, drafted) = cw_vault::note::split(draft);
+        let (_, drafted) = cl_vault::note::split(draft);
         for heading in kind.agent_sections() {
             let by_rules = drafted.iter().any(|s| s.heading == *heading);
             if !by_rules && !headings.iter().any(|h| h == heading) {
@@ -453,27 +453,27 @@ fn weave_kept(
         }
     }
     if !entry.tested {
-        headings.retain(|h| h != cw_vault::TESTS_SECTION);
+        headings.retain(|h| h != cl_vault::TESTS_SECTION);
     }
-    let mut agent = cw_vault::extract(current, kind, &headings);
+    let mut agent = cl_vault::extract(current, kind, &headings);
     for section in &mut agent {
-        let body = cw_vault::rename_links(&section.body, |target| links.renamed(target));
-        section.body = cw_vault::unlink_dead(&body, |target| links.alive(target, &entry.path));
+        let body = cl_vault::rename_links(&section.body, |target| links.renamed(target));
+        section.body = cl_vault::unlink_dead(&body, |target| links.alive(target, &entry.path));
     }
-    cw_vault::weave(draft, &agent, kind)
+    cl_vault::weave(draft, &agent, kind)
 }
 
 /// Keep the pictures of a note whose section the note `text` still has. A
 /// picture stands inside a section and has no place without it.
 fn keep_placed_pictures(vault: &Path, entry: &mut NoteEntry, text: &str) -> Result<()> {
-    let relative = cw_illustrate::file_for(&entry.path);
+    let relative = cl_illustrate::file_for(&entry.path);
     let full = vault.join(&relative);
     let Some(file) = read_optional(&full)? else {
         entry.illustration = None;
         return Ok(());
     };
-    let (_, sections) = cw_vault::note::split(text);
-    let mut pictures = cw_illustrate::parse_pictures(&file);
+    let (_, sections) = cl_vault::note::split(text);
+    let mut pictures = cl_illustrate::parse_pictures(&file);
     let before = pictures.len();
     pictures.retain(|picture| sections.iter().any(|s| s.heading == picture.section));
     if pictures.is_empty() {
@@ -481,7 +481,7 @@ fn keep_placed_pictures(vault: &Path, entry: &mut NoteEntry, text: &str) -> Resu
         entry.illustration = None;
     } else {
         if pictures.len() != before {
-            write_note(&full, &cw_illustrate::serialize_pictures(&pictures))?;
+            write_note(&full, &cl_illustrate::serialize_pictures(&pictures))?;
         }
         entry.illustration = Some(relative);
     }

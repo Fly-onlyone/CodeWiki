@@ -3,11 +3,11 @@
 use std::path::Path;
 use std::time::Instant;
 
-use cw_core::paths::{index_path, index_path_in};
-use cw_core::{Result, VAULT_DIR};
-use cw_index::{Document, Index};
-use cw_parse::{RepoFacts, scan_repo};
-use cw_vault::{Note, VaultMeta};
+use cl_core::paths::{index_path, index_path_in};
+use cl_core::{Result, VAULT_DIR};
+use cl_index::{Document, Index};
+use cl_parse::{RepoFacts, scan_repo};
+use cl_vault::{Note, VaultMeta};
 
 use crate::analyze::analyze;
 use crate::generate::{Report, generate_with};
@@ -151,7 +151,7 @@ pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
     for entry in meta
         .notes
         .values()
-        .filter(|e| e.gone != Some(cw_vault::Gone::Pending))
+        .filter(|e| e.gone != Some(cl_vault::Gone::Pending))
     {
         let Ok(text) = std::fs::read_to_string(vault.join(&entry.path)) else {
             continue;
@@ -180,7 +180,7 @@ pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
 
 /// Bring index and vault up to date with the working tree.
 pub fn update(root: &Path) -> Result<Report> {
-    update_in(&cw_core::paths::data_dir(), root)
+    update_in(&cl_core::paths::data_dir(), root)
 }
 
 /// [`update`] with an explicit data directory.
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn the_first_sync_scans_the_repository_once() {
-        crate::semantic::configure(&cw_core::settings::Resolved::from_parts(
+        crate::semantic::configure(&cl_core::settings::Resolved::from_parts(
             &Default::default(),
             |_| None,
         ));

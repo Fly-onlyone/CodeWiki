@@ -61,7 +61,7 @@ pub fn var_os_with(suffix: &str, lookup: impl Fn(&str) -> Option<OsString>) -> O
 }
 
 /// The variable a table names in full, such as a setting's
-/// (`cw_core::settings::Key::env`): a `CODELORE_` name is read as [`var_with`]
+/// (`cl_core::settings::Key::env`): a `CODELORE_` name is read as [`var_with`]
 /// reads its suffix, with the legacy name after it; any other name
 /// (`OPENAI_API_KEY`) is read as it is. Empty counts as unset.
 pub fn named_with(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
@@ -328,7 +328,7 @@ mod tests {
     }
 
     #[test]
-    fn the_constants_of_cw_core_carry_the_prefix() {
+    fn the_constants_of_cl_core_carry_the_prefix() {
         for (suffix, name) in [
             ("DATA_DIR", crate::paths::DATA_DIR_ENV),
             ("LOG_DIR", crate::logs::LOG_DIR_ENV),

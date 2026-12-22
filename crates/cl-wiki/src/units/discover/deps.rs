@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use cw_core::EdgeKind;
-use cw_parse::parse_go_mod;
+use cl_core::EdgeKind;
+use cl_parse::parse_go_mod;
 
 use super::super::xml::{xml_attribute, xml_elements};
 use super::super::{Units, parent_dir, resolve_relative};

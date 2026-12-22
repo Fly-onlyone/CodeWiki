@@ -166,16 +166,16 @@ fn a_file_many_tests_reach_through_a_barrel_names_eight_and_counts_all() {
 #[test]
 fn check_notes_each_file_no_test_reaches() {
     let (dir, index) = fixture();
-    let findings = cw_wiki::ci::check(dir.path(), &index).unwrap();
-    let unreached: Vec<&cw_wiki::ci::CheckFinding> = findings
+    let findings = cl_wiki::ci::check(dir.path(), &index).unwrap();
+    let unreached: Vec<&cl_wiki::ci::CheckFinding> = findings
         .iter()
         .filter(|f| f.rule == "tests/unreached")
         .collect();
     assert_eq!(unreached.len(), 1, "{findings:?}");
     assert_eq!(unreached[0].file, "crates/lib/src/lonely.rs");
-    assert_eq!(unreached[0].level, cw_wiki::ci::Level::Note);
+    assert_eq!(unreached[0].level, cl_wiki::ci::Level::Note);
     assert_eq!(unreached[0].line, 0);
     assert_eq!(unreached[0].message, "No test reaches this file.");
     // A note never fails the default gate.
-    assert!(!cw_wiki::ci::fails(&findings, cw_wiki::ci::Level::Error));
+    assert!(!cl_wiki::ci::fails(&findings, cl_wiki::ci::Level::Error));
 }

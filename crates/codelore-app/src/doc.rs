@@ -39,11 +39,11 @@ pub enum Action {
     /// session, or stop them.
     AutoExplain(bool),
     /// Choose how many waiting notes a session explains by itself.
-    AutoExplainCount(cw_core::auto_explain::Count),
+    AutoExplainCount(cl_core::auto_explain::Count),
     /// Choose who decides the proposals of the wiki. Ask and Auto are saved
     /// at once; Approve everything only arms the choice
     /// ([`Action::ProposalReviewConfirmed`] saves it).
-    ProposalReview(cw_core::proposal_review::Mode),
+    ProposalReview(cl_core::proposal_review::Mode),
     /// Turn on Approve everything, after the warning that it needs a second
     /// click for.
     ProposalReviewConfirmed,

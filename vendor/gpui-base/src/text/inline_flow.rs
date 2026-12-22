@@ -1,5 +1,5 @@
-// Modified for CodeWiki: an inline code span wider than its line breaks between
-// words, not inside one (see NOTICE at the root of the CodeWiki repository).
+// Modified for CodeLore: an inline code span wider than its line breaks between
+// words, not inside one (see NOTICE at the root of the CodeLore repository).
 
 use std::{
     cell::{Cell, RefCell},
@@ -2309,7 +2309,7 @@ fn push_text_wrap_fragments<'a>(
             // The insets wrap each line of the span, not each piece of it, so
             // the pieces go in without them and `line_ranges` shrinks a line
             // that comes out too wide once its insets are added.
-            // Modified for CodeWiki: split at whitespace, each space kept with
+            // Modified for CodeLore: split at whitespace, each space kept with
             // the word before it, not at UAX 29 word bounds, which cut
             // `&str` into "&" and "str". A word wider than a line still
             // falls back to graphemes below.

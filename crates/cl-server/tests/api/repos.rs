@@ -51,7 +51,7 @@ async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{token:?}");
     }
     let status = h.get("/v1/status").await;
-    assert_eq!(status["version"], cw_core::VERSION);
+    assert_eq!(status["version"], cl_core::VERSION);
     assert_eq!(status["updates"], json!([]));
     assert_eq!(status["bridge"]["last_call"], Value::Null);
     assert!(status["now"].as_u64().unwrap() > 0);
@@ -68,14 +68,14 @@ async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
             "GET",
             "/v1/repos",
             Some("wrong"),
-            Some(cw_core::MCP_CLIENT),
+            Some(cl_core::MCP_CLIENT),
             None,
         )
         .await;
     assert_eq!(code, StatusCode::UNAUTHORIZED);
     // Nor is the health check a bridge makes before each call: it is open.
     let (code, _) = h
-        .call_as("GET", "/v1/health", None, Some(cw_core::MCP_CLIENT), None)
+        .call_as("GET", "/v1/health", None, Some(cl_core::MCP_CLIENT), None)
         .await;
     assert_eq!(code, StatusCode::OK);
     assert_eq!(
@@ -88,7 +88,7 @@ async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
             "GET",
             "/v1/repos",
             Some(TOKEN),
-            Some(cw_core::MCP_CLIENT),
+            Some(cl_core::MCP_CLIENT),
             None,
         )
         .await;
@@ -102,7 +102,7 @@ async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
     let (_, health) = h.call("GET", "/v1/health", None, None).await;
     assert_eq!(
         health,
-        json!({ "status": "ok", "name": "codelore", "version": cw_core::VERSION })
+        json!({ "status": "ok", "name": "codelore", "version": cl_core::VERSION })
     );
 }
 
@@ -133,7 +133,7 @@ async fn shutdown_route_ends_serve() {
         host: host(),
     };
     let (bound_tx, bound_rx) = std::sync::mpsc::channel();
-    let server = tokio::spawn(cw_server::serve(
+    let server = tokio::spawn(cl_server::serve(
         config,
         "127.0.0.1:0".parse().unwrap(),
         move |addr| {
@@ -514,7 +514,7 @@ async fn test_routes_name_the_suite_note() {
     let (id, _) = h.register(root).await;
     h.post(&format!("/v1/repos/{id}/update"), None).await;
 
-    let meta = cw_vault::VaultMeta::load(&root.join("obsidian")).unwrap();
+    let meta = cl_vault::VaultMeta::load(&root.join("obsidian")).unwrap();
     let suite = meta
         .notes
         .values()

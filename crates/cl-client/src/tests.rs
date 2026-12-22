@@ -310,7 +310,7 @@ fn only_a_client_that_names_itself_sends_the_client_header() {
     let app = Backend::new(url.clone(), "secret".into(), Origin::Local);
     let sent = app.get("/v1/repos").unwrap();
     assert_eq!(sent["authorization"], "Bearer secret");
-    assert_eq!(sent[cw_core::CLIENT_HEADER], Value::Null);
+    assert_eq!(sent[cl_core::CLIENT_HEADER], Value::Null);
 
     let bridge = Backend::new(url, "secret".into(), Origin::Local).with_client(MCP_CLIENT);
     for sent in [
@@ -322,7 +322,7 @@ fn only_a_client_that_names_itself_sends_the_client_header() {
         bridge.delete("/v1/repos/a").unwrap(),
     ] {
         assert_eq!(sent["authorization"], "Bearer secret");
-        assert_eq!(sent[cw_core::CLIENT_HEADER], "mcp");
+        assert_eq!(sent[cl_core::CLIENT_HEADER], "mcp");
     }
 }
 

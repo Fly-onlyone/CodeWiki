@@ -1,5 +1,5 @@
 [package]
-name = "cw-vault"
+name = "cl-vault"
 description = "Obsidian vault model for CodeLore: notes, manifest, name registry, linter, lifecycle and proposals"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-core = { path = "../cw-core" }
+cl-core = { path = "../cl-core" }
 log = "0.4"
 serde ={ version = "1", features = ["derive"] }
 serde_json = "1"

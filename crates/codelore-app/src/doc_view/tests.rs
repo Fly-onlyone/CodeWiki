@@ -258,10 +258,10 @@ fn floors_that_never_break_are_kept_and_the_table_scrolls_sideways() {
 #[test]
 fn rows_are_known_by_what_they_do_not_by_their_place() {
     let row = |id: &str| Row::new(crate::icons::FOLDER, id, Action::OpenRepo(id.into()));
-    let before = row_keys(&[row("row-demo"), row("cw-core"), row("other")]);
+    let before = row_keys(&[row("row-demo"), row("cl-core"), row("other")]);
     // The first row is removed: the others keep their keys, and none
     // takes over the removed row's, nor the state GPUI keeps under it.
-    let after = row_keys(&[row("cw-core"), row("other")]);
+    let after = row_keys(&[row("cl-core"), row("other")]);
     assert_eq!(after, before[1..]);
     assert!(!after.contains(&before[0]));
     // Two rows that do the same are still told apart.

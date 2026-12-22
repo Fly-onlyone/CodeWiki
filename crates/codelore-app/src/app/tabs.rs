@@ -87,7 +87,7 @@ impl AppView {
         // Who decides proposals is a file this app and the backend share; the
         // review page is drawn every frame, so it is read once, here.
         if matches!(self.page, Page::Review { .. }) {
-            self.review.mode = cw_core::proposal_review::load();
+            self.review.mode = cl_core::proposal_review::load();
         }
         // A choice that needs a second click does not outlive the settings
         // page it was asked on.

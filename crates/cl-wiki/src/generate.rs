@@ -2,15 +2,15 @@
 //!
 //! One function serves first-time generation, incremental updates and
 //! adoption of an existing vault. Whether a note is written, proposed or left
-//! alone is decided per note by [`cw_vault::lifecycle`].
+//! alone is decided per note by [`cl_vault::lifecycle`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_index::NodeMetrics;
-use cw_parse::RepoFacts;
-use cw_vault::{Gone, VaultMeta};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_index::NodeMetrics;
+use cl_parse::RepoFacts;
+use cl_vault::{Gone, VaultMeta};
 use serde::{Deserialize, Serialize};
 
 use crate::explanations;

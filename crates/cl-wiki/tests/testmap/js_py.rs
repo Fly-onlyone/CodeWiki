@@ -367,7 +367,7 @@ fn the_map_from_the_scan_is_the_map_from_the_index() {
         pytest_fixture(),
         near_fixture(),
     ] {
-        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let facts = cl_parse::scan_repo(dir.path()).unwrap();
         let from_index = testmap::test_map(dir.path(), &index).unwrap();
         assert!(!from_index.test_files.is_empty());
         assert_eq!(testmap::test_map_of(dir.path(), &facts), from_index);

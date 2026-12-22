@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use cw_core::{Language, Symbol, SymbolKind};
+use cl_core::{Language, Symbol, SymbolKind};
 
 use super::{Env, Groups, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 use crate::units::is_test_file;

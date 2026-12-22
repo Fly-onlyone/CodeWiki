@@ -21,7 +21,7 @@
 #
 # Error reports: a build made while CODELORE_SENTRY_DSN (or the old name,
 # CODEWIKI_SENTRY_DSN) is set carries that DSN, and sends reports once the
-# user turns them on (crates/cw-telemetry). The value is never printed. The
+# user turns them on (crates/cl-telemetry). The value is never printed. The
 # debug files of all six programs go to dist\symbols-<version>\, never into
 # the zip; the release workflow uploads them to Sentry, which needs them to
 # name the functions of a release build's stack trace.

@@ -102,13 +102,13 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 ## Messy fixtures the hunt needs
 
 `test-release.ps1` writes fixtures as text (`ConvertFrom-FixtureText`, `Get-FixtureWriter`, about line 5190) and
-copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 found no case fixture for the rest.
+copies `cl-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 found no case fixture for the rest.
 
 | Fixture | Made by the scripts today |
 |---|---|
 | CRLF repository (LE1, LE2, AE2) | yes |
 | Small demo repos with notes and languages (`notesDemoText`, `langDemoText`) | yes |
-| A copy of a real crate, `cw-core` | yes |
+| A copy of a real crate, `cl-core` | yes |
 | Repo folder with spaces, a backtick, non-ASCII or 260+ characters | no |
 | Byte-order mark, mixed endings, no final newline | no |
 | Large repository (10,000+ files) and one very large source file | partly: SC4 generates 8,000 source files and 2,000 tests in the guest; on the host `scripts\sync-scale.ps1` syncs 13 generated shapes (TypeScript, Rust, Python, Go, C, C#, Java) at 1,000 to 4,000 files and judges how time and memory grow; no very large file |

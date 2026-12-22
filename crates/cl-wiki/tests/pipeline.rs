@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use cw_parse::scan_repo;
-use cw_vault::{Origin, ProposalStatus, VaultMeta, proposal};
-use cw_wiki::{Report, analyze, generate};
+use cl_parse::scan_repo;
+use cl_vault::{Origin, ProposalStatus, VaultMeta, proposal};
+use cl_wiki::{Report, analyze, generate};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
@@ -125,15 +125,15 @@ fn a_link_by_folder_path_opens_its_note() {
     // The home note links a folder's map as `[[01-Core/engine/_index|engine/]]`:
     // a vault path without `.md`, as Obsidian writes it. Opening it said
     // "not found: note '01-Core/engine/_index'".
-    let map = cw_wiki::query::read_note(dir.path(), "01-Core/engine/_index").unwrap();
+    let map = cl_wiki::query::read_note(dir.path(), "01-Core/engine/_index").unwrap();
     assert_eq!(map.info.path, "01-Core/engine/_index.md");
     // The whole path and a bare name still open their notes.
-    let whole = cw_wiki::query::read_note(dir.path(), "01-Core/engine/_index.md").unwrap();
+    let whole = cl_wiki::query::read_note(dir.path(), "01-Core/engine/_index.md").unwrap();
     assert_eq!(whole.info.path, "01-Core/engine/_index.md");
-    let named = cw_wiki::query::read_note(dir.path(), "OrderBook").unwrap();
+    let named = cl_wiki::query::read_note(dir.path(), "OrderBook").unwrap();
     assert_eq!(named.info.path, "01-Core/engine/OrderBook.md");
     // A path to no note is still not found.
-    assert!(cw_wiki::query::read_note(dir.path(), "01-Core/engine/Nothing").is_err());
+    assert!(cl_wiki::query::read_note(dir.path(), "01-Core/engine/Nothing").is_err());
 }
 
 #[test]
@@ -143,14 +143,14 @@ fn a_listed_note_whose_file_is_gone_is_not_found() {
     let file = dir.path().join("obsidian/01-Core/engine/OrderBook.md");
     std::fs::remove_file(&file).unwrap();
     // The entry stays until the next sync, and the list still shows it.
-    let listed = cw_wiki::query::list_notes(dir.path()).unwrap();
+    let listed = cl_wiki::query::list_notes(dir.path()).unwrap();
     assert!(
         listed
             .iter()
             .any(|n| n.path == "01-Core/engine/OrderBook.md")
     );
-    let error = cw_wiki::query::read_note(dir.path(), "OrderBook").unwrap_err();
-    assert!(matches!(error, cw_core::Error::NotFound(_)), "{error}");
+    let error = cl_wiki::query::read_note(dir.path(), "OrderBook").unwrap_err();
+    assert!(matches!(error, cl_core::Error::NotFound(_)), "{error}");
     assert!(error.to_string().contains("OrderBook.md"), "{error}");
 }
 
@@ -324,7 +324,7 @@ fn remove_pricing(root: &Path) {
 
 const PRICING_MODULE: &str = "01-Core/engine/Pricing Module.md";
 
-fn kept_gone(report: &Report) -> Vec<(&str, cw_vault::Gone)> {
+fn kept_gone(report: &Report) -> Vec<(&str, cl_vault::Gone)> {
     report
         .kept_gone
         .iter()
@@ -355,15 +355,15 @@ fn run_settled(root: &Path) -> Report {
     let registry = meta.registry().unwrap();
     for entry in meta.notes.values() {
         let text = read(&vault, &entry.path);
-        let errors: Vec<_> = cw_vault::lint(
+        let errors: Vec<_> = cl_vault::lint(
             &text,
             &entry.path,
             entry.kind,
             &registry,
-            cw_vault::Mode::Strict,
+            cl_vault::Mode::Strict,
         )
         .into_iter()
-        .filter(|i| i.severity == cw_vault::Severity::Error)
+        .filter(|i| i.severity == cl_vault::Severity::Error)
         .collect();
         assert!(errors.is_empty(), "{}: {errors:?}", entry.path);
     }
@@ -441,19 +441,19 @@ fn explain(root: &Path, note: &str, sections: &[(&str, &str)], pictures: &str) {
     let mut meta = VaultMeta::load(&vault).unwrap();
     let id = meta.by_path(note).unwrap().id.clone();
     let entry = meta.notes.get_mut(&id).unwrap();
-    let agent: Vec<cw_vault::Section> = sections
+    let agent: Vec<cl_vault::Section> = sections
         .iter()
-        .map(|(heading, body)| cw_vault::Section {
+        .map(|(heading, body)| cl_vault::Section {
             heading: heading.to_string(),
             body: body.to_string(),
         })
         .collect();
-    let woven = cw_vault::weave(&read(&vault, note), &agent, entry.kind);
+    let woven = cl_vault::weave(&read(&vault, note), &agent, entry.kind);
     assert!(woven.folded.is_empty(), "{:?}", woven.folded);
     write(&vault, note, &woven.text);
-    entry.body_hash = cw_vault::body_hash(&woven.text);
+    entry.body_hash = cl_vault::body_hash(&woven.text);
     entry.model = Some("test-agent".into());
-    entry.explained = Some(cw_vault::Explained {
+    entry.explained = Some(cl_vault::Explained {
         sections: woven.written,
         sources: entry.sources.clone(),
         commit: Some("commit-1".into()),
@@ -486,7 +486,7 @@ fn explained_price() -> tempfile::TempDir {
     dir
 }
 
-fn entry_of(root: &Path, note: &str) -> cw_vault::NoteEntry {
+fn entry_of(root: &Path, note: &str) -> cl_vault::NoteEntry {
     VaultMeta::load(&root.join("obsidian"))
         .unwrap()
         .by_path(note)

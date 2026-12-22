@@ -5,9 +5,9 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use cw_index::Index;
-use cw_wiki::service;
-use cw_wiki::testmap::{self, TestKind};
+use cl_index::Index;
+use cl_wiki::service;
+use cl_wiki::testmap::{self, TestKind};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

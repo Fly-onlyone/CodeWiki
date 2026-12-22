@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::thread::JoinHandle;
 
-use cw_embed::{Embedder, OllamaEmbedder, OpenAiEmbedder, Server, list_models, server_root};
+use cl_embed::{Embedder, OllamaEmbedder, OpenAiEmbedder, Server, list_models, server_root};
 use serde_json::{Value, json};
 
 struct Received {
@@ -299,7 +299,7 @@ fn a_probe_embeds_one_word_and_reports_the_vector_length() {
     assert_eq!(got.body["input"], json!(["ping"]));
 
     // The local embedder needs no server.
-    let local = cw_embed::LocalEmbedder::default();
+    let local = cl_embed::LocalEmbedder::default();
     assert_eq!(local.probe().unwrap(), local.embed_one("ping").len());
 }
 

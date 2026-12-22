@@ -71,7 +71,7 @@ pub fn stale<'a>(
 /// `id`. Returns what was written: the icon file, the names of the values,
 /// or nothing when all was in place.
 pub fn register(id: &str, name: &str, logo: &[u8]) -> Result<Vec<&'static str>, String> {
-    let (icon, wrote_icon) = write_icon(&cw_core::paths::data_dir(), logo)?;
+    let (icon, wrote_icon) = write_icon(&cl_core::paths::data_dir(), logo)?;
     let key = CURRENT_USER
         .create(format!(r"Software\Classes\AppUserModelId\{id}"))
         .map_err(|e| format!("could not open the registry key of {id}: {e}"))?;

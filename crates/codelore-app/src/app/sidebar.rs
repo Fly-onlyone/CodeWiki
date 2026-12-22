@@ -388,7 +388,7 @@ impl AppView {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().font_bold().child(cw_core::APP_NAME))
+                            .child(div().font_bold().child(cl_core::APP_NAME))
                             .child(
                                 div()
                                     .text_xs()

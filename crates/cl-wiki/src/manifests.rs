@@ -13,13 +13,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use cw_core::{Error, Language, Result};
-use cw_parse::cdeps::{
+use cl_core::{Error, Language, Result};
+use cl_parse::cdeps::{
     names_library, parse_conan_lock, parse_conanfile_py, parse_conanfile_txt, parse_vcpkg,
 };
-use cw_parse::cmake::declared_packages;
-use cw_parse::workspace::{dependency_specs, locked_versions, package_description};
-use cw_parse::{ExternalUse, JsLock, Locked, go_sum_versions, parse_go_mod, parse_version_catalog};
+use cl_parse::cmake::declared_packages;
+use cl_parse::workspace::{dependency_specs, locked_versions, package_description};
+use cl_parse::{ExternalUse, JsLock, Locked, go_sum_versions, parse_go_mod, parse_version_catalog};
 use serde::{Deserialize, Serialize};
 
 use crate::units::{Manifest, Unit, Units, xml_attribute, xml_element, xml_elements};
@@ -913,7 +913,7 @@ struct Saved {
 }
 
 fn saved_path(vault: &Path) -> PathBuf {
-    cw_core::vault_meta::dir(vault).join(SAVED)
+    cl_core::vault_meta::dir(vault).join(SAVED)
 }
 
 fn load(vault: &Path) -> BTreeMap<String, String> {

@@ -30,7 +30,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use cw_core::{Language, Symbol, SymbolKind, Visibility};
+use cl_core::{Language, Symbol, SymbolKind, Visibility};
 
 use crate::c::{DECLARATION_ATTR, IMPL_ATTR, Include, OUTLINE_ATTR};
 use crate::cdeps::{

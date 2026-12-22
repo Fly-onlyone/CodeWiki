@@ -7,8 +7,8 @@
 //! text, no code span that reads as a line number. Every function here
 //! returns text that keeps those rules, whatever the comment holds.
 
-use cw_core::Language;
-use cw_vault::lint::is_line_ref;
+use cl_core::Language;
+use cl_vault::lint::is_line_ref;
 
 /// Close `text` with a period unless it already ends a sentence.
 pub(crate) fn ensure_period(text: &str) -> String {

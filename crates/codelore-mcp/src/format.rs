@@ -1,6 +1,6 @@
 //! What the tools answer, in words: the text made of a backend's JSON answer.
 
-use cw_core::VAULT_DIR;
+use cl_core::VAULT_DIR;
 use serde_json::{Value, json};
 
 /// What `open_project` tells the agent about a project in the list.
@@ -289,7 +289,7 @@ pub(crate) fn waiting_text(queue: &Value, claimed: bool) -> String {
     if claimed {
         body.push_str(&format!(
             "These notes are kept for you for {} minutes.\n\n",
-            cw_core::CLAIM_MINUTES
+            cl_core::CLAIM_MINUTES
         ));
     }
     for (index, note) in notes.iter().enumerate() {

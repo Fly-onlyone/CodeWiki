@@ -13,10 +13,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use cw_core::settings::Resolved;
-use cw_core::{Result, sha256_hex};
-use cw_embed::Embedder;
-use cw_index::{Document, Hit, Index, VectorRow};
+use cl_core::settings::Resolved;
+use cl_core::{Result, sha256_hex};
+use cl_embed::Embedder;
+use cl_index::{Document, Hit, Index, VectorRow};
 
 /// Vector matches below this similarity are noise, not relatives.
 const MIN_SIMILARITY: f64 = 0.18;
@@ -76,13 +76,13 @@ impl Slot {
         }
         let mut current = self.current.write().unwrap_or_else(|p| p.into_inner());
         current
-            .get_or_insert_with(|| built(cw_embed::from_env()))
+            .get_or_insert_with(|| built(cl_embed::from_env()))
             .clone()
     }
 
     /// Use the embedder the settings in effect name, from now on.
     pub fn configure(&self, resolved: &Resolved) {
-        let embedder = built(cw_embed::from_settings(resolved));
+        let embedder = built(cl_embed::from_settings(resolved));
         *self.current.write().unwrap_or_else(|p| p.into_inner()) = Some(embedder);
     }
 }
@@ -254,7 +254,7 @@ impl Run {
     pub fn store(&mut self, index: &mut Index, vectors: Vec<Vec<f32>>) -> Result<()> {
         let batch = &self.pending[self.done..(self.done + self.batch).min(self.pending.len())];
         if vectors.len() != batch.len() {
-            return Err(cw_core::Error::invalid(format!(
+            return Err(cl_core::Error::invalid(format!(
                 "{} returned {} vectors for {} texts",
                 self.model,
                 vectors.len(),
@@ -460,7 +460,7 @@ fn ranked(
     // Rank fusion only orders the hits that do not answer the query by name.
     let (pinned, lexical): (Vec<_>, Vec<_>) = tiered
         .into_iter()
-        .partition(|(tier, _)| *tier < cw_index::PINNED_TIERS);
+        .partition(|(tier, _)| *tier < cl_index::PINNED_TIERS);
     let pinned: Vec<Hit> = pinned.into_iter().map(|(_, hit)| hit).collect();
     let lexical: Vec<Hit> = lexical.into_iter().map(|(_, hit)| hit).collect();
     let Some(query) = query else {
@@ -577,7 +577,7 @@ pub fn search(index: &Index, text: &str, kind: Option<&str>, limit: usize) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cw_embed::LocalEmbedder;
+    use cl_embed::LocalEmbedder;
 
     fn doc(key: &str, title: &str, body: &str) -> Document {
         Document {
@@ -956,7 +956,7 @@ mod tests {
 
     #[test]
     fn the_slot_takes_another_embedder_while_the_old_one_is_in_use() {
-        use cw_core::settings::{EMBED_PROVIDER, Settings};
+        use cl_core::settings::{EMBED_PROVIDER, Settings};
 
         let resolved = |provider: &str| {
             let mut saved = Settings::default();

@@ -16,7 +16,7 @@ const ROOTS: &str = concat!(
 /// Run the binary on the repository `repo` against its own data folder `data`.
 fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    cw_core::env::remove_own_in(
+    cl_core::env::remove_own_in(
         &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
         Path::new(ROOTS),
     )

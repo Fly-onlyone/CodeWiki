@@ -5,7 +5,7 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use cw_wiki::service::{open_existing_index_in, open_index_in};
+use cl_wiki::service::{open_existing_index_in, open_index_in};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

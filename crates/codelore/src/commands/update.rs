@@ -5,9 +5,9 @@ mod tests;
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_core::proposal_review::{self, Mode};
-use cw_wiki::{explanations, service};
+use cl_core::Result;
+use cl_core::proposal_review::{self, Mode};
+use cl_wiki::{explanations, service};
 
 pub(super) fn run(root: &Path, json: bool) -> Result<()> {
     let mut report = service::update(root)?;
@@ -30,7 +30,7 @@ pub(super) fn run(root: &Path, json: bool) -> Result<()> {
 }
 
 /// The lines `codelore update` prints for a run.
-fn report_text(report: &cw_wiki::Report) -> String {
+fn report_text(report: &cl_wiki::Report) -> String {
     use std::fmt::Write;
     let mut out = String::new();
     let _ = writeln!(out, "notes: {} total", report.notes_total);
@@ -89,7 +89,7 @@ fn report_text(report: &cw_wiki::Report) -> String {
     out
 }
 
-fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()> {
+fn print_report(report: &cl_wiki::Report, json: bool) -> Result<()> {
     if json {
         println!(
             "{}",

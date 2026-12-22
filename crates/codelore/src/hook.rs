@@ -124,7 +124,7 @@ impl HookPlace {
             let cwd = cwd
                 // Never looked up on another machine: the host may wait
                 // seconds for it.
-                .filter(|dir| !dir.trim().is_empty() && !cw_wiki::briefing::is_remote(dir))
+                .filter(|dir| !dir.trim().is_empty() && !cl_wiki::briefing::is_remote(dir))
                 .map(PathBuf::from)
                 .filter(|dir| dir.is_absolute());
             named.or(cwd).unwrap_or_else(|| repo.to_path_buf())
@@ -132,13 +132,13 @@ impl HookPlace {
             repo.to_path_buf()
         };
         let start = start.canonicalize().ok()?;
-        let vault = cw_wiki::briefing::vault_root(&start);
+        let vault = cl_wiki::briefing::vault_root(&start);
         let wiki = vault.is_some();
         let root = vault.unwrap_or_else(|| start.clone());
-        let data = cw_core::paths::data_dir();
-        let entries = cw_core::agents_off::load(&data).ok()?;
-        if cw_core::agents_off::blocking(&entries, &start).is_some()
-            || cw_core::agents_off::blocking(&entries, &root).is_some()
+        let data = cl_core::paths::data_dir();
+        let entries = cl_core::agents_off::load(&data).ok()?;
+        if cl_core::agents_off::blocking(&entries, &start).is_some()
+            || cl_core::agents_off::blocking(&entries, &root).is_some()
         {
             return None;
         }
@@ -155,14 +155,14 @@ impl HookPlace {
     /// own folder is asked first: a worktree inside the main checkout, with
     /// no vault of its own, finds the main checkout's vault as its root.
     pub(super) fn in_worktree(&self) -> bool {
-        cw_wiki::git::is_linked_worktree(&self.start)
-            || (self.root != self.start && cw_wiki::git::is_linked_worktree(&self.root))
+        cl_wiki::git::is_linked_worktree(&self.start)
+            || (self.root != self.start && cl_wiki::git::is_linked_worktree(&self.root))
     }
 }
 
 /// At the end of an agent's turn in the repository at `repo`: hold the
 /// agent to a sync when the wiki is behind a commit, once for each commit
-/// (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go
+/// (`cl_wiki::briefing::stop`). It prints the JSON that makes Claude Code go
 /// on with a reason, and nothing in every other case: auto explaining is
 /// off, the host piped nothing in, the agent is already held by an order
 /// (`stop_hook_active`), plan mode, a linked worktree, a folder closed to
@@ -178,7 +178,7 @@ fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
     let Some(place) = HookPlace::of(repo) else {
         return;
     };
-    if !cw_core::auto_explain::load(&place.data) {
+    if !cl_core::auto_explain::load(&place.data) {
         return;
     }
     let Some(input) = hook_input().filter(serde_json::Value::is_object) else {
@@ -187,11 +187,11 @@ fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
     if input["stop_hook_active"] == true || input["permission_mode"] == "plan" {
         return;
     }
-    use cw_wiki::briefing::Stop;
-    let seen = cw_core::hook_head::load(&place.data, &place.root);
-    let count = cw_core::auto_explain::load_count(&place.data);
-    let legacy = cw_core::env::legacy_launch();
-    let Ok(stop) = cw_wiki::briefing::stop(&place.root, count, seen.as_deref(), legacy) else {
+    use cl_wiki::briefing::Stop;
+    let seen = cl_core::hook_head::load(&place.data, &place.root);
+    let count = cl_core::auto_explain::load_count(&place.data);
+    let legacy = cl_core::env::legacy_launch();
+    let Ok(stop) = cl_wiki::briefing::stop(&place.root, count, seen.as_deref(), legacy) else {
         return;
     };
     // The usual answer is known by now, at the cost of one git call.
@@ -201,10 +201,10 @@ fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
     match stop {
         Stop::Silent => {}
         Stop::Judged(head) => {
-            let _ = cw_core::hook_head::save(&place.data, &place.root, &head);
+            let _ = cl_core::hook_head::save(&place.data, &place.root, &head);
         }
         Stop::Order { head, reason } => {
-            if cw_core::hook_head::save(&place.data, &place.root, &head).is_ok() {
+            if cl_core::hook_head::save(&place.data, &place.root, &head).is_ok() {
                 println!(
                     "{}",
                     serde_json::json!({ "decision": "block", "reason": reason })
@@ -224,16 +224,16 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
         return;
     };
     let data = &place.data;
-    use cw_wiki::briefing::{Explain, Host, Review, explain_for, review_for};
+    use cl_wiki::briefing::{Explain, Host, Review, explain_for, review_for};
     let host = match agent {
         HookAgent::ClaudeCode => Host::ClaudeCode,
         HookAgent::Codex => Host::Codex,
     };
-    let auto_on = cw_core::auto_explain::load(data);
-    let review_mode = cw_core::proposal_review::load_in(data);
+    let auto_on = cl_core::auto_explain::load(data);
+    let review_mode = cl_core::proposal_review::load_in(data);
     // What the host pipes in only decides whether to order a batch or a
     // review: with both off, stdin is not read at all.
-    let input = if auto_on || review_mode == cw_core::proposal_review::Mode::Auto {
+    let input = if auto_on || review_mode == cl_core::proposal_review::Mode::Auto {
         hook_input().unwrap_or(serde_json::Value::Null)
     } else {
         serde_json::Value::Null
@@ -243,7 +243,7 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     // agent to skip it in plan mode.
     let plan = input["permission_mode"] == "plan";
     // Only a session that would be ordered needs the git call.
-    let count = cw_core::auto_explain::load_count(data);
+    let count = cl_core::auto_explain::load_count(data);
     let mut explain = explain_for(host, auto_on, count, source, plan, false);
     if explain != Explain::Facts && place.in_worktree() {
         explain = Explain::Facts;
@@ -254,27 +254,27 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     }
     // Started by the plugin of before the rename, through `codewiki`: its
     // orders name that plugin's agents, and a notice follows.
-    let legacy = cw_core::env::legacy_launch();
-    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain, review, legacy) {
+    let legacy = cl_core::env::legacy_launch();
+    if let Ok(briefing) = cl_wiki::briefing::brief(&place.root, explain, review, legacy) {
         // An order for a wiki behind the code is given once for a commit:
         // the hook at the end of a turn reads this and does not repeat it.
         // The briefing never reads it, so each new session asks again.
         if let Some(head) = &briefing.ordered_head {
-            let _ = cw_core::hook_head::save(data, &place.root, head);
+            let _ = cl_core::hook_head::save(data, &place.root, head);
         }
         print!("{}", briefing.text);
     }
     if legacy {
-        print!("{}", cw_wiki::briefing::legacy_notice(host));
+        print!("{}", cl_wiki::briefing::legacy_notice(host));
     }
 }
 
 /// What `codelore hook stats` prints: the totals of the local log
-/// (`cw_core::hook_log`).
+/// (`cl_core::hook_log`).
 fn stats_hook() {
     print!(
         "{}",
-        cw_core::hook_log::stats_text(&cw_core::hook_log::read_all(&cw_core::paths::data_dir()))
+        cl_core::hook_log::stats_text(&cl_core::hook_log::read_all(&cl_core::paths::data_dir()))
     );
 }
 

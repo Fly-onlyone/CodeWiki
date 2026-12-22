@@ -100,7 +100,7 @@ fn parsed() -> ParsedFile {
     parse_kotlin("src/main/kotlin/com/acme/app/App.kt", SOURCE).unwrap()
 }
 
-fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cw_core::Symbol {
+fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cl_core::Symbol {
     p.symbols
         .iter()
         .find(|s| s.qualified == q)

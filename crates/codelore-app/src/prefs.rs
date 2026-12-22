@@ -1,5 +1,5 @@
 //! Small per-user settings, one value per file under `%APPDATA%\CodeLore`
-//! (`CodeLore-Dev` for a development build, [`cw_core::paths::APP_FOLDER`]).
+//! (`CodeLore-Dev` for a development build, [`cl_core::paths::APP_FOLDER`]).
 //!
 //! Each setting is a name and a text, mostly one line; the recent list puts
 //! one folder on each line. A missing or unreadable file is
@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 
 /// The settings directory, or `None` when the system does not say where
 /// application data goes. A folder left under the CodeWiki name is renamed
-/// on the first call ([`cw_core::paths::roaming_dir`]).
+/// on the first call ([`cl_core::paths::roaming_dir`]).
 pub fn dir() -> Option<PathBuf> {
-    cw_core::paths::roaming_dir()
+    cl_core::paths::roaming_dir()
 }
 
 /// The value of the setting `name`, trimmed. `None` when it is not set or is

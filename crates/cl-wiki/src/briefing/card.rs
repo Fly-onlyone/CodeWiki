@@ -1,6 +1,6 @@
 //! The card the wiki gives for a file about to be edited, and its text.
 
-use cw_vault::Note;
+use cl_vault::Note;
 
 /// Most characters of a card, label line included.
 pub const CARD_LIMIT: usize = 2_000;
@@ -199,7 +199,7 @@ fn and_more(total: usize, shown: usize) -> String {
 /// cut text ending with an ellipsis. The label line, the line about an older
 /// version and the end line are never cut.
 pub fn card_text(card: &Card) -> String {
-    use cw_vault::{GOTCHAS_SECTION, TESTED_BY_SECTION, WHAT_IT_DOES_SECTION};
+    use cl_vault::{GOTCHAS_SECTION, TESTED_BY_SECTION, WHAT_IT_DOES_SECTION};
     let note = Note::parse(card.text);
     let body = |heading: &str| {
         note.section(heading)
@@ -302,7 +302,7 @@ pub fn card_text(card: &Card) -> String {
 /// without that section gives the label alone.
 pub fn line_text(file: &str, note_name: &str, note_text: &str) -> String {
     let sentence = Note::parse(note_text)
-        .section(cw_vault::WHAT_IT_DOES_SECTION)
+        .section(cl_vault::WHAT_IT_DOES_SECTION)
         .map(|s| first_sentence(&plain_links(&s.body)))
         .filter(|s| !s.is_empty());
     let head = label(note_name, file);

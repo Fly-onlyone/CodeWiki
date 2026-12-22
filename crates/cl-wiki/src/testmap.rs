@@ -24,10 +24,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::Arc;
 
-use cw_core::{Edge, FileRecord, Language, Result, Symbol, SymbolKind};
-use cw_index::Index;
-use cw_parse::cmake::{Cmake, read_cmake};
-use cw_parse::{CrateInfo, JsRepo, PythonRoots, RepoFacts, module_path, owning_crate};
+use cl_core::{Edge, FileRecord, Language, Result, Symbol, SymbolKind};
+use cl_index::Index;
+use cl_parse::cmake::{Cmake, read_cmake};
+use cl_parse::{CrateInfo, JsRepo, PythonRoots, RepoFacts, module_path, owning_crate};
 use serde::{Deserialize, Serialize};
 
 use crate::MAX_LISTED;

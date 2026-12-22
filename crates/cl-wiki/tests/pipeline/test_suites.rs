@@ -59,7 +59,7 @@ fn a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are() {
     let vault = dir.path().join("obsidian");
     let tested_by = |name: &str| {
         let note = read(&vault, &format!("01-Core/{name}/{name}.md"));
-        section(&note, cw_vault::TESTED_BY_SECTION).to_string()
+        section(&note, cl_vault::TESTED_BY_SECTION).to_string()
     };
     let near = "- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --test book\n```";
     // Within three steps: the tests are listed, and are sources of the note.
@@ -111,7 +111,7 @@ fn a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behin
     explain(
         dir.path(),
         PRICING_MODULE,
-        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        &[(cl_vault::TESTS_SECTION, PROTECTS)],
         "",
     );
     // It stops reaching the module, and is then edited.
@@ -218,14 +218,14 @@ fn the_testing_note_tells_how_to_run_the_tests_and_what_they_miss() {
     );
     let entry = entry_of(dir.path(), TESTING);
     assert_eq!(entry.id, "ops:testing");
-    assert_eq!(entry.kind, cw_vault::NoteKind::Operations);
+    assert_eq!(entry.kind, cl_vault::NoteKind::Operations);
     // The operations map and the home note name it.
     assert!(read(&vault, "05-Operations/_index.md").contains("[[Testing]]"));
     assert!(read(&vault, "_HOME.md").contains("Build and Test, Testing."));
 }
 
 /// The entry of the note with `id`.
-fn entry_by_id(root: &Path, id: &str) -> cw_vault::NoteEntry {
+fn entry_by_id(root: &Path, id: &str) -> cl_vault::NoteEntry {
     let meta = VaultMeta::load(&root.join("obsidian")).unwrap();
     meta.notes
         .get(id)
@@ -256,7 +256,7 @@ fn a_python_package_with_a_tests_folder_has_one_suite() {
     let suites: Vec<&str> = meta
         .notes
         .values()
-        .filter(|e| e.kind == cw_vault::NoteKind::Suite)
+        .filter(|e| e.kind == cl_vault::NoteKind::Suite)
         .map(|e| e.path.as_str())
         .collect();
     assert_eq!(suites, ["01-Core/shop/Tests of shop.md"]);
@@ -269,7 +269,7 @@ fn a_python_package_with_a_tests_folder_has_one_suite() {
 
     let module = entry_by_id(&root, "mod:shop::cart");
     let note = read(&vault, &module.path);
-    let tested = section(&note, cw_vault::TESTED_BY_SECTION);
+    let tested = section(&note, cl_vault::TESTED_BY_SECTION);
     assert!(
         tested.starts_with("- [[Tests of shop]] — `tests/test_cart.py`\n\n```sh\n"),
         "{note}"
@@ -425,7 +425,7 @@ fn a_second_sync_of_a_tested_repository_writes_nothing() {
     );
     // The rendering of test facts refreshed every note once, and the
     // product's new name, CodeLore, once more.
-    assert_eq!(cw_wiki::TEMPLATE_VERSION, 4);
+    assert_eq!(cl_wiki::TEMPLATE_VERSION, 4);
     let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
     assert_eq!(meta.manifest.template_version, 4);
 }
@@ -521,7 +521,7 @@ fn an_explained_note_the_plan_drops_waits_in_a_retire_proposal() {
     let report = run(dir.path());
     assert!(!report.removed.iter().any(|p| p == BIG), "{report:?}");
     assert_eq!(read(&vault, BIG), explained);
-    assert_eq!(kept_gone(&report), [(BIG, cw_vault::Gone::Pending)]);
+    assert_eq!(kept_gone(&report), [(BIG, cl_vault::Gone::Pending)]);
     assert!(
         report
             .summary
@@ -532,12 +532,12 @@ fn an_explained_note_the_plan_drops_waits_in_a_retire_proposal() {
     );
     assert_eq!(
         entry_of(dir.path(), BIG).gone,
-        Some(cw_vault::Gone::Pending)
+        Some(cl_vault::Gone::Pending)
     );
     let retire: Vec<proposal::Proposal> = proposal::list(&vault)
         .unwrap()
         .into_iter()
-        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .filter(|p| p.kind == cl_vault::ProposalKind::Retire)
         .collect();
     assert_eq!(retire.len(), 1, "{retire:?}");
     assert_eq!(retire[0].status, ProposalStatus::Pending);

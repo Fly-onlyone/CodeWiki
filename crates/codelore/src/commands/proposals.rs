@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_vault::proposal;
-use cw_wiki::explanations;
+use cl_core::Result;
+use cl_vault::proposal;
+use cl_wiki::explanations;
 
 pub(super) fn proposals(vault: &Path) -> Result<()> {
     for p in proposal::list(vault)? {

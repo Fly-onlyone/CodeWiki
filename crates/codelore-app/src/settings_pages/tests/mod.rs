@@ -51,7 +51,7 @@ struct Fixture {
     url: Option<String>,
     origin: Option<Origin>,
     env_url: Option<String>,
-    saved: Option<cw_client::Remote>,
+    saved: Option<cl_client::Remote>,
     connect: Option<Note>,
     repos: Vec<(String, String)>,
     agents_off: Result<Vec<KeptFolder>, String>,
@@ -107,9 +107,9 @@ impl Fixture {
             auto_explain_count: auto_explain::DEFAULT,
             proposal_review: Mode::Ask,
             review_danger_armed: false,
-            agents_open: cw_core::agent_projects::OPEN_DEFAULT,
-            agents_close: cw_core::agent_projects::CLOSE_DEFAULT,
-            agents_facts: cw_core::agent_facts::DEFAULT,
+            agents_open: cl_core::agent_projects::OPEN_DEFAULT,
+            agents_close: cl_core::agent_projects::CLOSE_DEFAULT,
+            agents_facts: cl_core::agent_facts::DEFAULT,
             log_level_env: None,
             error_reports: Reporting::Switch,
             error_reports_on: false,
@@ -787,7 +787,7 @@ fn agents_card_offers_add_folder_when_empty() {
 fn agents_card_shows_a_broken_list_with_reset() {
     let mut fixture = Fixture::new();
     let unreadable =
-        cw_core::agents_off::unreadable(std::path::Path::new("C:/data/agents-off.json"));
+        cl_core::agents_off::unreadable(std::path::Path::new("C:/data/agents-off.json"));
     fixture.agents_off = Err(unreadable.clone());
     let doc = fixture.page(Category::Repositories);
     let words = doc.words();
@@ -838,7 +838,7 @@ fn updates_with(state: update::State, auto: bool) -> Doc {
 
 #[test]
 fn updates_offer_what_the_state_allows() {
-    let version = cw_core::VERSION;
+    let version = cl_core::VERSION;
 
     let checked = updates_with(update::State::UpToDate, true);
     assert!(
@@ -851,8 +851,8 @@ fn updates_offer_what_the_state_allows() {
     // A click on the switch turns the check off.
     assert!(checked.actions().contains(&Action::AutoUpdate(false)));
 
-    let release = cw_update::Release {
-        version: cw_update::Version::new(9, 0, 0),
+    let release = cl_update::Release {
+        version: cl_update::Version::new(9, 0, 0),
         zip_name: "CodeLore-9.0.0-windows-x64.zip".into(),
         zip_url: String::new(),
         sha256_url: String::new(),

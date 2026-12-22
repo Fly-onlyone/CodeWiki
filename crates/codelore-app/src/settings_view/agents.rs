@@ -14,7 +14,7 @@ impl AppView {
     ) -> bool {
         match action {
             Action::AutoExplain(on) => {
-                match auto_explain::save(&cw_core::paths::data_dir(), *on) {
+                match auto_explain::save(&cl_core::paths::data_dir(), *on) {
                     Ok(()) => {
                         log::info!("auto explaining is now {}", if *on { "on" } else { "off" });
                         self.settings.auto_explain = *on;
@@ -29,7 +29,7 @@ impl AppView {
                 cx.notify();
             }
             Action::AutoExplainCount(count) => {
-                match auto_explain::save_count(&cw_core::paths::data_dir(), *count) {
+                match auto_explain::save_count(&cl_core::paths::data_dir(), *count) {
                     Ok(()) => {
                         log::info!("auto explaining now explains {count:?} notes");
                         self.settings.auto_explain_count = *count;
@@ -69,7 +69,7 @@ impl AppView {
                 cx.notify();
             }
             Action::AgentsOpen(on) => {
-                match agent_projects::save_open(&cw_core::paths::data_dir(), *on) {
+                match agent_projects::save_open(&cl_core::paths::data_dir(), *on) {
                     Ok(()) => {
                         log::info!(
                             "agents may {} open new projects",
@@ -86,7 +86,7 @@ impl AppView {
                 cx.notify();
             }
             Action::AgentsClose(on) => {
-                match agent_projects::save_close(&cw_core::paths::data_dir(), *on) {
+                match agent_projects::save_close(&cl_core::paths::data_dir(), *on) {
                     Ok(()) => {
                         log::info!(
                             "agents may {} close projects",
@@ -103,7 +103,7 @@ impl AppView {
                 cx.notify();
             }
             Action::AgentsFacts(on) => {
-                match agent_facts::save(&cw_core::paths::data_dir(), *on) {
+                match agent_facts::save(&cl_core::paths::data_dir(), *on) {
                     Ok(()) => {
                         log::info!(
                             "agents {} get a file's wiki facts before an edit",
@@ -120,7 +120,7 @@ impl AppView {
                 cx.notify();
             }
             Action::ResetAgentsList => {
-                match agents_off::reset(&cw_core::paths::data_dir()) {
+                match agents_off::reset(&cl_core::paths::data_dir()) {
                     Ok(()) => {
                         log::info!("started a new list of folders kept from coding agents");
                         self.reload_agents_off();
@@ -137,7 +137,7 @@ impl AppView {
 
     /// Read the auto explaining switch and its count again.
     pub(super) fn reload_auto_explain(&mut self) {
-        let data = cw_core::paths::data_dir();
+        let data = cl_core::paths::data_dir();
         self.settings.auto_explain = auto_explain::load(&data);
         self.settings.auto_explain_count = auto_explain::load_count(&data);
     }
@@ -152,7 +152,7 @@ impl AppView {
     /// Read the two switches for the project list again: files another
     /// program may change.
     pub(super) fn reload_agent_projects(&mut self) {
-        let data = cw_core::paths::data_dir();
+        let data = cl_core::paths::data_dir();
         self.settings.agents_open = agent_projects::open_allowed(&data);
         self.settings.agents_close = agent_projects::close_allowed(&data);
         self.settings.agents_facts = agent_facts::allowed(&data);
@@ -186,14 +186,14 @@ impl AppView {
 
     /// A change to the list failed: say why, as the other settings do. The
     /// list is read again, so that the page shows what is on disk.
-    pub(super) fn fail_agents_change(&mut self, what: &str, error: &cw_core::Error) {
+    pub(super) fn fail_agents_change(&mut self, what: &str, error: &cl_core::Error) {
         log::warn!("could not {what} in the list of folders kept from coding agents: {error}");
         self.error = Some(format!("Could not {what}: {error}"));
         self.reload_agents_off();
     }
 
     pub(super) fn keep_agents_out(&mut self, folder: &str, cx: &mut Context<Self>) {
-        let note = match agents_off::add(&cw_core::paths::data_dir(), Path::new(folder)) {
+        let note = match agents_off::add(&cl_core::paths::data_dir(), Path::new(folder)) {
             Ok(Added::Added(entry)) => {
                 log::info!("kept coding agents out of {}", entry.display());
                 None
@@ -214,7 +214,7 @@ impl AppView {
     }
 
     pub(super) fn let_agents_in(&mut self, folder: &str, cx: &mut Context<Self>) {
-        match agents_off::remove(&cw_core::paths::data_dir(), Path::new(folder)) {
+        match agents_off::remove(&cl_core::paths::data_dir(), Path::new(folder)) {
             Ok(Removed::Removed(entry)) => {
                 log::info!("let coding agents into {} again", entry.display());
                 self.error = None;
@@ -261,7 +261,7 @@ impl AppView {
 /// The list of folders kept from coding agents, or the text that says it
 /// cannot be read. The app reads it itself: the backend is not involved.
 pub(super) fn read_agents_off() -> Result<Vec<KeptFolder>, String> {
-    let dir = cw_core::paths::data_dir();
+    let dir = cl_core::paths::data_dir();
     agents_off::load(&dir)
         .map(|folders| {
             // Looked up here, once per read, never while a frame is drawn.

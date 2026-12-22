@@ -2,7 +2,7 @@
 //!
 //! Turns an evaluated OpenUI Lang tree into GPUI elements, drawn with the
 //! `mui` components. Every component of the CodeLore library
-//! (`cw_illustrate::library`) has a branch here; a component this renderer
+//! (`cl_illustrate::library`) has a branch here; a component this renderer
 //! does not know is drawn as its name, never dropped silently.
 //!
 //! A picture explains what the text beside it says: a `Flow` is a row of
@@ -220,7 +220,7 @@ mod tests {
         // `render` matches on names. A component added to the library with
         // no branch here would be drawn as its name in brackets.
         let drawn = ["Picture", "Flow", "Step", "Callout"];
-        let library = cw_illustrate::library();
+        let library = cl_illustrate::library();
         let mut names: Vec<&str> = library.names().collect();
         names.sort();
         let mut expected = drawn.to_vec();
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(rows(6), [3, 3]);
         assert_eq!(rows(7), [3, 2, 2]);
         assert!(rows(0).is_empty());
-        for steps in 1..=cw_illustrate::MAX_STEPS {
+        for steps in 1..=cl_illustrate::MAX_STEPS {
             let rows = rows(steps);
             assert_eq!(rows.iter().sum::<usize>(), steps);
             assert!(rows.iter().all(|count| (1..=ROW_STEPS).contains(count)));

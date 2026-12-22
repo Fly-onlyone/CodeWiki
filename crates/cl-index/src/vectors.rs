@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cw_core::Result;
+use cl_core::Result;
 use rusqlite::params;
 
 use crate::search::Hit;

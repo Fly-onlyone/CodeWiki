@@ -249,7 +249,7 @@ impl AppView {
             return;
         }
         self.identity_registered = true;
-        match identity::register(APP_IDENTITY, cw_core::APP_NAME, icons::LOGO_BYTES) {
+        match identity::register(APP_IDENTITY, cl_core::APP_NAME, icons::LOGO_BYTES) {
             Ok(written) if !written.is_empty() => log::info!(
                 "registered {APP_IDENTITY} for Windows notifications: wrote {}",
                 written.join(", ")
@@ -276,7 +276,7 @@ impl AppView {
         // button Windows gave it at start.
         if !self.identity_set {
             self.register_identity();
-            cx.set_app_identity(APP_IDENTITY, cw_core::APP_NAME);
+            cx.set_app_identity(APP_IDENTITY, cl_core::APP_NAME);
             self.identity_set = true;
         }
         cx.show_system_notification(toasts::system(notice));
@@ -324,7 +324,7 @@ impl AppView {
                 key: TRAY_HINT.into(),
                 tone: Tone::Info,
                 topic: toasts::Topic::App,
-                title: format!("{} is still running", cw_core::APP_NAME),
+                title: format!("{} is still running", cl_core::APP_NAME),
                 body: Some(
                     "Click its icon in the notification area to open it again, right-click the icon to quit."
                         .into(),

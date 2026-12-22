@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use cw_core::{Language, Symbol, SymbolKind, Visibility};
-use cw_vault::{NoteKind, Registry, TESTED_BY_SECTION};
+use cl_core::{Language, Symbol, SymbolKind, Visibility};
+use cl_vault::{NoteKind, Registry, TESTED_BY_SECTION};
 
 use crate::MAX_LISTED;
 use crate::analyze::DEPENDENCY_KINDS;
@@ -436,7 +436,7 @@ impl<'a> RenderCtx<'a> {
 /// Accumulates a note's sections; empty ones are dropped.
 struct Doc {
     head: String,
-    sections: Vec<cw_vault::Section>,
+    sections: Vec<cl_vault::Section>,
 }
 
 impl Doc {
@@ -450,7 +450,7 @@ impl Doc {
     }
 
     fn section(&mut self, heading: &str, body: String) {
-        self.sections.push(cw_vault::Section {
+        self.sections.push(cl_vault::Section {
             heading: heading.to_string(),
             body,
         });
@@ -459,7 +459,7 @@ impl Doc {
     /// The note. Its layout is the vault's, which also puts an agent's
     /// sections into a note: the two cannot drift apart.
     fn finish(self) -> String {
-        cw_vault::note::join(&self.head, &self.sections)
+        cl_vault::note::join(&self.head, &self.sections)
     }
 }
 
@@ -543,7 +543,7 @@ fn implementation_files(symbol: &Symbol) -> Vec<&str> {
     symbol
         .attrs
         .iter()
-        .filter_map(|a| a.strip_prefix(cw_parse::IMPL_ATTR))
+        .filter_map(|a| a.strip_prefix(cl_parse::IMPL_ATTR))
         .collect()
 }
 

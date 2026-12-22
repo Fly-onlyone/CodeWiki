@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_core::paths::repo_id;
-use cw_core::{Error, Result};
+use cl_core::paths::repo_id;
+use cl_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,7 +22,7 @@ pub struct RepoEntry {
 
 /// The id of the main checkout `root` is a linked worktree of, if it is one.
 fn main_of(root: &Path) -> Option<String> {
-    cw_wiki::git::main_checkout(root).map(|main| repo_id(&main))
+    cl_wiki::git::main_checkout(root).map(|main| repo_id(&main))
 }
 
 fn file(data_dir: &Path) -> PathBuf {
@@ -70,7 +70,7 @@ pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry> {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| display.to_string()),
         // Windows canonical paths carry a `\\?\` prefix that tools reject.
-        path: cw_core::paths::strip_verbatim(&root)
+        path: cl_core::paths::strip_verbatim(&root)
             .to_string_lossy()
             .into_owned(),
         worktree_of: main_of(&root),

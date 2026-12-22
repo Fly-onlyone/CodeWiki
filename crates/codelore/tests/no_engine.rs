@@ -8,8 +8,8 @@ fn the_workspace_carries_no_model_engine() {
         "candle-core",
         "tokenizers",
         "nvml-wrapper",
-        "cw-models",
-        "cw-embed-engine",
+        "cl-models",
+        "cl-embed-engine",
     ] {
         assert!(
             !lock.contains(&format!("name = \"{name}\"")),

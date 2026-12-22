@@ -13,7 +13,7 @@
 //! program's next start. Turning it off holds at once, because every report
 //! is checked against the file again first.
 //!
-//! [`init`] replaces `cw_core::logs::init`: records still go to the log file,
+//! [`init`] replaces `cl_core::logs::init`: records still go to the log file,
 //! and an Error record also becomes a report, while Info and Warn records go
 //! along with the next report as its trail. The Error records of a lost
 //! graphics device that the UI recovers from are only trail too, and so is
@@ -130,9 +130,9 @@ fn choose(
 
 /// Where the user's choice is kept: `%APPDATA%\CodeLore\error_reports.txt`,
 /// or under `CodeLore-Dev` in a development build
-/// ([`cw_core::paths::APP_FOLDER`]).
+/// ([`cl_core::paths::APP_FOLDER`]).
 pub fn consent_path() -> Option<PathBuf> {
-    cw_core::paths::roaming_dir().map(|dir| dir.join(CONSENT_FILE))
+    cl_core::paths::roaming_dir().map(|dir| dir.join(CONSENT_FILE))
 }
 
 /// Whether the user turned on "Send error reports".
@@ -209,13 +209,13 @@ pub struct Guard {
     _client: Option<sentry::ClientInitGuard>,
 }
 
-/// Start the logs of program `name` as `cw_core::logs::init` does, and its
+/// Start the logs of program `name` as `cl_core::logs::init` does, and its
 /// error reports when they are allowed (see the crate's documentation).
 /// Call first in `main`.
 pub fn init(name: &'static str, default: LevelFilter) -> Guard {
     let guard = start(name);
     let reporting = guard.is_some();
-    cw_core::logs::init_with(name, default, |file| {
+    cl_core::logs::init_with(name, default, |file| {
         if reporting {
             Box::new(
                 SentryLogger::with_dest(file)
@@ -238,7 +238,7 @@ fn start(name: &'static str) -> Option<sentry::ClientInitGuard> {
     // program.
     let dsn = dsn.trim().parse().ok()?;
     let mut options = sentry::ClientOptions::new()
-        .release(format!("codelore@{}", cw_core::VERSION))
+        .release(format!("codelore@{}", cl_core::VERSION))
         .environment(environment())
         .send_default_pii(false)
         // An Error record has no backtrace of its own; this gives it the
@@ -285,7 +285,7 @@ fn traces_rate(value: Option<String>) -> f32 {
 
 /// What becomes of a log record: an Error is a report, Info and Warn are
 /// the trail of the next one. A panic is reported by Sentry's own hook,
-/// with its backtrace, so the record `cw_core::logs` writes of it is left
+/// with its backtrace, so the record `cl_core::logs` writes of it is left
 /// out. So are the records of the crates that send the reports, which could
 /// otherwise report about their own sending.
 fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
@@ -311,7 +311,7 @@ fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
 /// records of a recovered graphics device loss, and of a pointer that
 /// another desktop holds, go only as trail.
 fn map_record(record: &log::Record<'_>) -> Vec<RecordMapping> {
-    if cw_core::logs::is_font_probe(record) {
+    if cl_core::logs::is_font_probe(record) {
         return Vec::new();
     }
     if is_recovered_gpu_reset(record) || is_pointer_on_another_desktop(record) {
@@ -475,17 +475,17 @@ mod tests {
 
     #[test]
     fn errors_are_reports_and_info_is_their_trail() {
-        assert_eq!(filtered(log::Level::Error, "cw_server"), LogFilter::Event);
+        assert_eq!(filtered(log::Level::Error, "cl_server"), LogFilter::Event);
         assert_eq!(
-            filtered(log::Level::Warn, "cw_server"),
+            filtered(log::Level::Warn, "cl_server"),
             LogFilter::Breadcrumb
         );
         assert_eq!(
             filtered(log::Level::Info, "codelore_app"),
             LogFilter::Breadcrumb
         );
-        assert_eq!(filtered(log::Level::Debug, "cw_wiki"), LogFilter::Ignore);
-        assert_eq!(filtered(log::Level::Trace, "cw_wiki"), LogFilter::Ignore);
+        assert_eq!(filtered(log::Level::Debug, "cl_wiki"), LogFilter::Ignore);
+        assert_eq!(filtered(log::Level::Trace, "cl_wiki"), LogFilter::Ignore);
     }
 
     #[test]
@@ -530,7 +530,7 @@ mod tests {
         let warn = log::Level::Warn;
         let probe = format!(
             "failed to load font Font {{ family: \"{}\" }}: not found",
-            cw_core::logs::FONT_PROBE_FAMILY
+            cl_core::logs::FONT_PROBE_FAMILY
         );
         assert_eq!(mapped(warn, "gpui::text_system", &probe), "");
         assert_eq!(
@@ -605,10 +605,10 @@ mod tests {
 
     #[test]
     fn other_records_map_as_the_filter_says() {
-        assert_eq!(mapped(log::Level::Error, "cw_server", "failed"), "E");
-        assert_eq!(mapped(log::Level::Warn, "cw_server", "slow"), "B");
+        assert_eq!(mapped(log::Level::Error, "cl_server", "failed"), "E");
+        assert_eq!(mapped(log::Level::Warn, "cl_server", "slow"), "B");
         assert_eq!(mapped(log::Level::Info, "codelore_app", "started"), "B");
-        assert_eq!(mapped(log::Level::Debug, "cw_wiki", "detail"), "");
+        assert_eq!(mapped(log::Level::Debug, "cl_wiki", "detail"), "");
         assert_eq!(mapped(log::Level::Error, "panic", "boom"), "");
         assert_eq!(mapped(log::Level::Error, "ureq::unversioned", "x"), "");
         assert_eq!(mapped(log::Level::Error, "sentry", "x"), "");

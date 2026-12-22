@@ -13,7 +13,7 @@ fn the_bridge_ends_when_its_input_ends() {
     let roots = tempfile::tempdir().unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore-mcp"));
     // No folder of this machine's is moved or read.
-    cw_core::env::remove_own_in(&mut command, roots.path());
+    cl_core::env::remove_own_in(&mut command, roots.path());
     let mut child = command
         .env("CODELORE_DATA_DIR", data.path())
         .env("CODELORE_LOG_DIR", data.path().join("logs"))

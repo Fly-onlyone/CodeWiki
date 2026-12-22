@@ -27,7 +27,7 @@ pub static OPEN: Kept = Kept::Open;
 /// looks at the file system (a link is followed), so the app works it out
 /// when Home's data is refreshed, never while a page is built.
 pub fn kept_by(entries: &[PathBuf], folder: &str) -> Kept {
-    use cw_core::agents_off::{self, Block};
+    use cl_core::agents_off::{self, Block};
     let folder = Path::new(folder);
     if !folder.is_absolute() {
         return Kept::Open;

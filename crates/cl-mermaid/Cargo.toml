@@ -1,5 +1,5 @@
 [package]
-name = "cw-mermaid"
+name = "cl-mermaid"
 description = "Mermaid diagram rendering for CodeLore"
 version.workspace = true
 edition.workspace = true

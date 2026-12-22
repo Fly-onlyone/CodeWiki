@@ -6,8 +6,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use cw_index::Index;
-use cw_wiki::{analyze, decisions, generate, service};
+use cl_index::Index;
+use cl_wiki::{analyze, decisions, generate, service};
 
 fn git(root: &Path, args: &[&str]) {
     let out = Command::new("git")

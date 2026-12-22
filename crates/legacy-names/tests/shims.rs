@@ -53,7 +53,7 @@ fn the_version_is_the_line_the_old_updater_reads_and_nothing_runs() {
     // The updater's own parse: the second word, as a version, equal to the
     // workspace's, which a release's tag equals.
     assert_eq!(
-        cw_update::program_version(&shim).unwrap(),
+        cl_update::program_version(&shim).unwrap(),
         semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap()
     );
 }

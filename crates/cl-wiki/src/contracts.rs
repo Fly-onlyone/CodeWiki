@@ -18,8 +18,8 @@
 
 use std::path::Path;
 
-use cw_core::{Language, Result};
-use cw_index::Index;
+use cl_core::{Language, Result};
+use cl_index::Index;
 use serde::{Deserialize, Serialize};
 
 use crate::rustscan::{Literal, Scanned, is_test_path};

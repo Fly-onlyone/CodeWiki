@@ -3,7 +3,7 @@
 //!
 //! At Debug `ureq` logs the address of each request, and at Trace every byte
 //! it sends and receives. The logger keeps none of it
-//! (`cw_core::logs`). This test has a program of its own, because it
+//! (`cl_core::logs`). This test has a program of its own, because it
 //! installs the process logger and sets the environment.
 
 use std::io::{Read, Write};
@@ -75,10 +75,10 @@ fn a_request_leaves_no_token_query_or_body_in_the_log() {
         std::env::set_var("CODELORE_URL", &url);
         std::env::set_var("CODELORE_TOKEN", TOKEN);
     }
-    let log = cw_core::logs::init("client-test", log::LevelFilter::Info).expect("a log file");
-    assert_eq!(cw_core::logs::current_level(), log::LevelFilter::Trace);
+    let log = cl_core::logs::init("client-test", log::LevelFilter::Info).expect("a log file");
+    assert_eq!(cl_core::logs::current_level(), log::LevelFilter::Trace);
 
-    let backend = cw_client::Backend::connect().unwrap();
+    let backend = cl_client::Backend::connect().unwrap();
     backend
         .get(&format!("/v1/repos/r/search?q={NEEDLE}&limit=5"))
         .unwrap();
@@ -92,11 +92,11 @@ fn a_request_leaves_no_token_query_or_body_in_the_log() {
     let text = std::fs::read_to_string(&log).unwrap();
     // The client's own lines are there, so the level did reach Debug.
     assert!(
-        text.contains(" DEBUG cw_client: GET /v1/repos/r/search 200\n"),
+        text.contains(" DEBUG cl_client: GET /v1/repos/r/search 200\n"),
         "{text}"
     );
     assert!(
-        text.contains(" DEBUG cw_client: PUT /v1/repos/r/explanation 200\n"),
+        text.contains(" DEBUG cl_client: PUT /v1/repos/r/explanation 200\n"),
         "{text}"
     );
     // Nothing of the HTTP client's: its Trace lines are a dump of the bytes,

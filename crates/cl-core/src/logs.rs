@@ -218,7 +218,7 @@ fn line(time: SystemTime, record: &Record) -> String {
 
 /// Whether a record's `target` is CodeLore's own or GPUI's, by the crate it
 /// names first: a crate of this workspace (`codelore`, `codelore_app`,
-/// `cw_core`, `openui_lang`, …) or one of the UI toolkit (`gpui`,
+/// `cl_core`, `openui_lang`, …) or one of the UI toolkit (`gpui`,
 /// `gpui_windows`, …).
 fn own(target: &str) -> bool {
     let krate = target.split("::").next().unwrap_or(target);
@@ -226,7 +226,7 @@ fn own(target: &str) -> bool {
         || krate == "openui_lang"
         || krate == "legacy_names"
         || krate == "gpui"
-        || ["codelore_", "cw_", "gpui_"]
+        || ["codelore_", "cl_", "gpui_"]
             .iter()
             .any(|prefix| krate.starts_with(prefix))
 }
@@ -384,7 +384,7 @@ pub fn init(name: &str, default: LevelFilter) -> Option<PathBuf> {
 }
 
 /// [`init`], with the file logger passed through `wrap` before it is
-/// installed: `cw-telemetry` puts it inside the logger that also hands
+/// installed: `cl-telemetry` puts it inside the logger that also hands
 /// records to Sentry. The level stays the file logger's, so [`set_level`]
 /// still changes it.
 pub fn init_with(
@@ -716,8 +716,8 @@ mod tests {
                 "codelore::main",
                 "codelore_app::review_view",
                 "codelore_mcp",
-                "cw_client",
-                "cw_server::api",
+                "cl_client",
+                "cl_server::api",
                 "openui_lang::parse",
                 "gpui::arena",
                 "gpui_windows::vsync",
@@ -737,9 +737,9 @@ mod tests {
                 "page",
                 "",
                 "codelorex::main",
-                "cw",
+                "cl",
                 "gpuikit",
-                "x::cw_core",
+                "x::cl_core",
             ] {
                 assert!(!kept(level, target), "{target}");
             }
@@ -781,13 +781,13 @@ mod tests {
             "ureq::run",
             "GET http://host/v1/search?q=secret",
         );
-        send_from(&logger, log::Level::Trace, "cw_client", "our own detail");
+        send_from(&logger, log::Level::Trace, "cl_client", "our own detail");
         send_from(&logger, log::Level::Warn, "ureq::pool", "a warning stays");
         let text = fs::read_to_string(&log).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "{text}");
         assert!(!text.contains("secret"), "{text}");
-        assert!(lines[0].ends_with(" TRACE cw_client: our own detail"));
+        assert!(lines[0].ends_with(" TRACE cl_client: our own detail"));
         assert!(lines[1].ends_with(" WARN  ureq::pool: a warning stays"));
     }
 
@@ -836,9 +836,9 @@ mod tests {
         let scratch = Scratch::new("level");
         let log = scratch.0.join("logs").join("app.log");
         let logger = Logger::new(Some(log.clone()), LevelFilter::Info, false);
-        send_from(&logger, log::Level::Debug, "cw_core", "dropped");
+        send_from(&logger, log::Level::Debug, "cl_core", "dropped");
         logger.level.set(LevelFilter::Debug);
-        send_from(&logger, log::Level::Debug, "cw_core", "kept");
+        send_from(&logger, log::Level::Debug, "cl_core", "kept");
         logger.level.set(LevelFilter::Warn);
         send(&logger, log::Level::Info, "dropped again");
         send(&logger, log::Level::Error, "kept too");
@@ -847,7 +847,7 @@ mod tests {
         let text = fs::read_to_string(&log).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "{text}");
-        assert!(lines[0].ends_with(" DEBUG cw_core: kept"), "{}", lines[0]);
+        assert!(lines[0].ends_with(" DEBUG cl_core: kept"), "{}", lines[0]);
         assert!(lines[1].ends_with(" ERROR test: kept too"), "{}", lines[1]);
     }
 

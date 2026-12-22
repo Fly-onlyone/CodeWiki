@@ -69,7 +69,7 @@ impl AppView {
             let image = cx
                 .background_executor()
                 .spawn(async move {
-                    let png = cw_mermaid::render_png_scaled(&source, palette, scale).ok()?;
+                    let png = cl_mermaid::render_png_scaled(&source, palette, scale).ok()?;
                     Image::from_bytes(ImageFormat::Png, png)
                         .to_image_data(renderer)
                         .ok()

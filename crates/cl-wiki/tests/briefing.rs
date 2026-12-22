@@ -6,12 +6,12 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use cw_core::auto_explain::{Count, DEFAULT};
-use cw_core::proposal_review::Mode;
-use cw_index::Index;
-use cw_vault::proposal;
-use cw_wiki::briefing::{self, Explain, Host, Review, review_for};
-use cw_wiki::service;
+use cl_core::auto_explain::{Count, DEFAULT};
+use cl_core::proposal_review::Mode;
+use cl_index::Index;
+use cl_vault::proposal;
+use cl_wiki::briefing::{self, Explain, Host, Review, review_for};
+use cl_wiki::service;
 
 fn git(root: &Path, args: &[&str]) {
     let output = Command::new("git")
@@ -47,7 +47,7 @@ fn update(root: &Path) {
     support::no_model_server();
     let facts = service::reindex(root, &mut index).unwrap();
     let metrics = index.metrics().unwrap();
-    cw_wiki::generate(root, &facts, &metrics, cw_wiki::git::head_commit(root)).unwrap();
+    cl_wiki::generate(root, &facts, &metrics, cl_wiki::git::head_commit(root)).unwrap();
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn reports_a_missing_wiki_then_its_state() {
     assert!(!service::is_stale(r).unwrap());
     assert!(fresh.contains("Pending proposals: 0.\n"), "{fresh}");
     // Rules wrote the notes; none has an explanation yet.
-    let waiting = cw_wiki::explanations::waiting_counts(r).unwrap();
+    let waiting = cl_wiki::explanations::waiting_counts(r).unwrap();
     assert!(
         waiting.unexplained >= 2 && waiting.behind == 0,
         "{waiting:?}"
@@ -176,7 +176,7 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
     let other = tempfile::tempdir().unwrap();
 
     // None lacks it: the line is as it always was.
-    let waiting = cw_wiki::explanations::waiting_counts(r).unwrap();
+    let waiting = cl_wiki::explanations::waiting_counts(r).unwrap();
     assert_eq!((waiting.behind, waiting.incomplete), (0, 0), "{waiting:?}");
     let n = waiting.unexplained;
     let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
@@ -198,24 +198,24 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
 
     // An agent explains the tested module but says nothing of its tests.
     let note = "01-Core/demo/Math Module.md";
-    let brief = cw_wiki::explanations::brief(r, note).unwrap();
+    let brief = cl_wiki::explanations::brief(r, note).unwrap();
     assert!(
         brief
             .yours
             .iter()
-            .any(|y| y.heading == cw_vault::TESTS_SECTION)
+            .any(|y| y.heading == cl_vault::TESTS_SECTION)
     );
-    let sent = cw_wiki::explanations::Submission {
+    let sent = cl_wiki::explanations::Submission {
         base: brief.base,
-        sections: vec![cw_wiki::explanations::Written {
+        sections: vec![cl_wiki::explanations::Written {
             heading: "How it works".into(),
             text: "Each helper is one multiplication.".into(),
         }],
         ..Default::default()
     };
     assert!(matches!(
-        cw_wiki::explanations::submit(r, note, &sent).unwrap(),
-        cw_wiki::explanations::Outcome::Saved { .. }
+        cl_wiki::explanations::submit(r, note, &sent).unwrap(),
+        cl_wiki::explanations::Outcome::Saved { .. }
     ));
     let u = n - 1;
     let all = u + 1;
@@ -251,9 +251,9 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
     );
     // Every note is explained, as after an agent wrote them all.
     let vault = r.join("obsidian");
-    let mut meta = cw_vault::VaultMeta::load(&vault).unwrap();
+    let mut meta = cl_vault::VaultMeta::load(&vault).unwrap();
     for entry in meta.notes.values_mut().filter(|e| e.kind.explainable()) {
-        entry.explained = Some(cw_vault::Explained {
+        entry.explained = Some(cl_vault::Explained {
             sections: vec![],
             sources: vec![],
             commit: None,
@@ -278,9 +278,9 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
 /// wrote them all.
 fn explain_all(root: &Path) {
     let vault = root.join("obsidian");
-    let mut meta = cw_vault::VaultMeta::load(&vault).unwrap();
+    let mut meta = cl_vault::VaultMeta::load(&vault).unwrap();
     for entry in meta.notes.values_mut().filter(|e| e.kind.explainable()) {
-        entry.explained = Some(cw_vault::Explained {
+        entry.explained = Some(cl_vault::Explained {
             sections: vec![],
             sources: vec![],
             commit: None,
@@ -304,8 +304,8 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     update(r);
     explain_all(r);
     commit(r, "the wiki");
-    let synced = cw_wiki::git::head_commit(r).unwrap();
-    assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
+    let synced = cl_wiki::git::head_commit(r).unwrap();
+    assert_eq!(cl_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
     // Up to date: nothing is ordered, by the briefing or at a turn's end.
     let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off, false).unwrap();
@@ -324,7 +324,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     // A commit a sync would not read changes nothing.
     write(r, "docs/guide/page.md", "# Page\n");
     commit(r, "the guide");
-    let guide = cw_wiki::git::head_commit(r).unwrap();
+    let guide = cl_wiki::git::head_commit(r).unwrap();
     assert!(
         briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off)
             .unwrap()
@@ -342,8 +342,8 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
         "//! Demo crate.\npub fn run() {}\npub fn more() {}\n",
     );
     commit(r, "more code");
-    let head = cw_wiki::git::head_commit(r).unwrap();
-    assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
+    let head = cl_wiki::git::head_commit(r).unwrap();
+    assert_eq!(cl_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
     let facts = briefing::brief(r, Explain::Facts, Review::Off, false).unwrap();
     assert!(facts.text.contains("The wiki is stale"), "{}", facts.text);
@@ -421,7 +421,7 @@ fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
     update(r);
     write(r, "src/more.rs", "//! More.\npub fn more() {}\n");
     commit(r, "more code");
-    let head = cw_wiki::git::head_commit(r).unwrap();
+    let head = cl_wiki::git::head_commit(r).unwrap();
 
     let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off, false).unwrap();
     assert!(
@@ -476,9 +476,9 @@ fn the_waiting_line_orders_a_batch_for_each_host() {
     update(r);
     // The demo has fewer notes than one agent is lent, so one agent gets
     // them all, whatever the count.
-    let waiting = cw_wiki::explanations::waiting_counts(r).unwrap().total();
+    let waiting = cl_wiki::explanations::waiting_counts(r).unwrap().total();
     assert!(
-        (1..cw_wiki::explanations::MAX_LIMIT).contains(&waiting),
+        (1..cl_wiki::explanations::MAX_LIMIT).contains(&waiting),
         "{waiting}"
     );
     let up_to = format!("up to {waiting} waiting notes");
@@ -532,7 +532,7 @@ fn a_linked_worktree_is_told_from_the_main_checkout() {
     write(&main, "a.txt", "one\n");
     git(&main, &["add", "-A"]);
     git(&main, &["commit", "-q", "-m", "first"]);
-    assert!(!cw_wiki::git::is_linked_worktree(&main));
+    assert!(!cl_wiki::git::is_linked_worktree(&main));
 
     let linked = dir.path().join("linked");
     git(
@@ -546,11 +546,11 @@ fn a_linked_worktree_is_told_from_the_main_checkout() {
             "side",
         ],
     );
-    assert!(cw_wiki::git::is_linked_worktree(&linked));
-    assert!(!cw_wiki::git::is_linked_worktree(&main));
+    assert!(cl_wiki::git::is_linked_worktree(&linked));
+    assert!(!cl_wiki::git::is_linked_worktree(&main));
 
     let bare = tempfile::tempdir().unwrap();
-    assert!(!cw_wiki::git::is_linked_worktree(bare.path()));
+    assert!(!cl_wiki::git::is_linked_worktree(bare.path()));
 }
 
 #[test]
@@ -573,10 +573,10 @@ fn a_note_that_waits_to_be_retired_is_no_note_of_the_wiki() {
     commit(r, "retire legacy");
     update(r);
 
-    let meta = cw_vault::VaultMeta::load(&r.join("obsidian")).unwrap();
+    let meta = cl_vault::VaultMeta::load(&r.join("obsidian")).unwrap();
     assert_eq!(
         meta.by_path(NOTE).unwrap().gone,
-        Some(cw_vault::Gone::Pending)
+        Some(cl_vault::Gone::Pending)
     );
     let live = meta.notes.len() - 1;
     assert_eq!(meta.live_notes(), live);
@@ -590,18 +590,18 @@ fn a_note_that_waits_to_be_retired_is_no_note_of_the_wiki() {
     let mut index = Index::open_in_memory().unwrap();
     support::no_model_server();
     service::reindex(r, &mut index).unwrap();
-    assert_eq!(cw_wiki::query::status(r, &index).unwrap().notes, live);
+    assert_eq!(cl_wiki::query::status(r, &index).unwrap().notes, live);
     // A search does not answer from it.
     assert_eq!(service::index_notes(r, &mut index).unwrap(), live);
     // Read by name, it says what it is.
-    let note = cw_wiki::query::read_note(r, NOTE).unwrap();
-    assert_eq!(note.info.state, cw_vault::NoteState::Gone);
-    assert_eq!(note.info.gone, Some(cw_vault::Gone::Pending));
+    let note = cl_wiki::query::read_note(r, NOTE).unwrap();
+    assert_eq!(note.info.state, cl_vault::NoteState::Gone);
+    assert_eq!(note.info.gone, Some(cl_vault::Gone::Pending));
     // One finding, not one for each path it names.
-    let drift = cw_wiki::health::doc_drift(r, &index).unwrap().drift;
+    let drift = cl_wiki::health::doc_drift(r, &index).unwrap().drift;
     let found: Vec<_> = drift.iter().filter(|d| d.note == NOTE).collect();
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].kind, cw_wiki::health::DriftKind::SubjectGone);
+    assert_eq!(found[0].kind, cl_wiki::health::DriftKind::SubjectGone);
     assert!(found[0].detail.contains("retire proposal"), "{found:?}");
 }
 

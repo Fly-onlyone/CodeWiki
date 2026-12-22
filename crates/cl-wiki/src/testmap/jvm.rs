@@ -1,7 +1,7 @@
 //! Java and Kotlin tests: annotated test methods and Kotest specs, run by
 //! Gradle or Maven in the module that owns the file.
 
-use cw_core::{Language, Symbol, SymbolKind};
+use cl_core::{Language, Symbol, SymbolKind};
 
 use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage, join_path, parent_dir};
 use crate::units::is_jvm_test_file;
@@ -33,7 +33,7 @@ fn is_jvm_test(symbol: &Symbol) -> bool {
             .attrs
             .iter()
             .any(|a| JVM_TEST_ANNOTATIONS.contains(&a.rsplit('.').next().unwrap_or(a))),
-        SymbolKind::Class => symbol.attrs.iter().any(|a| a == cw_parse::KOTEST_ATTR),
+        SymbolKind::Class => symbol.attrs.iter().any(|a| a == cl_parse::KOTEST_ATTR),
         _ => false,
     }
 }

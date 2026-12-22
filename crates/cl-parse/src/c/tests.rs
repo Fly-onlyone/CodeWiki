@@ -1,5 +1,5 @@
 use super::*;
-use cw_core::Symbol;
+use cl_core::Symbol;
 
 fn repo_include(spec: &str, quoted: bool) -> Include {
     match (spec, quoted) {

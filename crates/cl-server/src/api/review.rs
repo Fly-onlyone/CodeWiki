@@ -9,7 +9,7 @@ pub(super) struct ProposalDetail {
     proposed: String,
     /// The pictures the note would get, for an agent's proposal.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pictures: Vec<cw_illustrate::Picture>,
+    pictures: Vec<cl_illustrate::Picture>,
 }
 
 pub(super) async fn list_proposals(
@@ -29,7 +29,7 @@ pub(super) async fn get_proposal(
             proposal: proposal::get(&vault, &pid)?,
             patch: proposal::patch_text(&vault, &pid)?,
             proposed: proposal::proposed_text(&vault, &pid)?,
-            pictures: cw_illustrate::parse_pictures(&proposal::pictures_text(&vault, &pid)?),
+            pictures: cl_illustrate::parse_pictures(&proposal::pictures_text(&vault, &pid)?),
         })
     })
     .await

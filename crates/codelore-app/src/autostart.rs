@@ -69,7 +69,7 @@ fn same(value: Option<&str>, command: &str) -> bool {
 /// CodeWiki's. `None` for a copy that is not installed, which cannot be
 /// started this way.
 pub fn enabled() -> Option<bool> {
-    let install = cw_update::installed_dir()?;
+    let install = cl_update::installed_dir()?;
     Some(enabled_in(RUN_KEY, &install))
 }
 
@@ -81,7 +81,7 @@ fn enabled_in(key: &str, install: &Path) -> bool {
 /// Turn the start at sign-in on or off for this installation. Either way
 /// CodeWiki's value goes: on, the app's own takes its place.
 pub fn set(on: bool) -> Result<(), String> {
-    let install = cw_update::installed_dir()
+    let install = cl_update::installed_dir()
         .ok_or("Only an installed copy of CodeLore can start with Windows.")?;
     set_in(RUN_KEY, &install, on)
 }

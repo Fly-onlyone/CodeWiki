@@ -246,12 +246,12 @@ impl AppView {
             .iter()
             .map(|repo| (repo.name.clone(), repo.path.clone()))
             .collect();
-        let saved_remote = cw_client::saved_remote();
-        let env_url = cw_client::env_remote();
-        let logs_dir = cw_core::logs::dir().display().to_string();
-        let data_dir = cw_core::paths::data_dir().display().to_string();
-        let log_level_env = cw_core::logs::level_set_by();
-        let level = cw_core::logs::level_name(cw_core::logs::current_level());
+        let saved_remote = cl_client::saved_remote();
+        let env_url = cl_client::env_remote();
+        let logs_dir = cl_core::logs::dir().display().to_string();
+        let data_dir = cl_core::paths::data_dir().display().to_string();
+        let log_level_env = cl_core::logs::level_set_by();
+        let level = cl_core::logs::level_name(cl_core::logs::current_level());
         settings_pages::page(
             category,
             &Model {
@@ -294,8 +294,8 @@ impl AppView {
                 log_level_env: log_level_env.as_deref(),
                 logs_dir: &logs_dir,
                 data_dir: &data_dir,
-                error_reports: cw_telemetry::reporting(),
-                error_reports_on: cw_telemetry::consent(),
+                error_reports: cl_telemetry::reporting(),
+                error_reports_on: cl_telemetry::consent(),
             },
         )
     }

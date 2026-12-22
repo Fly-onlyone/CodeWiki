@@ -2,7 +2,7 @@
 //! `dotnet test` on the project nearest above the file, narrowed to the
 //! file's test classes under VSTest.
 
-use cw_core::{Language, Symbol, SymbolKind};
+use cl_core::{Language, Symbol, SymbolKind};
 
 use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 use crate::units::{is_csharp_test_attribute, is_test_file, xml_attribute, xml_elements};

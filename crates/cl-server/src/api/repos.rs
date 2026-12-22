@@ -137,7 +137,7 @@ pub(super) fn approve_everything(state: &AppState, repo: &Repo) -> Vec<explanati
 
 /// Re-index a repository and bring its wiki up to date, holding the write
 /// lock. Shared by the update route and the git webhook.
-fn run_update(state: &AppState, id: &str) -> Result<cw_wiki::Report> {
+fn run_update(state: &AppState, id: &str) -> Result<cl_wiki::Report> {
     let repo = Repo::open(state, id)?;
     // Before the lock: an update that waits for another one is running too,
     // as far as whoever asked for it can tell.
@@ -162,7 +162,7 @@ fn run_update(state: &AppState, id: &str) -> Result<cw_wiki::Report> {
 pub(super) async fn update_repo(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<cw_wiki::Report> {
+) -> Api<cl_wiki::Report> {
     blocking(move || run_update(&state, &id)).await
 }
 
@@ -276,7 +276,7 @@ pub(super) async fn workspace_contracts(
 pub(super) async fn repo_contracts(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<cw_wiki::contracts::RepoContracts> {
+) -> Api<cl_wiki::contracts::RepoContracts> {
     blocking(move || {
         let data_dir = &state.0.config.data_dir;
         workspace::repo_contracts(data_dir, &crate::repos::get(data_dir, &id)?)

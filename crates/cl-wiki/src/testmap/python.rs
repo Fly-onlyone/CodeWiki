@@ -20,8 +20,8 @@
 
 use std::collections::HashMap;
 
-use cw_core::{Language, Symbol, SymbolKind};
-use cw_parse::jsbuild::ancestors;
+use cl_core::{Language, Symbol, SymbolKind};
+use cl_parse::jsbuild::ancestors;
 
 use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 

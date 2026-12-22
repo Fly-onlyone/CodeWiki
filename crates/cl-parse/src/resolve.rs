@@ -1,13 +1,13 @@
 //! Name resolution without a compiler.
 //!
 //! Turns the per-file facts into graph edges. Resolution is heuristic, so each
-//! edge records how it was matched; see [`cw_core::Confidence`].
+//! edge records how it was matched; see [`cl_core::Confidence`].
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use cw_core::{Confidence, Edge, EdgeKind, Language, Symbol, SymbolKind, Visibility, file_node};
+use cl_core::{Confidence, Edge, EdgeKind, Language, Symbol, SymbolKind, Visibility, file_node};
 
 use crate::kotlin::EXTENSION_ATTR;
 use crate::rust::ParsedFile;

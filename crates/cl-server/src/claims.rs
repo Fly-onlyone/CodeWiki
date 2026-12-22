@@ -1,7 +1,7 @@
 //! Which waiting notes an agent holds.
 //!
 //! Several coding-agent sessions may explain notes at once. The backend lends
-//! each note it lists to one agent for [`cw_core::CLAIM_MINUTES`] minutes, so
+//! each note it lists to one agent for [`cl_core::CLAIM_MINUTES`] minutes, so
 //! that two agents never get the same one. Nothing is written to disk: a new
 //! backend starts with no claims, and an expired one frees itself.
 
@@ -15,7 +15,7 @@ pub(crate) struct Claims {
 }
 
 fn period() -> Duration {
-    Duration::from_secs(cw_core::CLAIM_MINUTES * 60)
+    Duration::from_secs(cl_core::CLAIM_MINUTES * 60)
 }
 
 impl Claims {

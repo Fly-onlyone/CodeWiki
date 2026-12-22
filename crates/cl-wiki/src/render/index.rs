@@ -391,7 +391,7 @@ mod tests {
     #[test]
     fn the_notes_by_folder_are_the_ones_a_pass_over_all_notes_finds() {
         let dir = crate::plan::tests::sample_repo();
-        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let facts = cl_parse::scan_repo(dir.path()).unwrap();
         let repo = Repo::at(dir.path(), &facts, &[]);
         let plan = crate::plan::plan(&repo, &HashMap::new(), &HashSet::new());
         let dirs = Dirs::new(&plan);

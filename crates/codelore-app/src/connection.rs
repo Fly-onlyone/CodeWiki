@@ -127,12 +127,12 @@ impl Sequence {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attempt {
     /// Find a backend, or start the one on this machine
-    /// (`cw_client::Backend::connect`).
+    /// (`cl_client::Backend::connect`).
     Full,
-    /// Only look for one that answers (`cw_client::Backend::find`).
+    /// Only look for one that answers (`cl_client::Backend::find`).
     ProbeOnly,
     /// Stop the backend in use, which hung, then start another
-    /// (`cw_client::Backend::replace`).
+    /// (`cl_client::Backend::replace`).
     Replace,
 }
 
@@ -153,7 +153,7 @@ pub enum Poll {
     /// No answer, and nothing says the backend still runs.
     Silent,
     /// No answer in time from a backend whose process runs and whose port is
-    /// open (`cw_client::Unanswered::busy`): it is kept.
+    /// open (`cl_client::Unanswered::busy`): it is kept.
     Busy,
     /// Not asked: there is no backend, or an update is being installed.
     NotAsked,

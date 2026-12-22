@@ -1,6 +1,6 @@
 //! The tools about the quality of the code: hotspots, health, decisions, tests, coverage, security and refactoring.
 
-use cw_client::encode;
+use cl_client::encode;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{ErrorData as McpError, tool, tool_router};

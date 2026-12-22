@@ -159,7 +159,7 @@ param(
 $ErrorActionPreference = "Stop"
 # The pass without a graphics card runs these. Each id has been run outside
 # the full order with the setup below it: A1 (host check), S1/SX/S3 (only with
-# -Hardened), C1 and C5 (unpack, install), D2 (the wiki of cw-core), E1, P1
+# -Hardened), C1 and C5 (unpack, install), D2 (the wiki of cl-core), E1, P1
 # and E3 (start from the Start menu, idle load, a repository opened); NG0
 # ends that app; then the title bar's buttons and unsaved edits (W0 to W7),
 # F2 (start and leave alone), the look (BG1, HV1, TB1, CH1, PL1, WT1, LK1, TT1,
@@ -194,7 +194,7 @@ $NoGpuCases = @(
     "BK1"
 )
 # What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
-# installed package, the wiki of cw-core, an app that has opened cw-core), as the smoke set keeps them.
+# installed package, the wiki of cl-core, an app that has opened cl-core), as the smoke set keeps them.
 # RB1 to RB4 install what they need themselves and need none.
 $CaseNeeds = @{
     "RB5" = @("C1", "C5", "D2")
@@ -686,7 +686,7 @@ function Get-AppLogMark {
 # file says on from the first install, and SENTRY_ENVIRONMENT (set once the
 # guest is up) keeps the pass's events apart from real users' in the Sentry
 # project. An Error record of the app, the backend or the MCP bridge is a
-# report (crates/cw-telemetry), so the rig also keeps every Error line of the
+# report (crates/cl-telemetry), so the rig also keeps every Error line of the
 # guest's logs, case by case: that list is what ER9 judges, whether or not the
 # package carries a DSN, and what the events in Sentry are held against
 # afterwards (logs\error-reports.json says where to look).
@@ -710,7 +710,7 @@ $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
     @{ Case = "RC2"; Program = "app"; Message = "backend program \(codelore\.exe\) is missing"; Reason = "RC2 starts the app with codelore.exe held away" }
-    # Still an Error line of gpui in app.log, and no report: cw_telemetry sends
+    # Still an Error line of gpui in app.log, and no report: cl_telemetry sends
     # it as trail only (is_pointer_on_another_desktop). An event in Sentry
     # with this text is a defect.
     @{ Case = "*"; Program = "app"; Message = "^: unable to get cursor position: Access is denied"; Reason = "gpui asks where the pointer is while Windows shows another desktop (sign-in, lock, UAC)" }
@@ -1034,7 +1034,7 @@ Test-Case "A1" "Package contents" "three programs and the three shims of the old
     if ($entries -notcontains "plugins/.agents/plugins/marketplace.json") { $missing += "plugins/.agents/plugins/marketplace.json" }
     # The agent that the session-start hook has explain waiting notes.
     if ($entries -notcontains "plugins/claude-code/agents/note-writer.md") { $missing += "plugins/claude-code/agents/note-writer.md" }
-    $unpacked = Join-Path ([System.IO.Path]::GetTempPath()) "cwvm-zip-$PID"
+    $unpacked = Join-Path ([System.IO.Path]::GetTempPath()) "clvm-zip-$PID"
     Expand-Archive -Path $Zip -DestinationPath $unpacked -Force
     # Names of the DLLs each program asks Windows for, read from the file itself.
     $imports = foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
@@ -1045,11 +1045,11 @@ Test-Case "A1" "Package contents" "three programs and the three shims of the old
     # Each program carries CodeLore's icon (icon group 1, the same picture as the app's) and version
     # information naming CodeLore and the package's version: Explorer, the Start search and a taskbar
     # pin read them, and a pin or shortcut that CodeWiki 0.10 left starts a shim.
-    if (-not ("CwvmResources" -as [type])) {
+    if (-not ("ClvmResources" -as [type])) {
         Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class CwvmResources {
+public static class ClvmResources {
     [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryExW(string file, IntPtr reserved, uint flags);
     [DllImport("kernel32", SetLastError = true)] static extern IntPtr FindResourceW(IntPtr module, IntPtr name, IntPtr type);
     [DllImport("kernel32")] static extern bool FreeLibrary(IntPtr module);
@@ -1077,7 +1077,7 @@ public static class CwvmResources {
     $resources = foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
         $path = Join-Path $unpacked $exe
         $info = (Get-Item $path).VersionInfo
-        $hasIcon = [CwvmResources]::HasIconGroup($path)
+        $hasIcon = [ClvmResources]::HasIconGroup($path)
         $sameIcon = $hasIcon -and ((& $iconHash $path) -eq $appIcon)
         if ($info.ProductName -ne "CodeLore" -or $info.ProductVersion -ne $packageVersion -or -not $sameIcon) {
             $missing += "$exe`: icon and version information (product '$($info.ProductName)', version '$($info.ProductVersion)', icon group 1: $hasIcon, the app's icon: $sameIcon)"
@@ -1155,12 +1155,12 @@ $guestTarget = "$guestHome\AppData\Local\Programs\CodeLore"
 # keeps. U2, U3, RB1, RB2 and RB4 put it in $guestTarget for their length (Use-InstallFolder).
 $guestOldTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
 $guestNewTarget = $guestTarget
-$guestRepo = "$guestHome\repos\cw-core"
+$guestRepo = "$guestHome\repos\cl-core"
 # -PreviousPackage: the package under test installs under the old names, and every helper from here on,
 # the install folder, the app, the CLI and the data folders, follows them.
 if ($PreviousPackage) { Use-OldNames }
 # A user variable: every program the pass starts, the app's backend and an
-# agent's bridge included, then names its reports' environment (cw_telemetry).
+# agent's bridge included, then names its reports' environment (cl_telemetry).
 # A guest whose screen turns itself off shows black frames (02-after-install and 03-cli of the
 # 0.9.1 pass): the monitor and the sleep timeouts are set to never for this run.
 Measure-Step "keep the guest's screen on" {
@@ -1183,7 +1183,7 @@ Measure-Step "make the guest folders" {
 }
 Measure-Step "copy probe.ps1" { Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\probe.ps1") -GuestDirectory $script:Vm.GuestDir }
 Measure-Step "copy the package" { Copy-ToGuest -Path $Zip -GuestDirectory "$guestHome\Downloads" }
-Measure-Step "copy cw-core" { Copy-ToGuest -Path (Join-Path $root "crates\cw-core") -GuestDirectory "$guestHome\repos" }
+Measure-Step "copy cl-core" { Copy-ToGuest -Path (Join-Path $root "crates\cl-core") -GuestDirectory "$guestHome\repos" }
 $guestZip = "$guestHome\Downloads\$(Split-Path -Leaf $Zip)"
 $guestSetup = $null
 if ($Setup) {
@@ -1680,7 +1680,7 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
     $mark = Get-AppLogMark
     Send-Keys "enter"
     # The app opens the repository it was given: its log says so.
-    [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
+    [void](Wait-AppLog -Pattern "repository: cl-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
     Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
     # Named for the key, not the outcome: the first Enter usually only goes into the folder.
     $c = Shot "folder-first-enter"
@@ -1697,22 +1697,22 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
         @{ Retype = $false; Name = "folder-chosen-at-last" }
     )
     foreach ($try in $tries) {
-        if (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" }) { break }
+        if (Get-Registered $probe | Where-Object { $_.name -eq "cl-core" }) { break }
         if ($try.Retype) { Send-Keys "ctrl+a"; Send-Text $guestRepo; Wait-ScreenSettled -TimeoutSec 1 }
         $mark = Get-AppLogMark
         Send-Keys "enter"
-        [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
+        [void](Wait-AppLog -Pattern "repository: cl-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
         Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
         $taken += Shot $try.Name
         $probe = Get-Probe $try.Name -Quick
     }
     $registered = @(Get-Registered $probe)
     $opened = Get-OpenedRepo
-    $ok = [bool]($registered | Where-Object { $_.name -eq "cw-core" }) -and $opened -eq "cw-core"
+    $ok = [bool]($registered | Where-Object { $_.name -eq "cl-core" }) -and $opened -eq "cl-core"
     # A folder dialog left open takes the next case's keys: in the 0.9.1 full pass H1's Alt+F4 closed
     # it, not the app. Cancel it, so a failed E3 fails alone.
     if (-not $ok) { Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2 }
-    Add-Result -Id "E3" -Title "Open a folder from Home" -Expect "cw-core registered and shown" `
+    Add-Result -Id "E3" -Title "Open a folder from Home" -Expect "cl-core registered and shown" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
         -Observed "palette: 'open folder', Enter; typed $guestRepo, Enter; registered: $(($registered | ForEach-Object { $_.name }) -join ', '); the app's log says it opened '$opened'"
 }
@@ -1771,8 +1771,8 @@ Test-Case "NI1" "Windows knows the app's notification name and icon" "after the 
 Test-Case "TR1" "The tray icon says what the app is doing" "its tooltip names the repository, the state and the MCP status" {
     $icons = @(Get-GuestTrayIcons)
     $name = "$(($icons | Select-Object -First 1).Name)"
-    $ok = $icons.Count -eq 1 -and $name -like "*CodeLore - cw-core - Idle - MCP: no calls yet*"
-    Add-Result -Id "TR1" -Title "The tray icon says what the app is doing" -Expect "one icon; tooltip 'CodeLore - cw-core - Idle - MCP: no calls yet'" `
+    $ok = $icons.Count -eq 1 -and $name -like "*CodeLore - cl-core - Idle - MCP: no calls yet*"
+    Add-Result -Id "TR1" -Title "The tray icon says what the app is doing" -Expect "one icon; tooltip 'CodeLore - cl-core - Idle - MCP: no calls yet'" `
         -Status $(if ($ok) { "pass" } else { "fail" }) `
         -Observed "tray icons named CodeLore: $($icons.Count); tooltip: '$name'; held by: $(($icons | ForEach-Object { $_.Class }) -join ', ') (Shell_TrayWnd is the taskbar, the other the flyout of hidden icons)"
 }
@@ -1849,7 +1849,7 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
     }
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR4" -Title "The tray menu" -Expect "ten rows in order; the first four greyed" -Status note -Shots @($shot) `
-        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cw-core), the state (Idle), the MCP line and the version, then 'Open CodeLore', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
+        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cl-core), the state (Idle), the MCP line and the version, then 'Open CodeLore', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
 }
 
 # 0.9.0 (Dependabot's tray-icon 0.27, the menu's dark mode): the tray menu is drawn in the mode of
@@ -2010,9 +2010,9 @@ Test-Case "TR5" "Quit from the tray menu" "the app and its backend end, and the 
 
 # After a real Quit the next start brings up a new backend. The Start menu gives
 # no folder, and "Open the last repository" is off by default (ROADMAP M11): the
-# app starts on Home with cw-core, the one opened in E3, open ("Open now" on its
-# recent row). Its log names cw-core as the repository since the start.
-Test-Case "E4" "The last repository opens again" "started from the Start menu after Quit: a new backend, and the app starts on Home with cw-core open" {
+# app starts on Home with cl-core, the one opened in E3, open ("Open now" on its
+# recent row). Its log names cl-core as the repository since the start.
+Test-Case "E4" "The last repository opens again" "started from the Start menu after Quit: a new backend, and the app starts on Home with cl-core open" {
     # Without a graphics processor the moving backdrop takes every core (case
     # P1), and the guest then answers too slowly to be driven. In that case
     # the app runs with motion reduced from here on; otherwise as installed.
@@ -2023,10 +2023,10 @@ Test-Case "E4" "The last repository opens again" "started from the Start menu af
     $script:secondProbe = $probe2
     $new = [bool]($probe2.backend -and $probe2.backend.pidAlive -and $probe2.backend.pid -ne $firstBackendPid)
     $opened = Get-OpenedRepo
-    $ok = $new -and (Get-App $probe2).Count -eq 1 -and $opened -eq "cw-core"
-    Add-Result -Id "E4" -Title "The last repository opens again" -Expect "a new backend; one app; on Home with cw-core the open repository" `
+    $ok = $new -and (Get-App $probe2).Count -eq 1 -and $opened -eq "cl-core"
+    Add-Result -Id "E4" -Title "The last repository opens again" -Expect "a new backend; one app; on Home with cl-core the open repository" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($search, $again) `
-        -Observed "backend pid $($probe2.backend.pid) alive $($probe2.backend.pidAlive) (the one that ended was $firstBackendPid); app processes $((Get-App $probe2).Count); the app's log names '$(if ($opened) { $opened } else { 'nothing' })' as the open repository since it started; read the second screenshot: Home, with cw-core's recent row marked 'Open now'"
+        -Observed "backend pid $($probe2.backend.pid) alive $($probe2.backend.pidAlive) (the one that ended was $firstBackendPid); app processes $((Get-App $probe2).Count); the app's log names '$(if ($opened) { $opened } else { 'nothing' })' as the open repository since it started; read the second screenshot: Home, with cl-core's recent row marked 'Open now'"
 }
 
 Test-Case "E2" "Backend after first launch" "backend.json written, health answers, token required" {
@@ -2535,7 +2535,7 @@ $layout = @{
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)
     tab         = @(330, 112)   # the first tab
     tab2        = @(440, 112)   # the second tab, when the first is 'Wiki map' (it ends near 370)
-    noteLink    = @(354, 540)   # the link 'cw-core' of _HOME, with the window at 992x688
+    noteLink    = @(354, 540)   # the link 'cl-core' of _HOME, with the window at 992x688
     detailsBlank = @(-130, 600) # empty space in the details pane of _HOME, below its source list
     reviewAll   = @(311, 158)   # the review queue's header checkbox (select all)
     reviewRow3  = @(388, 304)   # the queue's third row, its label
@@ -2630,7 +2630,7 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
 
 # Forget which sidebar folders are open (sidebar_tree.rs keeps them per repository in
 # sidebar_folders-<repo id>.txt), so that the sidebar starts as on a first run: a case that opened a
-# note in the cw-core folder left it open, and the layout points below it then hit other rows
+# note in the cl-core folder left it open, and the layout points below it then hit other rows
 # (HV1 and TT1 Ctrl+clicked 'Error' for 'Build and Test' in 0.9.1's second pass).
 function Reset-GuestSidebarFolders {
     Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeLore\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
@@ -2685,7 +2685,7 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
     $taken += Shot "selected-row"
     Stop-GuestApp
     Add-Result -Id "HV1" -Title "Hover, press and selection" -Expect "each hovered control differs from the first picture; the pressed row fills, with the press's ripple over it; the open note's row carries the bar" -Status note -Shots $taken `
-        -Observed "window placed at 992x688; pointer rested 1.2 s on: the title bar (rest), a sidebar row, the Home icon, the Open recent icon, the second tab (Build and Test, opened by a Ctrl+click and not the one shown) and the link 'cw-core' of _HOME; the row held down: $pressed; read the screenshots: the row fills and shifts right with its icon grown, the Home and Open recent icons grow and brighten, the second tab tints, the link gets a solid underline; the pressed row fills darker; in the last the row of the note opened by the press has a glowing bar at its left edge"
+        -Observed "window placed at 992x688; pointer rested 1.2 s on: the title bar (rest), a sidebar row, the Home icon, the Open recent icon, the second tab (Build and Test, opened by a Ctrl+click and not the one shown) and the link 'cl-core' of _HOME; the row held down: $pressed; read the screenshots: the row fills and shifts right with its icon grown, the Home and Open recent icons grow and brighten, the second tab tints, the link gets a solid underline; the pressed row fills darker; in the last the row of the note opened by the press has a glowing bar at its left edge"
 }
 
 # ---------------------------------------------------------------- TB1, CH1 and WT1, a narrow window (0.5.0)
@@ -2763,15 +2763,15 @@ Test-Case "PL1" "The palette fits a small window" "at 960x600 the palette's fram
         -Observed "window placed at 960x600 on _HOME; Ctrl+K with an empty query (picture 1), then 'theme' typed (picture 2), then Escape; read the screenshots: the palette's frame and its bottom border end above the window's bottom edge, the rows are whole (none cut, 'Choose theme' included when it is listed), and the list holds fewer rows rather than a cut one"
 }
 
-Test-Case "WT1" "The window title on Home" "a note of the repository shows 'CodeLore — cw-core' in the title bar, Home shows 'CodeLore' alone" {
+Test-Case "WT1" "The window title on Home" "a note of the repository shows 'CodeLore — cl-core' in the title bar, Home shows 'CodeLore' alone" {
     Stop-GuestApp
     $noteShot = Show-NarrowWindow -Arguments $guestRepo, "_HOME" -Name "title-note"
     Stop-GuestApp
     # Not $home: PowerShell's $HOME is read-only, whatever the case.
     $homeShot = Show-NarrowWindow -Arguments $guestRepo, "home:" -Name "title-home"
     Stop-GuestApp
-    Add-Result -Id "WT1" -Title "The window title on Home" -Expect "the note's title bar names cw-core; Home's names no repository" -Status note -Shots @($noteShot, $homeShot) `
-        -Observed "started on _HOME, then on home: with cw-core open behind it; the title is drawn by the app (Windows keeps 'CodeLore' as the window text either way), so it is read off the screenshots: the first title bar reads 'CodeLore — cw-core', the second 'CodeLore'"
+    Add-Result -Id "WT1" -Title "The window title on Home" -Expect "the note's title bar names cl-core; Home's names no repository" -Status note -Shots @($noteShot, $homeShot) `
+        -Observed "started on _HOME, then on home: with cl-core open behind it; the title is drawn by the app (Windows keeps 'CodeLore' as the window text either way), so it is read off the screenshots: the first title bar reads 'CodeLore — cl-core', the second 'CodeLore'"
 }
 
 # ---------------------------------------------------------------- TT1, tab tools (0.5.0)
@@ -2802,10 +2802,10 @@ function Set-GuestTabPref {
     }
 }
 
-# The link 'cw-core' of _HOME is [[01-Core/cw-core/_index|cw-core/]]: a vault
+# The link 'cl-core' of _HOME is [[01-Core/cl-core/_index|cl-core/]]: a vault
 # path without .md, as Obsidian writes it. Until 0.5.0 the backend did not
-# find it ("not found: note '01-Core/cw-core/_index'", query.rs find_entry).
-Test-Case "LK1" "A link by folder path" "a click on the link 'cw-core' of _HOME opens the cw-core folder's map" {
+# find it ("not found: note '01-Core/cl-core/_index'", query.rs find_entry).
+Test-Case "LK1" "A link by folder path" "a click on the link 'cl-core' of _HOME opens the cl-core folder's map" {
     Stop-GuestApp
     $info = Show-TabWindow
     # As in HV1: after the start's click on the title bar, the pointer's way
@@ -2820,8 +2820,8 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cw-core' of _HOME 
     Wait-ScreenSettled -TimeoutSec 4
     $shot = Shot "link-folder-map"
     Stop-GuestApp
-    Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cw-core folder's map opens; no 'not found' banner" -Status note -Shots @($shot) `
-        -Observed "window placed at 992x688 on _HOME; clicked the link 'cw-core' ([[01-Core/cw-core/_index|cw-core/]]); read the screenshot: the page shows the map of cw-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
+    Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cl-core folder's map opens; no 'not found' banner" -Status note -Shots @($shot) `
+        -Observed "window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
 }
 
 Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the row's mark goes when its menu closes; Ctrl+click and middle-click open new tabs; Close others leaves one; tabs off hides the strip; new tabs on opens every note in its own tab" {
@@ -2840,7 +2840,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         $taken += Shot "tabs-sidebar-menu-closed"
         # A Ctrl+click on Operations > Build and Test, then a middle-click on
         # Core > Overview: two new tabs, the last one shown. (The link
-        # 'cw-core' of _HOME is LK1's.)
+        # 'cl-core' of _HOME is LK1's.)
         $lx, $ly = Get-LayoutPoint -Info $info -Name "sidebarRow2"
         Send-Click -X $lx -Y $ly -Hold "ctrl"; Wait-ScreenSettled -TimeoutSec 3
         Send-Click -X $x -Y $y -Button middle; Wait-ScreenSettled -TimeoutSec 3
@@ -2902,7 +2902,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
 # runs it, with the host's JSON on stdin, so it needs no login.
 Test-Case "AC1" "Notes per session" "the dropdown shows the saved count; the hook orders one note-writer per 20 notes of min(count, waiting), 20 when no count is saved" {
     $readWaiting = @'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 $waiting = (Invoke-Backend GET "/v1/repos/$id/explanations?all=true" | ConvertFrom-Json).waiting
 "waiting=$([int]$waiting.behind + [int]$waiting.unexplained)"
 '@
@@ -2910,7 +2910,7 @@ $waiting = (Invoke-Backend GET "/v1/repos/$id/explanations?all=true" | ConvertFr
     $counted = Invoke-GuestBackendScript -Script $readWaiting
     if ($counted.Output -notmatch "waiting=(\d+)") { throw "could not count the waiting notes: $($counted.Output)" }
     $waiting = [int]$Matches[1]
-    if ($waiting -eq 0) { throw "no note of cw-core waits, so no count can be judged" }
+    if ($waiting -eq 0) { throw "no note of cl-core waits, so no count can be judged" }
     $switchBefore = (Invoke-GuestScript -Script "if (Test-Path `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`") { (Get-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" -Raw).Trim() } else { '(none)' }").Output.Trim()
     $shot = $null
     try {
@@ -2955,7 +2955,7 @@ Remove-Item $file -ErrorAction SilentlyContinue
     $failed = @($checks | Where-Object { -not $_.Ok })
     Add-Result -Id "AC1" -Title "Notes per session" -Expect "the dropdown reads 50; orders for 5, 50, all and no file match one note-writer per 20 notes of min(count, $waiting waiting)" `
         -Status $(if ($failed.Count -eq 0) { "pass" } else { "fail" }) -Shots @($shot) -Output $run.Output `
-        -Observed "$waiting notes of cw-core wait; expected in the order: $(($checks | ForEach-Object { "$($_.Name) -> '$($_.Want)' $(if ($_.Ok) { 'found' } else { 'MISSING' })" }) -join '; '); the switch is back to '$switchBefore' and the count file is gone; read the screenshot: Settings > Repositories shows the switch on and 'Notes per session' set to 50 under it"
+        -Observed "$waiting notes of cl-core wait; expected in the order: $(($checks | ForEach-Object { "$($_.Name) -> '$($_.Want)' $(if ($_.Ok) { 'found' } else { 'MISSING' })" }) -join '; '); the switch is back to '$switchBefore' and the count file is gone; read the screenshot: Settings > Repositories shows the switch on and 'Notes per session' set to 50 under it"
 }
 
 # ---------------------------------------------------------------- RC1, NW1 and RC2, the backend lost and found
@@ -2981,8 +2981,8 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     $toast = [bool]($lines | Where-Object { $_ -match "toast backend" })
     $probe = Get-Probe "backend-back" -Quick
     $shot = Shot "backend-back"
-    $ok = $after -and $after.Pid -ne $before.Pid -and $after.Health -eq 200 -and $toast -and (Get-App $probe).Count -eq 1 -and (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })
-    Add-Result -Id "RC1" -Title "The backend ends while the window is open" -Expect "a new backend answers; the log says 'toast backend'; the app still shows cw-core" `
+    $ok = $after -and $after.Pid -ne $before.Pid -and $after.Health -eq 200 -and $toast -and (Get-App $probe).Count -eq 1 -and (Get-Registered $probe | Where-Object { $_.name -eq "cl-core" })
+    Add-Result -Id "RC1" -Title "The backend ends while the window is open" -Expect "a new backend answers; the log says 'toast backend'; the app still shows cl-core" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($sheet, $shot) -Output ($lines -join "`n") `
         -Observed "backend $($before.Pid) ended by force; then backend $($after.Pid) alive $($after.Alive), health $($after.Health); the app's log: toast 'backend' $toast; app processes $((Get-App $probe).Count); read the contact sheet (a frame about each 2 s): the toast 'Reconnected' at the bottom right, and before it the banner 'Backend not reachable, reconnecting…' above the page when a frame caught the two seconds it is up (with -GuideShots, reconnect-banner-held shows it held)"
     # The guide's picture: the banner is up for only about two seconds, and a frame of
@@ -3138,7 +3138,7 @@ function Read-GuestSuspendLog {
     (Invoke-GuestScript -Script "Get-Content -LiteralPath '$($Held.Log)' -ErrorAction SilentlyContinue").Output
 }
 
-# A guest with no backend and no app, then the app on cw-core and the backend it starts itself (so that
+# A guest with no backend and no app, then the app on cl-core and the backend it starts itself (so that
 # the app, and not a case, owns it). Returns the backend's state.
 function Start-BackendCase {
     Stop-GuestApp
@@ -3233,7 +3233,7 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     if (-not $after -or $after.Pid -ne $before.Pid -or $after.Health -ne 200) { $problems += "backend after: $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }), before $($before.Pid)" }
     if ($serves2.Count -ne 1 -or $serves2[0] -ne $before.Pid) { $problems += "backends after the hold: $($serves2 -join ',') (expected only $($before.Pid))" }
     if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
-    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
+    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cl-core" })) { $problems += "cl-core is no longer registered" }
     if ($icons.Count -eq 0) { $problems += "no CodeLore tray icon was found while the backend was held$(if ($script:bk1TrayError) { " (reading the tray failed: $($script:bk1TrayError))" })" }
     elseif ($tooltip -notlike "*Backend busy*") { $problems += "the tray's tooltip while the backend was held, 20 s of looking: '$tooltip'" }
     $helperLog = Read-GuestSuspendLog $held
@@ -3328,7 +3328,7 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
     if (-not ($lines | Where-Object { $_ -match "the backend stopped answering" })) { $problems += "the app's log never said the backend stopped answering" }
     if (-not ($lines | Where-Object { $_ -match "stopping the backend at .*, which was replaced" })) { $problems += "the app's log never said it stopped the replaced backend" }
     if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
-    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
+    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cl-core" })) { $problems += "cl-core is no longer registered" }
     # -PreviousPackage: why the case fails on the previous release, from the sampler alone (the log lines
     # "stopped answering" and "which was replaced" are not in 0.10.0): a second backend started while
     # the first was held, and the first was never stopped, so two were alive at once, to the end.
@@ -3497,7 +3497,7 @@ Test-Case "BK5" "The graph opens after a held backend answers again" "Sync wiki 
         elseif ($last -notmatch "page drawn: graph") { $problems += "a page drawn after the graph replaced it: '$last'" }
         # Any answer of the backend ends the busy state: 'the backend answers again' comes before the graph is
         # drawn, or at most 2 s after it. Before the fix the banner stayed up to 30 s over the drawn graph. Each
-        # log line starts with its UTC time (2026-11-13T20:03:13.123Z, cw-core logs.rs); without one the order of
+        # log line starts with its UTC time (2026-11-13T20:03:13.123Z, cl-core logs.rs); without one the order of
         # the lines in the log decides.
         $gapText = "not measured"
         if ($answers -and $drawn) {
@@ -3642,11 +3642,11 @@ Test-Case "RB5" "CODEWIKI_LOG still sets the log level" "with only CODEWIKI_LOG=
 
 # ---------------------------------------------------------------- RV1, RV2 and SG1, reviews and search
 # A note edited by hand is not rewritten when the code under it changes: the
-# sync proposes the change instead (cw-vault lifecycle). Three such notes are
+# sync proposes the change instead (cl-vault lifecycle). Three such notes are
 # made here, and a sync from outside the app (the backend's update route, as
 # a coding agent's sync_wiki does) raises them while the app is open.
 $reviewRepoId = $null
-Test-Case "RV1" "New reviews arrive while the window is open" "three notes edited by hand, the code under them changed and a sync run from outside: the toast '3 new reviews in cw-core'" {
+Test-Case "RV1" "New reviews arrive while the window is open" "three notes edited by hand, the code under them changed and a sync run from outside: the toast '3 new reviews in cl-core'" {
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 20
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -3656,7 +3656,7 @@ Test-Case "RV1" "New reviews arrive while the window is open" "three notes edite
     Hold-For 8 -Reason "RV1: the app takes its first count of waiting reviews on a poll of its own, before the sync"
     $mark = Get-AppLogMark
     $run = Invoke-GuestBackendScript -TimeoutSec 600 -Script (@'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 "repo: $id"
 $repo = '{{REPO}}'
 $notes = Invoke-Backend GET "/v1/repos/$id/notes" | ConvertFrom-Json
@@ -3713,7 +3713,7 @@ do {
     $ok = $edited -eq 3 -and $pending -ge 3 -and $toast
     Add-Result -Id "RV1" -Title "New reviews arrive while the window is open" -Expect "3 notes edited; 3 or more proposals pending; the log says 'toast review:<repo>'" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($sheet) -Output ($run.Output + "`n" + ($lines -join "`n")) `
-        -Observed "notes edited by hand with their code changed: $edited; proposals pending after the sync: $pending; the app's log: a review toast $toast; read the contact sheet: the toast '$pending new reviews in cw-core' with 'Open review' at the bottom right, and 'Review ($pending)' in the toolbar"
+        -Observed "notes edited by hand with their code changed: $edited; proposals pending after the sync: $pending; the app's log: a review toast $toast; read the contact sheet: the toast '$pending new reviews in cl-core' with 'Open review' at the bottom right, and 'Review ($pending)' in the toolbar"
 }
 
 # The queue sits beside the open proposal. The header's box selects every
@@ -3767,7 +3767,7 @@ foreach ($state in 'pending', 'approved', 'rejected') { "${state}: $(@($all | Wh
 # the app's own sender (notifier.rs), where GPUI's call logged an Error for
 # every frame it skipped.
 $replaceProposal = @'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 $repo = '{{REPO}}'
 $notes = Invoke-Backend GET "/v1/repos/$id/notes" | ConvertFrom-Json
 $all = @($notes)
@@ -3815,7 +3815,7 @@ Test-Case "RV3" "A waiting proposal is replaced" "a second change to the same co
     $lines = Get-AppLogSince $mark "toast|Windows notification"
     $errors = Get-AppLogSince $start " ERROR "
     $end = Invoke-GuestBackendScript -TimeoutSec 120 -Script (@'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 $list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
 foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 'reject: ' + (Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject") }
 '@)
@@ -3829,7 +3829,7 @@ foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 
     $status = if (-not ($replaced -and $firstToast -and $secondToast) -or $errors) { "fail" } elseif (-not $behind) { "note" } elseif ($toWindows) { "pass" } else { "fail" }
     Add-Result -Id "RV3" -Title "A waiting proposal is replaced" -Expect "one proposal waits before and after, with another id; the log says 'toast review:<repo>' both times and 'Windows notification review:<repo>' the second time; no Error line" `
         -Status $status -Shots @($one, $two) -Output ($first.Output + "`n--- second`n" + $second.Output + "`n--- the app's log`n" + ($lines -join "`n") + "`n--- errors`n" + ($errors -join "`n") + "`n--- end`n" + $end.Output) `
-        -Observed "a note edited by hand and its code changed twice: proposals waiting $pending1, then $pending2; the id changed: $($ids1 -ne $ids2); a review toast after the first sync $firstToast, after the second $secondToast; the app's window on screen and not in front for the second (the taskbar clicked): $behind; the notice also sent to Windows by the app's own sender: $toWindows; Error lines in the app's log: $(@($errors).Count); read the second contact sheet: the toast in the window and a Windows notification '1 new review in cw-core' at the screen's corner"
+        -Observed "a note edited by hand and its code changed twice: proposals waiting $pending1, then $pending2; the id changed: $($ids1 -ne $ids2); a review toast after the first sync $firstToast, after the second $secondToast; the app's window on screen and not in front for the second (the taskbar clicked): $behind; the notice also sent to Windows by the app's own sender: $toWindows; Error lines in the app's log: $(@($errors).Count); read the second contact sheet: the toast in the window and a Windows notification '1 new review in cl-core' at the screen's corner"
 }
 
 # Search suggests while the user types: the field under the toolbar lists
@@ -4216,7 +4216,7 @@ function Move-GuestSettingsToStartup {
 # no repository and no view opens the wiki map of the last repository; off, it
 # opens Home. The switch is turned on through its file (the click's position is
 # not read off a screenshot) and photographed in Settings.
-Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows Home; on: after Quit a plain start shows cw-core's wiki map" {
+Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows Home; on: after Quit a plain start shows cl-core's wiki map" {
     $file = "`$env:APPDATA\CodeLore\open_last.txt"
     Invoke-GuestScript -Script "Remove-Item $file -ErrorAction SilentlyContinue" | Out-Null
     # Starting with the folder makes it the last repository.
@@ -4247,10 +4247,10 @@ Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows
     $d = Shot "open-last-off-plain-start"
     $openedOff = Get-OpenedRepo
     Stop-GuestApp
-    $ok = $ended -and $endedOn -and $exitedAgain -and $opened -eq "cw-core"
-    Add-Result -Id "LR1" -Title "Open the last repository, on and off" -Expect "after Quit, a plain start opens cw-core with the switch on, and Home with it off" `
+    $ok = $ended -and $endedOn -and $exitedAgain -and $opened -eq "cl-core"
+    Add-Result -Id "LR1" -Title "Open the last repository, on and off" -Expect "after Quit, a plain start opens cl-core with the switch on, and Home with it off" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c, $d) `
-        -Observed "Settings > Appearance photographed with the switch off, then on (open_last.txt written); Quit ended the app and its backend by itself: $ended, $endedOn, $exitedAgain; plain start with the switch on opened '$opened'; off, '$openedOff'; read the screenshots: the first two show the Startup card at the foot of Settings > Appearance (scrolled to the page's end) with 'Open the last repository' off, then on; the third is cw-core's wiki map, the fourth Home. open_last.txt removed again"
+        -Observed "Settings > Appearance photographed with the switch off, then on (open_last.txt written); Quit ended the app and its backend by itself: $ended, $endedOn, $exitedAgain; plain start with the switch on opened '$opened'; off, '$openedOff'; read the screenshots: the first two show the Startup card at the foot of Settings > Appearance (scrolled to the page's end) with 'Open the last repository' off, then on; the third is cl-core's wiki map, the fourth Home. open_last.txt removed again"
 }
 
 Test-Case "G3" "Edit a note and save with Ctrl+S" "the typed text reaches the file" {
@@ -4408,7 +4408,7 @@ Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn 
 }
 
 # Below Info the logger keeps only the records of CodeLore's crates and of GPUI
-# (cw_core::logs::kept). 0.7.0 let ureq's Trace lines through: every byte it
+# (cl_core::logs::kept). 0.7.0 let ureq's Trace lines through: every byte it
 # sent, the Authorization header with the backend's token included.
 Test-Case "LT1" "No token in a Trace log" "with the log level at Trace the app's log holds lines below Info, and neither the backend's token nor an Authorization header" {
     Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\log_level.txt`" 'trace' -NoNewline" | Out-Null
@@ -4485,8 +4485,8 @@ Test-Case "HM2" "Remove a project whose folder is gone" "a click on Remove takes
     $probe = Get-Probe "home-project-removed" -Quick
     $left = @(Get-Registered $probe | Where-Object { $_.name -eq "gone-demo" })
     Stop-GuestApp
-    Add-Result -Id "HM2" -Title "Remove a project whose folder is gone" -Expect "gone-demo is no longer registered; cw-core is" `
-        -Status $(if ($left.Count -eq 0 -and (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { "pass" } else { "fail" }) -Shots @($shot) `
+    Add-Result -Id "HM2" -Title "Remove a project whose folder is gone" -Expect "gone-demo is no longer registered; cl-core is" `
+        -Status $(if ($left.Count -eq 0 -and (Get-Registered $probe | Where-Object { $_.name -eq "cl-core" })) { "pass" } else { "fail" }) -Shots @($shot) `
         -Observed "clicked Remove at ($x,$y); the backend now lists: $((Get-Registered $probe | ForEach-Object { $_.name }) -join ', ')"
 }
 
@@ -4569,7 +4569,7 @@ Test-Case "HM4" "Remove takes a project off Home's recent list" "a click on the 
     $b = Shot "home-row-removed"
     $probe = Get-Probe "home-row-removed" -Quick
     $left = @(Get-Registered $probe | Where-Object { $_.name -eq "row-demo" })
-    $core = @(Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })
+    $core = @(Get-Registered $probe | Where-Object { $_.name -eq "cl-core" })
     $onDisk = (Invoke-GuestScript -InProcess -Script "Test-Path '$rowDemo\lib.rs'").Output.Trim()
     Stop-GuestApp
     # Opening the folder again registers it under the id it had.
@@ -4585,9 +4585,9 @@ Test-Case "HM4" "Remove takes a project off Home's recent list" "a click on the 
     Stop-GuestApp
     Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$rowDemo' -ErrorAction SilentlyContinue" | Out-Null
     $sameId = $first.Count -eq 1 -and $back.Count -eq 1 -and $first[0].id -and $first[0].id -eq $back[0].id
-    Add-Result -Id "HM4" -Title "Remove takes a project off Home's recent list" -Expect "row-demo is registered, then not; cw-core stays; the folder's file is still on disk; opened again it is registered under the same id; a second Remove takes it off again" `
+    Add-Result -Id "HM4" -Title "Remove takes a project off Home's recent list" -Expect "row-demo is registered, then not; cl-core stays; the folder's file is still on disk; opened again it is registered under the same id; a second Remove takes it off again" `
         -Status $(if ($first.Count -eq 1 -and $left.Count -eq 0 -and $core.Count -eq 1 -and $onDisk -eq "True" -and $sameId -and $last.Count -eq 0) { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
-        -Observed "the app started on row-demo (registered: $($first.Count), id $($first[0].id)); clicked the close icon at ($x,$y): registered $($left.Count), cw-core $($core.Count), lib.rs on disk: $onDisk; opened again: registered $($back.Count), id $($back[0].id) (the same: $sameId); removed again: registered $($last.Count); read the screenshots for the tooltip 'Remove from list' and for Home after the removal (the open project closes)"
+        -Observed "the app started on row-demo (registered: $($first.Count), id $($first[0].id)); clicked the close icon at ($x,$y): registered $($left.Count), cl-core $($core.Count), lib.rs on disk: $onDisk; opened again: registered $($back.Count), id $($back[0].id) (the same: $sameId); removed again: registered $($last.Count); read the screenshots for the tooltip 'Remove from list' and for Home after the removal (the open project closes)"
 }
 
 # ---------------------------------------------------------------- HS1 to HS3, Home's search and Open recent (0.6.0)
@@ -4691,7 +4691,7 @@ Test-Case "HS1" "Home's search filters recent projects" "typing in the field kee
     $escaped = Shot "home-search-escape"
     # Compared on the rows of Home's list (they start 429 px below the window's top at this size,
     # under 'Recent projects'), in the page's column, not over the whole window: with a graphics
-    # card the backdrop drifts in the margins. Filtered, cw-core's row gives way to hs-beta's and
+    # card the backdrop drifts in the margins. Filtered, cl-core's row gives way to hs-beta's and
     # the third row goes.
     $rows = @(($info.Left + [int]($info.Width / 2) - [int](400 * $info.Scale)), ($info.Top + [int](435 * $info.Scale)), [int](800 * $info.Scale), [int](165 * $info.Scale))
     $filtered = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $typed) -Region $rows
@@ -4710,7 +4710,7 @@ Test-Case "HS1" "Home's search filters recent projects" "typing in the field kee
     $ok = $filtered -ge 0.03 -and $restored -ge 0.03 -and $back -lt 0.01 -and [bool]$line
     Add-Result -Id "HS1" -Title "Home's search filters recent projects" -Expect "typing 'hs-' leaves hs-beta (highlighted) and hs-alpha in Home's list; Escape empties the field and the whole list is back; typed again, Down, Enter opens hs-alpha" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($empty, $typed, $chosen, $escaped, $opened) `
-        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($filtered * 100, 1)) percent of the list's rows changed; Down; Escape: $([math]::Round($restored * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the empty field over cw-core (open now), hs-beta, hs-alpha; the list filtered to hs-beta (highlighted) and hs-alpha; hs-alpha highlighted after Down; the empty field and all three rows again; hs-alpha opened"
+        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($filtered * 100, 1)) percent of the list's rows changed; Down; Escape: $([math]::Round($restored * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the empty field over cl-core (open now), hs-beta, hs-alpha; the list filtered to hs-beta (highlighted) and hs-alpha; hs-alpha highlighted after Down; the empty field and all three rows again; hs-alpha opened"
     Stop-GuestApp
     Complete-HsCase "HS1"
 }
@@ -4732,9 +4732,9 @@ Test-Case "HS2" "The toolbar's Open recent menu" "the button opens a menu of the
     $line = Wait-AppRepository -Name $first -After $after
     Wait-ScreenStill -TimeoutSec 4 -MinSec 1.5 -QuietMs 800 -What "the opened project is drawn"
     $opened = Shot "open-recent-opened"
-    Add-Result -Id "HS2" -Title "The toolbar's Open recent menu" -Expect "a menu under the button with hs-alpha and hs-beta (not the open cw-core), the one opened last first; a click on its first row opens that project" `
+    Add-Result -Id "HS2" -Title "The toolbar's Open recent menu" -Expect "a menu under the button with hs-alpha and hs-beta (not the open cl-core), the one opened last first; a click on its first row opens that project" `
         -Status $(if ($line) { "pass" } else { "fail" }) -Shots @($menu, $opened) `
-        -Observed "window placed at 992x688 on cw-core's wiki map; clicked the Open recent button, then the menu's first row ($first, opened last) at the layout point recentRow1: the app's log says '$line'; read the first screenshot: a menu under the button listing the recent projects other than cw-core, $first first"
+        -Observed "window placed at 992x688 on cl-core's wiki map; clicked the Open recent button, then the menu's first row ($first, opened last) at the layout point recentRow1: the app's log says '$line'; read the first screenshot: a menu under the button listing the recent projects other than cl-core, $first first"
     Stop-GuestApp
     Complete-HsCase "HS2"
 }
@@ -4759,7 +4759,7 @@ Test-Case "HS3" "Ctrl+K from Home's search field" "right after a start from the 
 
 # HS4: a click on a project's row of Home's Recent projects opens it, and the keys must still work then. The
 # 0.11.0 hunt found Ctrl+K dead after such a click (a click on the search field gave the keyboard back).
-# The page is the one Home shows with cw-core open, the list's first row at 465 px from the window's top (HM3
+# The page is the one Home shows with cl-core open, the list's first row at 465 px from the window's top (HM3
 # measured it); a Home with a notice above the list has it 64 px lower, so that is the second try.
 Test-Case "HS4" "Keys work after opening a recent project from Home" "a click on a row of Home's Recent projects opens that project; Ctrl+K, with no click first, then opens the palette over the page" {
     Initialize-HsProjects
@@ -4794,7 +4794,7 @@ Test-Case "HS4" "Keys work after opening a recent project from Home" "a click on
     if ($change -lt 0.03) { $problems += "Ctrl+K left the window as it was ($([math]::Round($change * 100, 1)) percent changed): the palette did not open; the keyboard was with $foreText" }
     Add-Result -Id "HS4" -Title "Keys work after opening a recent project from Home" -Expect "a click on Home's first Recent projects row draws a page; Ctrl+K with no click first opens the palette (3 percent or more of the window changes)" `
         -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($homeShot, $beforeKey, $palette) -Output ($opened) `
-        -Observed "the app started on Home with cw-core open; clicked the first Recent projects row at $(if ($at) { $at } else { 'no point that opened a page' }): the app's log says '$opened'; keyboard before Ctrl+K: $foreText; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the palette opened' }); read the screenshots: 1 Home with its Recent projects list, 2 the page the click opened, 3 the same with the palette's box over it"
+        -Observed "the app started on Home with cl-core open; clicked the first Recent projects row at $(if ($at) { $at } else { 'no point that opened a page' }): the app's log says '$opened'; keyboard before Ctrl+K: $foreText; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the palette opened' }); read the screenshots: 1 Home with its Recent projects list, 2 the page the click opened, 3 the same with the palette's box over it"
     Stop-GuestApp
     Complete-HsCase "HS4"
 }
@@ -4852,7 +4852,7 @@ Test-Case "OU1" "The outline in the details pane is clickable" "a click on an en
 
 # ---------------------------------------------------------------- 0.9.0: coverage, proposal review, switches, motion, find, filter
 # Cases for what 0.9.0 adds to the window. They need only the setup (C1, C5, D2, E1, P1, E3:
-# an installation, the wiki of cw-core, a backend) and build what else they stand on, so each
+# an installation, the wiki of cl-core, a backend) and build what else they stand on, so each
 # can run alone with -Only and all are in $NoGpuCases. A demo crate is made by the guest
 # helpers below ($pvGuest), written once for every case that needs a repository with a wiki and
 # a proposal; guest scripts run in Windows PowerShell 5.1 and print nothing at all when they
@@ -5676,7 +5676,7 @@ foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertF
 # 2026-12-06): a note shorter than its view moves down 66 px when the card opens; a longer one
 # stays where it is, its title under the card, and has 66 px of room above its start, so that
 # a turn of the wheel up brings the title out from under the card. The case finds out which the
-# note is, as the app does: whether the note scrolls at all (at 992x688 every note of cw-core's
+# note is, as the app does: whether the note scrolls at all (at 992x688 every note of cl-core's
 # wiki is longer than its view, 'Build and Test' too, which the 0.9.0 pass took for short). In
 # a narrow pane the card holds the field and the close button only (the counter comes back
 # first when the pane is wider, then the step buttons).
@@ -5874,7 +5874,7 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
 }
 
 # ---------------------------------------------------------------- GS, pictures for the user guide (-GuideShots)
-# Off unless asked for. These four stand alone (they need the wiki of cw-core
+# Off unless asked for. These four stand alone (they need the wiki of cl-core
 # and an installed app); the pictures of states other cases make are taken
 # inside those cases (RV1, RV2, RC1, RC2, TT1, DV1, AV1, WK1, SE1, TR4, IS4).
 # The scroll of a settings page was read off 0.9.1's pictures: a notch scrolls 72 px of the
@@ -5924,7 +5924,7 @@ if ($GuideShots) {
         Save-GuideShot -Name "waiting-notes.png" -Frame (Join-Path $shots $shot) -Info $info
         Stop-GuestApp
         Add-Result -Id "GS3" -Title "Guide picture: Waiting notes" -Expect "screenshots\guide\waiting-notes.png" -Status note -Shots @($shot) `
-            -Observed "the Waiting notes page of cw-core at 1536x820; read the picture: the list of notes that wait for an explanation"
+            -Observed "the Waiting notes page of cl-core at 1536x820; read the picture: the list of notes that wait for an explanation"
     }
 
     Test-Case "GS4" "Guide picture: the command palette" "palette.png shows the palette open over a note" {
@@ -6023,7 +6023,7 @@ if ($GuideShots) {
         Save-GuideShot -Name "graph.png" -Frame (Join-Path $shots $shot) -Info $info
         Stop-GuestApp
         Add-Result -Id "GS14" -Title "Guide picture: the graph" -Expect "screenshots\guide\graph.png" -Status note -Shots @($shot) `
-            -Observed "the graph of cw-core at 1536x820; read the picture: nodes with their names past the node on a backing, no name over another"
+            -Observed "the graph of cl-core at 1536x820; read the picture: nodes with their names past the node on a backing, no name over another"
     }
 
     Test-Case "GS15" "Guide picture: the editor" "editor.png shows a note in the editor with its preview" {
@@ -6097,7 +6097,7 @@ if ($GuideShots) {
 # ---------------------------------------------------------------- DV1, the diagram viewer
 # A drawn Mermaid diagram in a note is a link, and a click on it opens the
 # diagram viewer over the window; Escape closes it (main.rs, open_diagram). The
-# wiki of cw-core has no diagram: its notes are rules' notes of a single crate,
+# wiki of cl-core has no diagram: its notes are rules' notes of a single crate,
 # and only a flow note has one (a "Crate Dependency Flow" needs two crates). So
 # this case builds a small Rust workspace of three crates in the guest, writes
 # its wiki, and opens the flow note. Where the diagram is on the page is not
@@ -6230,7 +6230,7 @@ $global:LASTEXITCODE = 0
     }
     Stop-GuestApp
     # Put the guest back as the cases after this one expect: the panes shown,
-    # cw-core the last repository, the demo not registered.
+    # cl-core the last repository, the demo not registered.
     Invoke-GuestScript -Script 'Set-Content "$env:APPDATA\CodeLore\sidebar.txt" shown -NoNewline; Set-Content "$env:APPDATA\CodeLore\details.txt" shown -NoNewline; Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
     Start-GuestApp -Arguments $guestRepo
     Wait-AppPage -TimeoutSec 12
@@ -6595,7 +6595,7 @@ $global:LASTEXITCODE = 0
 
 
 # ---------------------------------------------------------------- LE, line endings
-# A source file is hashed with CRLF read as LF (cw_core::source_hash, 0.6.1).
+# A source file is hashed with CRLF read as LF (cl_core::source_hash, 0.6.1).
 # Until then the same text saved with the other line ending counted as a
 # change: the wiki's records were rewritten and its notes marked behind. The
 # case writes a small repository with LF, syncs it, saves the same files with
@@ -6741,7 +6741,7 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
     [void](Wait-Until -What "the autostarted app and its backend are up" -TimeoutSec 60 -IntervalMs 1000 {
             (Get-GuestProcessCount "codelore-app") -ge 1 -and ($state = Get-GuestBackendState) -and $state.Alive -and $state.Health -eq 200
         })
-    [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 20 -What "the autostarted app opens cw-core")
+    [void](Wait-AppLog -Pattern "repository: cl-core" -Since $mark -TimeoutSec 20 -What "the autostarted app opens cl-core")
     Hold-For 3 -Reason "the tray icon follows the app by a moment"
     $a = Shot "after-reboot-autostart"
     $probe = Get-Probe "autostart-boot" -Quick
@@ -6761,10 +6761,10 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
     $inside = $info -and $info.Outer.Top -ge $info.Free.Top - $slack -and $info.Outer.Bottom -le $info.Free.Bottom + $slack -and
         $info.Outer.Left -ge $info.Free.Left - $slack -and $info.Outer.Right -le $info.Free.Right + $slack
     $opened = Get-OpenedRepo
-    $ok = $app.Count -eq 1 -and $windows -eq 0 -and $backendAlive -and $name -like "*cw-core*" -and $inside -and $opened -eq "cw-core"
-    Add-Result -Id "AS2" -Title "Windows starts the app in the tray" -Expect "one app with no window; backend healthy; the tray click shows the window inside the screen, on Home with cw-core open" `
+    $ok = $app.Count -eq 1 -and $windows -eq 0 -and $backendAlive -and $name -like "*cl-core*" -and $inside -and $opened -eq "cl-core"
+    Add-Result -Id "AS2" -Title "Windows starts the app in the tray" -Expect "one app with no window; backend healthy; the tray click shows the window inside the screen, on Home with cl-core open" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b) `
-        -Observed "a minute after sign-in: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid), health $($probe.backend.health); tooltip '$name'; the app's log names '$opened' as the open repository; after a click on the icon: $(Format-Window $info), inside the free part of the screen: $([bool]$inside); read the second screenshot: the title bar and Home (by design, 'Open the last repository' being off), with cw-core's recent row marked 'Open now'"
+        -Observed "a minute after sign-in: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid), health $($probe.backend.health); tooltip '$name'; the app's log names '$opened' as the open repository; after a click on the icon: $(Format-Window $info), inside the free part of the screen: $([bool]$inside); read the second screenshot: the title bar and Home (by design, 'Open the last repository' being off), with cl-core's recent row marked 'Open now'"
 }
 
 Test-Case "AS3" "Turn the start with Windows off, and on again" "off removes the value; on writes it again" {
@@ -6965,7 +6965,7 @@ foreach ($name in "app", "backend", "mcp") {
 # ---------------------------------------------------------------- ER, error reports
 # A package built with CODELORE_SENTRY_DSN carries a DSN and reports only once
 # the user turns "Send error reports" on, which writes error_reports.txt in
-# %APPDATA%\CodeLore (crates/cw-telemetry). These cases turn it on through
+# %APPDATA%\CodeLore (crates/cl-telemetry). These cases turn it on through
 # that file, send one test report and one panic with the hidden command, and
 # turn it off again (the end of the case turns it on once more, for the rest
 # of the pass). Whether the reports arrived, scrubbed and with readable stack
@@ -7325,17 +7325,17 @@ $global:LASTEXITCODE = 0
     # plugin is installed, so it sits before CC7.
     Test-Case "CC9" "A folder kept from coding agents gets no wiki" "agents off, then a live session asks for a wiki: no obsidian folder, no repos.json entry, and the tool's result or Claude's answer says CodeLore is turned off" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
-        $kept = "$guestHome\repos\cw-kept"
+        $kept = "$guestHome\repos\cl-kept"
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 $kept = '{{KEPT}}'
 $cli = '{{CLI}}'
 $dataDir = "$env:LOCALAPPDATA\CodeLore"
 $reposFile = Join-Path $dataDir "repos.json"
 function Cut { param([string]$Text, [int]$Length) $flat = $Text -replace "\s+", " "; $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
-function Test-Registered { if (Test-Path $reposFile) { (Get-Content $reposFile -Raw) -match "cw-kept" } else { $false } }
+function Test-Registered { if (Test-Path $reposFile) { (Get-Content $reposFile -Raw) -match "cl-kept" } else { $false } }
 try {
     New-Item -ItemType Directory -Force "$kept\src" | Out-Null
-    Set-Content "$kept\Cargo.toml" "[package]`nname = `"cw-kept`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
+    Set-Content "$kept\Cargo.toml" "[package]`nname = `"cl-kept`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
     Set-Content "$kept\src\lib.rs" "pub fn add(a: i32, b: i32) -> i32 {`n    a + b`n}`n"
     "registered before: $(Test-Registered)"
     "obsidian before: $(Test-Path "$kept\obsidian")"
@@ -7382,7 +7382,7 @@ try {
         "registration found: removing it"
         try {
             $list = Get-Content $reposFile -Raw | ConvertFrom-Json
-            $mine = @($list | Where-Object { $_.path -match "cw-kept" })
+            $mine = @($list | Where-Object { $_.path -match "cl-kept" })
             $info = Get-Content (Join-Path $dataDir "backend.json") -Raw | ConvertFrom-Json
             foreach ($entry in $mine) {
                 try {
@@ -7394,7 +7394,7 @@ try {
         if (Test-Registered) {
             try {
                 $list = Get-Content $reposFile -Raw | ConvertFrom-Json
-                $rest = @($list | Where-Object { $_.path -notmatch "cw-kept" })
+                $rest = @($list | Where-Object { $_.path -notmatch "cl-kept" })
                 [IO.File]::WriteAllText($reposFile, (ConvertTo-Json -InputObject $rest -Depth 4), (New-Object Text.UTF8Encoding $false))
                 "repos.json edited by hand: $($rest.Count) entries left"
             } catch { "repos.json edit failed: $(Cut "$($_.Exception.Message)" 200)" }
@@ -7419,7 +7419,7 @@ $global:LASTEXITCODE = 0
         $refusalSeen = $toolRefused -or ($answer -match "(?i)turned off")
         $ok = $run.Output -match "agents off exit: 0" -and $run.Output -match "kept: True" -and
             $clean -and $refusalSeen -and $hookQuiet -and $run.Output -match "agents on exit: 0" -and $run.Output -match "removed: True"
-        $leftover = if ($run.Output -match "leftover registration: True") { "; a repos.json entry for cw-kept is LEFT in the guest and could not be removed (see the output)" } else { "" }
+        $leftover = if ($run.Output -match "leftover registration: True") { "; a repos.json entry for cl-kept is LEFT in the guest and could not be removed (see the output)" } else { "" }
         Add-Result -Id "CC9" -Title "A folder kept from coding agents gets no wiki" -Expect "no obsidian folder, no repos.json entry, the tool's result or Claude's answer says CodeLore is turned off, the hook adds no briefing" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "'codelore agents off' on a new folder, then Claude asked for a wiki there: a CodeLore tool was called: $toolCalled, the tool's answer said 'turned off': $toolRefused; obsidian folder or repos.json entry before/after: none/none: $clean; session-start hook silent: $hookQuiet; Claude's answer: '$answer'; the folder is removed and 'agents on' run again either way (a registration the case caused is removed first)$leftover"
@@ -7436,7 +7436,7 @@ $global:LASTEXITCODE = 0
     Test-Case "AE1" "Auto explaining in a live session" "with the switch on, the session-start hook orders the note-writer agent, the session launches it, and notes get explanations by claude-code" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $count = @'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 $notes = Invoke-Backend GET "/v1/repos/$id/notes" | ConvertFrom-Json
 $all = @($notes)
 "explained by claude-code: $(@($all | Where-Object { $_.explained_by -eq 'claude-code' }).Count)"
@@ -7495,22 +7495,22 @@ $global:LASTEXITCODE = 0
     }
 
     # The same, where every source file has CRLF line endings (0.7.0). The
-    # checkout of cw-core the run copies is mostly LF, so AE1 and D4 never met
+    # checkout of cl-core the run copies is mostly LF, so AE1 and D4 never met
     # the fault 0.6.1 left: a brief compared a file's raw bytes with the hash a
     # sync had made with CRLF read as LF, said STOP right after a sync, and
     # the agent could write nothing; a note it had written went behind again
-    # at every sync. AE2 copies cw-core's sources, saves each with CRLF, syncs,
+    # at every sync. AE2 copies cl-core's sources, saves each with CRLF, syncs,
     # and lets a real session explain up to three notes. No answer of a tool
     # may say STOP or ask for a sync, the notes must be saved, and two more
     # syncs may mark none of them behind. LE2 checks the same without a login.
-    Test-Case "AE2" "Auto explaining in a repository with CRLF line endings" "in a copy of cw-core saved with CRLF, the note-writer agent of a live session gets no STOP, saves its notes, and two more syncs mark none behind" {
+    Test-Case "AE2" "Auto explaining in a repository with CRLF line endings" "in a copy of cl-core saved with CRLF, the note-writer agent of a live session gets no STOP, saves its notes, and two more syncs mark none behind" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
-        $crlf = "$guestHome\repos\cw-crlf"
+        $crlf = "$guestHome\repos\cl-crlf"
         $made = Invoke-GuestScript -TimeoutSec 900 -Script (@'
 $source = '{{REPO}}'; $dir = '{{DIR}}'
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $dir | Out-Null
-# cw-core's sources without the wiki D2 wrote, every file saved with CRLF.
+# cl-core's sources without the wiki D2 wrote, every file saved with CRLF.
 Copy-Item "$source\Cargo.toml" $dir
 Copy-Item "$source\src" $dir -Recurse
 if (Test-Path "$source\tests") { Copy-Item "$source\tests" $dir -Recurse }
@@ -7579,7 +7579,7 @@ $global:LASTEXITCODE = 0
         $after = Invoke-GuestBackendScript -TimeoutSec 900 -Script (@'
 $dir = '{{DIR}}'
 $list = Invoke-Backend GET '/v1/repos' | ConvertFrom-Json
-$repo = @($list | Where-Object { $_.name -eq 'cw-crlf' })[0]
+$repo = @($list | Where-Object { $_.name -eq 'cl-crlf' })[0]
 "registered: $([bool]$repo)"
 if ($repo) {
     $id = $repo.id
@@ -7596,7 +7596,7 @@ if ($repo) {
     "waiting: $($waiting.behind) behind, $($waiting.unexplained) never explained"
     Invoke-Backend DELETE "/v1/repos/$id" | Out-Null
     $list = Invoke-Backend GET '/v1/repos' | ConvertFrom-Json
-    "still registered: $(@($list | Where-Object { $_.name -eq 'cw-crlf' }).Count)"
+    "still registered: $(@($list | Where-Object { $_.name -eq 'cl-crlf' }).Count)"
 }
 $global:LASTEXITCODE = 0
 '@).Replace("{{DIR}}", $crlf).Replace("{{EXE}}", "$guestTarget\codelore.exe")
@@ -7618,7 +7618,7 @@ $global:LASTEXITCODE = 0
         $ok = $prepared -and $ordered -and $launched -and $stops -eq 0 -and $refused -eq 0 -and $saved -gt 0 -and $explained -gt 0 -and $quiet -and $behind -eq 0
         Add-Result -Id "AE2" -Title "Auto explaining in a repository with CRLF line endings" -Expect "every source file has CRLF; the session launches codelore:note-writer; no tool answers STOP or asks for a sync; notes are saved and explained by claude-code; two more syncs mark none behind" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $all `
-            -Observed "a copy of cw-core, $withCrlf of $files source files with CRLF, synced: $prepared; the briefing orders the agent: $ordered; launched: $launched; $(($run.Output -split "`n" | Where-Object { $_ -match '^calls seen' }) -join ''); tool answers with STOP: $stops, asking for a sync first: $refused, Saved: $saved; notes explained by claude-code: $explained; two more syncs exit 0 and mark nothing behind: $quiet; notes behind afterwards: $behind; Claude's answer: '$answer'; the switch is off again and the folder is off the backend's list"
+            -Observed "a copy of cl-core, $withCrlf of $files source files with CRLF, synced: $prepared; the briefing orders the agent: $ordered; launched: $launched; $(($run.Output -split "`n" | Where-Object { $_ -match '^calls seen' }) -join ''); tool answers with STOP: $stops, asking for a sync first: $refused, Saved: $saved; notes explained by claude-code: $explained; two more syncs exit 0 and mark nothing behind: $quiet; notes behind afterwards: $behind; Claude's answer: '$answer'; the switch is off again and the folder is off the backend's list"
     }
 
 
@@ -7841,7 +7841,7 @@ $global:LASTEXITCODE = 0
         $other = (& $line "other project briefed") -eq "True"
         Add-Result -Id "EH3" -Title "The edit hook with its switch off" -Expect "silence for the own project; the other-project briefing is not affected" `
             -Status $(if ($silent -and $other) { "pass" } elseif ($silent) { "note" } else { "fail" }) -Output $run.Output `
-            -Observed "agents-facts.txt off: an Edit of a cited file said '$(& $line 'edit')', a Grep '$(& $line 'grep')'; a Read of a file in another project with a wiki (cw-core) was briefed: $other$(if (-not $other) { ' (it was not: the briefing for another project may need that folder to be registered with the backend; the own-project silence is what this case proves)' })"
+            -Observed "agents-facts.txt off: an Edit of a cited file said '$(& $line 'edit')', a Grep '$(& $line 'grep')'; a Read of a file in another project with a wiki (cl-core) was briefed: $other$(if (-not $other) { ' (it was not: the briefing for another project may need that folder to be registered with the backend; the own-project silence is what this case proves)' })"
     }
 
     Test-Case "EH4" "The edit hook's local log and its statistics" "hook-facts.log gains a line for each card and reminder, in the form 'date host kind chars millis part', with no path, note name or text; 'codelore hook stats' prints counts for claude-code" {
@@ -8054,8 +8054,8 @@ $global:LASTEXITCODE = 0
 Test-Case "WK1" "A git worktree on Home" "the worktree has no row on Home and its repository's row counts it; Home's search does not suggest it" {
     $install = Install-GuestGit
     if ($install.Output -notmatch "setup exit: 0" -or $install.Output -notmatch "git: git version") { throw "git is not in the guest: $($install.Output)" }
-    $main = "$guestHome\repos\cw-main"
-    $tree = "$guestHome\repos\cw-main-tree"
+    $main = "$guestHome\repos\cl-main"
+    $tree = "$guestHome\repos\cl-main-tree"
     $made = Invoke-GuestScript -TimeoutSec 120 -Script (@'
 $ErrorActionPreference = 'Continue'
 $git = "$env:ProgramFiles\Git\cmd\git.exe"
@@ -8086,13 +8086,13 @@ $global:LASTEXITCODE = 0
 $list = Invoke-Backend GET '/v1/repos' | ConvertFrom-Json
 foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=$($repo.worktree_of)" }
 '@
-    $mainId = if ($state.Output -match "(?m)^repo: (\S+) name=cw-main worktree_of=\s*$") { $Matches[1] } else { $null }
-    $treeOf = if ($state.Output -match "(?m)^repo: \S+ name=cw-main-tree worktree_of=(\S+)") { $Matches[1] } else { $null }
+    $mainId = if ($state.Output -match "(?m)^repo: (\S+) name=cl-main worktree_of=\s*$") { $Matches[1] } else { $null }
+    $treeOf = if ($state.Output -match "(?m)^repo: \S+ name=cl-main-tree worktree_of=(\S+)") { $Matches[1] } else { $null }
     $marked = $mainId -and $treeOf -eq $mainId
     # For the guide's Home picture the main checkout is also kept from coding agents, so that its row says so
     # (codelore agents off; put back below).
     if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codelore.exe' agents off '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
-    # Home with cw-core open: the main checkout's row counts the worktree, the worktree has none.
+    # Home with cl-core open: the main checkout's row counts the worktree, the worktree has none.
     Start-GuestApp -Arguments $guestRepo, "home:"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -8102,26 +8102,26 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     Send-RestedClick -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int](253 * $info.Scale))
     Wait-ScreenSettled -TimeoutSec 1
     $empty = Shot "home-search-before-worktree"
-    Send-Text "cw-main-tree"; Wait-ScreenSettled -TimeoutSec 3
+    Send-Text "cl-main-tree"; Wait-ScreenSettled -TimeoutSec 3
     $tree1 = Shot "home-search-worktree-name"
     $none = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $tree1)
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
-    Send-Text "cw-"; Wait-ScreenSettled -TimeoutSec 3
+    Send-Text "cl-"; Wait-ScreenSettled -TimeoutSec 3
     $one = Shot "home-search-main-only"
-    # "cw-" is the start of both names: Home's picture lists cw-core, the open project, and cw-main, the
-    # project with a worktree (the guide's home.md describes these two; 0.9.1's "wk-" hid cw-core).
+    # "cl-" is the start of both names: Home's picture lists cl-core, the open project, and cl-main, the
+    # project with a worktree (the guide's home.md describes these two; 0.9.1's "wk-" hid cl-core).
     if ($GuideShots) { Save-GuideShot -Name "home.png" -Frame (Join-Path $shots $one) }
     Stop-GuestApp
     if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codelore.exe' agents on '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
-    Remove-GuestProjects "cw-main-tree", "cw-main"
-    Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks cw-main-tree as a worktree of cw-main; Home lists cw-main with '1 worktree' and no row for the worktree; its search suggests cw-main and not the worktree" `
+    Remove-GuestProjects "cl-main-tree", "cl-main"
+    Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks cl-main-tree as a worktree of cl-main; Home lists cl-main with '1 worktree' and no row for the worktree; its search suggests cl-main and not the worktree" `
         -Status $(if ($marked) { "note" } else { "fail" }) -Shots @($rows, $empty, $tree1, $one) -Output ($made.Output + "`n" + $state.Output) `
-        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and cw-main '1 worktree' and no cw-main-tree; the third shows no suggestion for 'cw-main-tree'; the last, typed 'cw-', suggests cw-core and cw-main and not cw-main-tree"
+        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cl-core and cl-main '1 worktree' and no cl-main-tree; the third shows no suggestion for 'cl-main-tree'; the last, typed 'cl-', suggests cl-core and cl-main and not cl-main-tree"
 }
 
 # 0.8.0: the Claude Code plugin has a Stop hook, `codelore hook stop`, that
 # holds Claude to one sync_wiki after a commit of code (briefing.rs,
-# cw_core::hook_head). The steps of crates/codelore/tests/hook.rs, in the
+# cl_core::hook_head). The steps of crates/codelore/tests/hook.rs, in the
 # guest with the installed program and real git; no login.
 Test-Case "HK1" "The stop hook orders one sync after a commit" "silent while the wiki is up to date; one order to call sync_wiki after a commit of code; silent on the next turn; nothing written in the repository" {
     $install = Install-GuestGit
@@ -8467,8 +8467,8 @@ $update | ForEach-Object { 'update says: ' + $_ }
 # here, after the cases that install git (WK1 to NV1), because VM1 needs git; none of the others does.
 #
 # What each case needs from the others (an -Only list keeps these): the install and the first start
-# (C1, C5, E1; with -Hardened also S1, SX, S3 before them), D2 for the wiki of cw-core ($noteName,
-# $guestRepo), E3 so that cw-core is the registered repository; the rest build their own repository
+# (C1, C5, E1; with -Hardened also S1, SX, S3 before them), D2 for the wiki of cl-core ($noteName,
+# $guestRepo), E3 so that cl-core is the registered repository; the rest build their own repository
 # in the guest, and the first of them that runs also brings git and the backend.
 #   VM1  C1 C5          (the package; git is installed by the case)
 #   SK1  C1 C5
@@ -8478,7 +8478,7 @@ $update | ForEach-Object { 'update says: ' + $_ }
 #   PF3, KY1, FC1       C1 C5 D2
 #   GS11 to GS13        C1 C5, with -GuideShots
 # 0.10.0, the bugs that got out of 0.9.1 and the efficiency mode: each builds what it needs (SC2 and SY1,
-# SY2 a repository of their own, EF1 to EF3 start the app on Home of the guest's copy of cw-core, which
+# SY2 a repository of their own, EF1 to EF3 start the app on Home of the guest's copy of cl-core, which
 # needs no wiki), so the install is all they stand on:
 #   SC2, SC3, SY1, SY2, EF1, EF2, EF3   C1 C5  (with -Hardened S1 C1 C5 S3 D1)
 # And one that two -Only lists of the 0.10.0 run got wrong: TR3 compares with the window H1 hid.
@@ -9059,7 +9059,7 @@ Test-Case "SC4" "A repository whose tests all reach every file is synced in litt
 }
 
 # ---------------------------------------------------------------- SC2, a file deleted while a sync reads the repository
-# Sentry CODEWIKI-Q (after 0.9.1, fixed in 323e1ad, crates\cw-parse\src\scan.rs): `codelore update` and
+# Sentry CODEWIKI-Q (after 0.9.1, fixed in 323e1ad, crates\cl-parse\src\scan.rs): `codelore update` and
 # the backend's update list the repository's files once and read them in sorted path order, which
 # takes long on a big repository; a file deleted in between made the update fail with "I/O error at
 # <path>: The system cannot find the file specified. (os error 2)". Now a listed file that is not
@@ -9095,7 +9095,7 @@ function Invoke-ScanRaceCase {
     # Tune these after the first run on the 0.9.1 package, where the case must fail with the I/O error:
     # the update must still be reading src\aa_slow at three seconds, and its whole time (recorded) should
     # be 15 s or more in this guest. A file stays under the scanner's limit of 1 500 000 bytes
-    # (MAX_SOURCE_BYTES in crates\cw-parse\src\scan.rs), or it is recorded and not parsed.
+    # (MAX_SOURCE_BYTES in crates\cl-parse\src\scan.rs), or it is recorded and not parsed.
     $raceFiles = 400
     $raceKilobytes = 200
     $raceLate = 50
@@ -9773,7 +9773,7 @@ $global:LASTEXITCODE = 0
 # SN1: a diagram's source is no search text (a defect older than 0.9.1, seen in the 0.10.0 full pass
 # on the Search page of SY1: a hit's text read `alpha.yml"] w1["gamma.yml"] e0 w0 e0 w1`). The index
 # held a note's raw text, so a search could answer from the lines between a note's ```mermaid fences.
-# Now `index_notes` (crates\cw-wiki\src\service.rs) leaves those lines out. The demo wiki's guide
+# Now `index_notes` (crates\cl-wiki\src\service.rs) leaves those lines out. The demo wiki's guide
 # note "From Push to Release" has a flowchart; the word "flowchart" stands nowhere else in that wiki,
 # so on 0.9.1 the search for it answers with the diagram's source, and now with no such hit. The
 # second query is a file name that the diagram's nodes hold too.
@@ -9811,7 +9811,7 @@ $global:LASTEXITCODE = 0
 
 # PF3: "To explain" opens scrolled to its top; the Tests page's file column is the widest; a note's
 # code block text is as large as inline code. The last two are for the eye; the first is decided by
-# the picture not moving when the wheel turns up. On cw-core, whose list of waiting notes is long.
+# the picture not moving when the wheel turns up. On cl-core, whose list of waiting notes is long.
 Test-Case "PF3" "To explain opens at its top; the Tests page and a code block" "'Show waiting notes' from a note scrolled down opens the page at its top; the Tests page and a note's code blocks are drawn for the eye" {
     if (-not $noteName) { throw "D2 produced no note to open" }
     $panesBefore = Get-GuestPanes
@@ -10105,7 +10105,7 @@ function Get-EfficiencyVerdict {
 }
 
 # What each of EF1 to EF3 needs from the others: the install (C1, C5; with -Hardened S1, C1, C5, S3, D1).
-# Each starts the app on Home of the guest's copy of cw-core, which needs no wiki.
+# Each starts the app on Home of the guest's copy of cl-core, which needs no wiki.
 Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with the focus the app is at Normal priority without EcoQoS; minimized it is Idle with EcoQoS within seconds and its backend keeps Normal; restored the app is Normal again" {
     $checks = [System.Collections.Generic.List[object]]::new()
     $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
@@ -10340,7 +10340,7 @@ if ($GuideShots) {
 # stand-in is guest\embed-server.ps1, which lists one model and answers
 # POST /v1/embeddings with small deterministic vectors. It is chosen as the
 # llama.cpp server (llamacpp.url), because that is the embedder that refuses a
-# model its list does not hold (cw-embed, check_listed). The settings are
+# model its list does not hold (cl-embed, check_listed). The settings are
 # changed through PUT /v1/settings, the call the Settings page makes; the page
 # is photographed with them in force.
 $stubPort = 9931
@@ -10373,7 +10373,7 @@ function Get-EmbedStubCount {
 
 # Choose an embedder through the backend, as the Settings page does, and
 # leave the app open on Settings > Semantic search with it in force. The app
-# is started first, to have a backend that knows cw-core; it is started again
+# is started first, to have a backend that knows cl-core; it is started again
 # afterwards so that its page is drawn from the new settings. Returns the
 # backend's answer to the change.
 function Set-GuestEmbedder {
@@ -10426,7 +10426,7 @@ Test-Case "SE1" "A stand-in embedding server: models and vectors" "Settings show
     $job = Get-JobLine $run.Output
     $before = Get-EmbedStubCount
     $search = Invoke-GuestBackendScript -Script @'
-$id = Get-RepoId 'cw-core'
+$id = Get-RepoId 'cl-core'
 $answer = Invoke-Backend GET "/v1/repos/$id/search?q=settings&limit=5"
 if ($answer.StartsWith('HTTP error')) { "search: $answer" }
 $parsed = if ($answer.StartsWith('[')) { $answer | ConvertFrom-Json } else { @() }
@@ -10538,11 +10538,11 @@ Test-Case "SE2" "A model the server does not list is refused" "llama.cpp does no
 # ---------------------------------------------------------------- real embedding servers, shared helpers
 # Every real server (Ollama, llama.cpp, LM Studio, Lemonade, mistral.rs) is
 # judged the same way by Measure-RealEmbedder, so that the report can compare
-# them: the same five searches, the same repository (cw-core), the same
+# them: the same five searches, the same repository (cl-core), the same
 # samples of memory, processor and graphics card, the same units. One record
 # per server is appended to logs\embedders.json.
 #
-# The searches are phrased by meaning, not by the words of cw-core's code
+# The searches are phrased by meaning, not by the words of cl-core's code
 # (secret.rs, logs.rs and paths.rs, settings.rs, hash.rs), so that vectors have
 # something to find that word forms do not.
 $embedQueries = @(
@@ -10690,7 +10690,7 @@ foreach ($url in @({{URLS}})) {
 # The part of a measuring script that runs the five searches; fills $searches.
 $guestSearchText = @'
 $queries = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{QUERIES}}')) | ConvertFrom-Json
-$repo = Get-RepoId 'cw-core'
+$repo = Get-RepoId 'cl-core'
 $searches = @()
 foreach ($q in $queries) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -10766,7 +10766,7 @@ function Get-SampleStats {
 # Choose the server and its model through Set-GuestEmbedder (and photograph
 # Settings > Semantic search), then judge it: the model list, the test call
 # (its "ms" is the first call, which loads the model), the embedding job of
-# cw-core from the test to done, five searches by meaning with the vectors in
+# cl-core from the test to done, five searches by meaning with the vectors in
 # use and again with the word-form embedder "local", and, from a sampler in the
 # guest, the server's memory, the guest's processor load, its free memory and
 # whether a graphics engine worked. It then resets the embedder to "local",
@@ -10807,7 +10807,7 @@ function Measure-RealEmbedder {
     Wait-ScreenSettled -TimeoutSec 4
 
     $queriesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject ([string[]]$embedQueries) -Compress)))
-    # Each server's own embeddings route, as cw-embed calls it: Ollama's
+    # Each server's own embeddings route, as cl-embed calls it: Ollama's
     # /api/embed, every other server's OpenAI-style /v1/embeddings.
     $benchUrl = if ($Provider -eq "ollama") { "http://127.0.0.1:11434/api/embed" } else { "http://127.0.0.1:$Port/v1/embeddings" }
     $measure = Invoke-GuestBackendScript -TimeoutSec ($JobSeconds + 1800) -Script ((@'
@@ -12112,7 +12112,7 @@ if ($Setup) {
     Test-Case "IS1" "Silent install with the setup program" "exit 0; the three programs, plugins, uninstall.ps1 and unins000.exe in the folder, no install.ps1; the PATH entry once; the shortcut; the Apps entry (CodeLore, the package's version, CodeLore); codelore --version answers; the shortcut starts one window" {
         Reset-SetupGuest -IfDirty
         try {
-            $log = "C:\Users\Public\cwvm-is1.log"
+            $log = "C:\Users\Public\clvm-is1.log"
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=$log")
             $state = Get-SetupState
             $problems = @(Test-SetupInstalled $state $setupVersion)
@@ -12140,7 +12140,7 @@ if ($Setup) {
     Test-Case "IS2" "Uninstall from the Apps entry" "exit 0 with the app running; the folder, PATH entry, shortcut, Run value and Apps entry gone; the data and settings folders stay" {
         Reset-SetupGuest -IfDirty
         try {
-            $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-is2-install.log")
+            $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\clvm-is2-install.log")
             if ($install.ExitCode -ne 0) { throw "the silent install failed first: exit $($install.ExitCode)" }
             # What a user has by then: the start with Windows on (what AS1 turns on),
             # the app's name and logo for notifications (what its first Windows
@@ -12167,7 +12167,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $isWindow = Get-GuestWindowInfo -ProcessName $script:AppProgram
             $windowText = if (-not $isWindow) { "the app has no window (it runs hidden, in the tray)" } elseif ($isWindow.Minimized) { "the app's window is minimized" } elseif (-not $isWindow.Foreground) { "the app's window is open but not in front" } else { "the app's window is open and in front" }
             $running = Shot "setup-uninstall-app-running"
-            $log = "C:\Users\Public\cwvm-is2.log"
+            $log = "C:\Users\Public\clvm-is2.log"
             $run = Invoke-GuestUninstall -Log $log -Quiet
             Wait-ScreenSettled -TimeoutSec 3
             $shot = Shot "setup-uninstalled"
@@ -12197,10 +12197,10 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
     Test-Case "IS3" "Uninstall refused while a program is held" "a non-zero exit, and the entry, PATH entry, shortcut and programs stay; after the file is released the uninstall succeeds" {
         Reset-SetupGuest -IfDirty
         try {
-            $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-is3-install.log")
+            $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\clvm-is3-install.log")
             if ($install.ExitCode -ne 0) { throw "the silent install failed first: exit $($install.ExitCode)" }
             Start-GuestFileHold "$guestTarget\codelore-app.exe"
-            $refusedRun = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is3-refused.log"
+            $refusedRun = Invoke-GuestUninstall -Log "C:\Users\Public\clvm-is3-refused.log"
             Wait-ScreenSettled -TimeoutSec 2
             $refusedShot = Shot "setup-uninstall-refused"
             $kept = Get-SetupState
@@ -12214,7 +12214,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             }
             # Let go; the same command must now work.
             Stop-GuestFileHold
-            $doneRun = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is3-done.log"
+            $doneRun = Invoke-GuestUninstall -Log "C:\Users\Public\clvm-is3-done.log"
             Wait-ScreenSettled -TimeoutSec 3
             $gone = Get-SetupState
             if ($doneRun.ExitCode -ne 0) { $problems += "the uninstall after the release exited with $($doneRun.ExitCode)" }
@@ -12317,7 +12317,7 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
             $before = Get-SetupState
-            $log = "C:\Users\Public\cwvm-is5.log"
+            $log = "C:\Users\Public\clvm-is5.log"
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=$log") -TimeoutSec 150
             $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
@@ -12346,7 +12346,7 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
             if ($first.ExitCode -ne 0) { throw "install.cmd failed first: exit $($first.ExitCode)" }
             # A copy over a file that is held open with no sharing fails.
             Start-GuestFileHold "$guestTarget\codelore.exe"
-            $log = "C:\Users\Public\cwvm-is6.log"
+            $log = "C:\Users\Public\clvm-is6.log"
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=$log")
             $shot = Shot "setup-failed"
             $state = Get-SetupState
@@ -12365,9 +12365,9 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
 
     Test-Case "IS7" "Another folder is refused" "exit 7; the setup log holds 'CodeLore installs only to'; no CodeLore programs in the other folder, nothing in the default one, no Apps entry" {
         Reset-SetupGuest
-        $elsewhere = "C:\Users\Public\cwvm-elsewhere"
+        $elsewhere = "C:\Users\Public\clvm-elsewhere"
         try {
-            $log = "C:\Users\Public\cwvm-is7.log"
+            $log = "C:\Users\Public\clvm-is7.log"
             # The folder has no space, so it needs no quotes; the harness would
             # hand Setup a quote inside an argument as \".
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/DIR=$elsewhere" + "/LOG=$log")
@@ -12408,9 +12408,9 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
     Test-Case "IS8" "Setup over a setup installation" "the second silent run exits 0; the PATH entry once; one Apps entry, with the version; codelore --version answers; then the uninstall from the entry exits 0 and leaves nothing" {
         Reset-SetupGuest -IfDirty
         try {
-            $first = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-is8-first.log")
+            $first = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\clvm-is8-first.log")
             if ($first.ExitCode -ne 0) { throw "the first silent install failed: exit $($first.ExitCode)" }
-            $log = "C:\Users\Public\cwvm-is8.log"
+            $log = "C:\Users\Public\clvm-is8.log"
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=$log")
             $shot = Shot "setup-over-setup"
             $state = Get-SetupState
@@ -12419,7 +12419,7 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
             if ($run.ExitCode -ne 0) { $problems += "the second setup exited with $($run.ExitCode)" }
             $problems += @(Test-SetupInstalled $state $setupVersion)
             if ($entries.Count -ne 1 -or $entries[0] -ne $setupEntryKey) { $problems += "Apps entries named CodeLore: $($entries.Count) ($($entries -join ', '))" }
-            $uninstall = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is8-uninstall.log" -Quiet
+            $uninstall = Invoke-GuestUninstall -Log "C:\Users\Public\clvm-is8-uninstall.log" -Quiet
             Wait-ScreenSettled -TimeoutSec 3
             $gone = Get-SetupState
             $left = @(Get-SetupEntryKey)
@@ -12445,7 +12445,7 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
     function Initialize-PurgeCase {
         param([string]$Name)
         Reset-SetupGuest
-        $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-$Name-install.log")
+        $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\clvm-$Name-install.log")
         if ($install.ExitCode -ne 0) { throw "the silent install failed first: exit $($install.ExitCode)" }
         Invoke-GuestScript -Script @'
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeLore'), (Join-Path $env:APPDATA 'CodeLore') | Out-Null
@@ -12503,7 +12503,7 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
         Initialize-PurgeCase "is10"
         try {
             $before = Get-SetupState
-            $run = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is10.log" -Quiet -Extra "/PURGEDATA"
+            $run = Invoke-GuestUninstall -Log "C:\Users\Public\clvm-is10.log" -Quiet -Extra "/PURGEDATA"
             $after = Get-SetupState
             $problems = @()
             if ($before.datamarker -ne "True" -or $before.prefsmarker -ne "True") { $problems += "no data and settings before the uninstall" }
@@ -12722,7 +12722,7 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         Use-OldNames
         Copy-ToGuest -Path $OldSetup -GuestDirectory "$guestHome\Downloads"
         $guestOldSetup = "$guestHome\Downloads\$(Split-Path -Leaf $OldSetup)"
-        $oldLog = "C:\Users\Public\cwvm-rb2-old.log"
+        $oldLog = "C:\Users\Public\clvm-rb2-old.log"
         $old = Invoke-GuestExe -Exe $guestOldSetup -TimeoutSec 240 -Arguments ($rbSilent + "/LOG=$oldLog")
         $oldStart = if ($Hardened) { Resolve-GuestRefusal -Name codewiki } else { $null }
         $oldState = Get-SetupState
@@ -12730,7 +12730,7 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         Initialize-OldUserState -OldVersion $oldVersion
         $repo = Register-GuestProject "rb-repo"
         # Over it: the new setup program.
-        $log = "C:\Users\Public\cwvm-rb2.log"
+        $log = "C:\Users\Public\clvm-rb2.log"
         $run = Invoke-GuestSetup -Arguments ($rbSilent + "/LOG=$log")
         Use-NewNames
         # The first start of the new app, from the shortcut the setup made, as the Start menu would run it.
@@ -12769,7 +12769,7 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         $setupLog = Get-GuestLog $log
         # The uninstall, from the Apps entry, with the app running and no purge: it must leave the data and
         # settings folders and nothing else of either name.
-        $uninstallLog = "C:\Users\Public\cwvm-rb2-uninstall.log"
+        $uninstallLog = "C:\Users\Public\clvm-rb2-uninstall.log"
         $gone = Invoke-GuestUninstall -Log $uninstallLog -Quiet
         $after = Get-SetupState
         $leftOver = @()
@@ -12806,7 +12806,7 @@ Test-Case "RB3" "A fresh install names nothing CodeWiki" "no CodeWiki in the Sta
         Use-NewNames -Fresh
         $by = if ($guestSetup) { "the setup program" } else { "install.cmd" }
         if ($guestSetup) {
-            $install = Invoke-GuestSetup -Arguments ($rbSilent + "/LOG=C:\Users\Public\cwvm-rb3.log")
+            $install = Invoke-GuestSetup -Arguments ($rbSilent + "/LOG=C:\Users\Public\clvm-rb3.log")
             $installOut = ($install.Stdout + "`n" + $install.Stderr).Trim()
         } else {
             $install = Install-GuestWithCmd
@@ -12856,7 +12856,7 @@ $apps = foreach ($root in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Unins
         if ($install.ExitCode -ne 0) { $problems += "$by exited with $($install.ExitCode)" }
         Add-Result -Id "RB3" -Title "A fresh install names nothing CodeWiki" -Expect "installed by $by on a guest with no CodeWiki: no CodeWiki in the Start menu names, the Run values, the Apps entries, the notification identities, the folders under %LOCALAPPDATA%, %LOCALAPPDATA%\Programs and %APPDATA%; CodeLore.lnk, the Run value CodeLore and the CodeLore folders there; the shims codewiki.exe, codewiki-mcp.exe and codewiki-app.exe in the folder, and codewiki --version says 'codewiki $newVersion'" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b) -Output ($installOut + "`n--- names`n" + $names).Trim() `
-            -Observed "$by (exit $($install.ExitCode)), the app started on cw-core and the start with Windows turned on; Start menu: $((& $read 'startmenu') -join ', '); Run values: $((& $read 'run') -join ', '); notification identities: $((& $read 'identities') -join ', '); Apps entries: $(if ($apps) { $apps -join ', ' } else { 'none' }); folders in %LOCALAPPDATA%\Programs: $((& $read 'programs') -join ', '); the folder holds $($state.names -join ', '); codewiki --version '$($state.shimversion)'; $(if ($problems) { $problems -join '; ' } else { 'nothing is named CodeWiki' }); read the screenshots: 1 the palette typed 'start with windows' with the command listed; 2 Settings > Appearance at its Startup card with 'Start with Windows' on"
+            -Observed "$by (exit $($install.ExitCode)), the app started on cl-core and the start with Windows turned on; Start menu: $((& $read 'startmenu') -join ', '); Run values: $((& $read 'run') -join ', '); notification identities: $((& $read 'identities') -join ', '); Apps entries: $(if ($apps) { $apps -join ', ' } else { 'none' }); folders in %LOCALAPPDATA%\Programs: $((& $read 'programs') -join ', '); the folder holds $($state.names -join ', '); codewiki --version '$($state.shimversion)'; $(if ($problems) { $problems -join '; ' } else { 'nothing is named CodeWiki' }); read the screenshots: 1 the palette typed 'start with windows' with the command listed; 2 Settings > Appearance at its Startup card with 'Start with Windows' on"
     } finally {
         Reset-SetupGuest -Final
         Use-NewNames -Fresh
@@ -13043,7 +13043,7 @@ New-Item -ItemType Directory -Force $data | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $data 'settings.json'), [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{JSON}}')))
 New-Item -ItemType Directory -Force '{{TARGET}}\cuda' | Out-Null
 # The worker is what marks the folder as the app's own: recover_and_clean in
-# cw-update leaves a cuda folder without it alone. It is the old name's worker, which the
+# cl-update leaves a cuda folder without it alone. It is the old name's worker, which the
 # update must still recognise.
 Set-Content '{{TARGET}}\cuda\codewiki-embed-cuda.exe' 'not a program'
 Set-Content '{{TARGET}}\cuda\vmtest.dll' 'not a library'
@@ -13097,7 +13097,7 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         $log = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'update|ERROR|WARN' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
         # One app: the new one must take the place of the one it replaced,
         # not hand over to it while it ends.
-        # Only an updater from 0.3.1 on writes the entry (cw-update apps_entry); an older
+        # Only an updater from 0.3.1 on writes the entry (cl-update apps_entry); an older
         # old app leaves it as seeded, which is recorded and not judged.
         $entryChecked = [version]($oldVersion -split '[-+]')[0] -ge [version]'0.3.1'
         $entryNow = (Invoke-GuestScript -Script "(Get-ItemProperty -LiteralPath '$setupEntryKey' -ErrorAction SilentlyContinue).DisplayVersion").Output.Trim()

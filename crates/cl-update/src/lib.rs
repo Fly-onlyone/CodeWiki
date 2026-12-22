@@ -63,7 +63,7 @@ pub fn api_base() -> String {
 /// [`api_base`], with the environment read through `env`: [`URL_ENV`], else
 /// its legacy `CODEWIKI_` name.
 fn api_base_in(env: impl Fn(&str) -> Option<String>) -> String {
-    cw_core::env::var_with("UPDATE_URL", env)
+    cl_core::env::var_with("UPDATE_URL", env)
         .map(|url| url.trim_end_matches('/').to_string())
         .unwrap_or_else(|| GITHUB_API.to_string())
 }

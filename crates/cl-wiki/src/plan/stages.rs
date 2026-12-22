@@ -4,8 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use cw_core::{Language, Symbol, SymbolKind, Visibility};
-use cw_vault::NoteKind;
+use cl_core::{Language, Symbol, SymbolKind, Visibility};
+use cl_vault::NoteKind;
 
 use super::{
     MAX_FLOWS_PER_UNIT, MAX_INTEGRATIONS, MAX_MODULE_NOTES, MAX_PATTERNS, MAX_SUITE_SOURCES,

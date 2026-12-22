@@ -8,10 +8,10 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use cw_index::Index;
-use cw_wiki::health::{self, Certainty};
-use cw_wiki::testmap::{self, TestKind};
-use cw_wiki::{security, service};
+use cl_index::Index;
+use cl_wiki::health::{self, Certainty};
+use cl_wiki::testmap::{self, TestKind};
+use cl_wiki::{security, service};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

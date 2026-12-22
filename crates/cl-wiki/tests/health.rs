@@ -5,11 +5,11 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use cw_core::Confidence;
-use cw_index::Index;
-use cw_wiki::explanations::{self, Outcome, Submission, Written};
-use cw_wiki::health::{self, Certainty, DriftKind};
-use cw_wiki::{analyze, generate, service};
+use cl_core::Confidence;
+use cl_index::Index;
+use cl_wiki::explanations::{self, Outcome, Submission, Written};
+use cl_wiki::health::{self, Certainty, DriftKind};
+use cl_wiki::{analyze, generate, service};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
@@ -295,7 +295,7 @@ fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
 #[test]
 fn reports_documentation_drift_and_coverage() {
     let dir = fixture();
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     generate(dir.path(), &facts, &analyze(&facts), None).unwrap();
     let vault = dir.path().join("obsidian");
 
@@ -317,7 +317,7 @@ fn reports_documentation_drift_and_coverage() {
         "04-Patterns/Area Pattern.md",
         "---\ntags: [pattern]\n---\n\n# Area Pattern\n\n> Mine.\n\n## Source\n\n- `crates/lib/src/lib.rs` — the trait\n- `crates/lib/src/gone.rs` — removed long ago\n- `./crates/lib/src/old.rs` — removed too\n- `styles/createTransitions.js` — another project's file\n- `./util/text` — how another file imports it\n\n## See also\n\n- [[_index]]\n- [[No Such Note]]\n",
     );
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     generate(dir.path(), &facts, &analyze(&facts), None).unwrap();
     let lib = fs::read_to_string(dir.path().join("crates/lib/src/lib.rs")).unwrap();
     write(
@@ -376,7 +376,7 @@ fn checks_only_the_agents_sections_of_an_explained_note() {
     // Build output the scan skips: there on this computer, not on another.
     write(root, ".gitignore", "dist/\n");
     write(root, "dist/app.js", "console.log(1);\n");
-    let facts = cw_parse::scan_repo(root).unwrap();
+    let facts = cl_parse::scan_repo(root).unwrap();
     generate(root, &facts, &analyze(&facts), None).unwrap();
     let note = "01-Core/shapes/shapes.md";
     let sent = Submission {

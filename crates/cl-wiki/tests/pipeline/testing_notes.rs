@@ -228,7 +228,7 @@ fn a_folder_of_tests_gets_a_suite_note_beside_its_unit() {
     );
     assert!(big.contains("`zero_39`. Run:"), "{big}");
     let entry = entry_of(dir.path(), SUITE);
-    assert_eq!(entry.kind, cw_vault::NoteKind::Suite);
+    assert_eq!(entry.kind, cl_vault::NoteKind::Suite);
     assert_eq!(entry.id, "suite:dir:crates/engine/tests");
     let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
     assert_eq!(
@@ -258,7 +258,7 @@ fn a_code_note_lists_the_tests_that_reach_it() {
 
     let book = read(&vault, BOOK_MODULE);
     assert_eq!(
-        section(&book, cw_vault::TESTED_BY_SECTION),
+        section(&book, cl_vault::TESTED_BY_SECTION),
         "1 test inline in `crates/engine/src/book.rs`.\n\n- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --lib book::\ncargo test -p engine --test book\n```",
         "{book}"
     );
@@ -267,20 +267,20 @@ fn a_code_note_lists_the_tests_that_reach_it() {
     assert!(at("Items") < at("Tested by") && at("Tested by") < at("See also"));
     let ledger = read(&vault, LEDGER);
     assert_eq!(
-        section(&ledger, cw_vault::TESTED_BY_SECTION),
+        section(&ledger, cl_vault::TESTED_BY_SECTION),
         "No test reaches this code."
     );
 
     // The note of a crate links its suites and runs them all.
     let engine = read(&vault, "01-Core/engine/engine.md");
     assert_eq!(
-        section(&engine, cw_vault::TESTED_BY_SECTION),
+        section(&engine, cl_vault::TESTED_BY_SECTION),
         "1 test inline in the crate's source files.\n\n- [[Tests of engine]]\n- [[Tests of engine (big.rs)]]\n\n```sh\ncargo test -p engine\n```",
         "{engine}"
     );
     let cli = read(&vault, "01-Core/cli/cli.md");
     assert_eq!(
-        section(&cli, cw_vault::TESTED_BY_SECTION),
+        section(&cli, cl_vault::TESTED_BY_SECTION),
         "No test reaches this code."
     );
 
@@ -309,7 +309,7 @@ fn what_the_tests_protect_goes_with_the_tests() {
         PRICING_MODULE,
         &[
             ("How it works", PRICE_WORKS),
-            (cw_vault::TESTS_SECTION, PROTECTS),
+            (cl_vault::TESTS_SECTION, PROTECTS),
             ("Gotchas", PRICE_GOTCHA),
         ],
         "",
@@ -324,7 +324,7 @@ fn what_the_tests_protect_goes_with_the_tests() {
     let note = read(&vault, PRICING_MODULE);
     assert!(!note.contains(PROTECTS), "{note}");
     assert!(
-        !note.contains(&format!("## {}", cw_vault::TESTS_SECTION)),
+        !note.contains(&format!("## {}", cl_vault::TESTS_SECTION)),
         "{note}"
     );
     assert!(
@@ -333,7 +333,7 @@ fn what_the_tests_protect_goes_with_the_tests() {
     );
     // Only the inline tests of `book.rs` still reach it, from a step away.
     assert_eq!(
-        section(&note, cw_vault::TESTED_BY_SECTION),
+        section(&note, cl_vault::TESTED_BY_SECTION),
         "No test file reaches this code within three steps."
     );
     let entry = entry_of(dir.path(), PRICING_MODULE);
@@ -361,7 +361,7 @@ fn a_change_to_a_listed_test_file_puts_the_explanation_behind() {
     explain(
         dir.path(),
         BOOK_MODULE,
-        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        &[(cl_vault::TESTS_SECTION, PROTECTS)],
         "",
     );
     let vault = dir.path().join("obsidian");
@@ -464,7 +464,7 @@ fn a_test_file_the_note_stops_listing_leaves_what_its_explanation_is_written_fro
     explain(
         dir.path(),
         PRICING_MODULE,
-        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        &[(cl_vault::TESTS_SECTION, PROTECTS)],
         "",
     );
     let listed = |root: &Path| -> Vec<String> {
@@ -518,8 +518,8 @@ fn add_more_tests(root: &Path) {
 }
 
 /// The waiting reason of `note` in the agents' queue, if it waits.
-fn why_of(root: &Path, note: &str) -> Option<cw_wiki::explanations::Why> {
-    cw_wiki::explanations::every(root, &[])
+fn why_of(root: &Path, note: &str) -> Option<cl_wiki::explanations::Why> {
+    cl_wiki::explanations::every(root, &[])
         .unwrap()
         .notes
         .into_iter()
@@ -535,7 +535,7 @@ fn a_test_file_that_becomes_listed_puts_a_written_tests_section_behind() {
     explain(
         root,
         PRICING_MODULE,
-        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        &[(cl_vault::TESTS_SECTION, PROTECTS)],
         "",
     );
     add_more_tests(root);
@@ -555,22 +555,22 @@ fn a_test_file_that_becomes_listed_puts_a_written_tests_section_behind() {
     );
     assert_eq!(
         why_of(root, PRICING_MODULE),
-        Some(cw_wiki::explanations::Why::Behind)
+        Some(cl_wiki::explanations::Why::Behind)
     );
 
     // The agent writes the section again, from the files the note lists now.
-    let brief = cw_wiki::explanations::brief(root, PRICING_MODULE).unwrap();
-    let sent = cw_wiki::explanations::Submission {
+    let brief = cl_wiki::explanations::brief(root, PRICING_MODULE).unwrap();
+    let sent = cl_wiki::explanations::Submission {
         base: brief.base,
-        sections: vec![cw_wiki::explanations::Written {
-            heading: cw_vault::TESTS_SECTION.into(),
+        sections: vec![cl_wiki::explanations::Written {
+            heading: cl_vault::TESTS_SECTION.into(),
             text: PROTECTS.into(),
         }],
         ..Default::default()
     };
-    let outcome = cw_wiki::explanations::submit(root, PRICING_MODULE, &sent).unwrap();
+    let outcome = cl_wiki::explanations::submit(root, PRICING_MODULE, &sent).unwrap();
     assert!(
-        matches!(outcome, cw_wiki::explanations::Outcome::Saved { .. }),
+        matches!(outcome, cl_wiki::explanations::Outcome::Saved { .. }),
         "{outcome:?}"
     );
     let report = run(root);
@@ -602,7 +602,7 @@ fn a_test_file_that_becomes_listed_leaves_an_explanation_without_the_tests_secti
     assert_eq!(report.incomplete, 1, "{report:?}");
     assert_eq!(
         why_of(root, PRICING_MODULE),
-        Some(cw_wiki::explanations::Why::Incomplete)
+        Some(cl_wiki::explanations::Why::Incomplete)
     );
 
     // The explanation was never written from the new file, so a later edit
@@ -618,7 +618,7 @@ fn a_test_file_that_becomes_listed_leaves_an_explanation_without_the_tests_secti
     assert_eq!(report.incomplete, 1, "{report:?}");
     assert_eq!(
         why_of(root, PRICING_MODULE),
-        Some(cw_wiki::explanations::Why::Incomplete)
+        Some(cl_wiki::explanations::Why::Incomplete)
     );
 }
 
@@ -634,7 +634,7 @@ fn suite_notes_and_the_testing_note_wait_as_never_explained() {
         assert_eq!(entry.explained, None, "{note}");
         assert_eq!(
             why_of(root, note),
-            Some(cw_wiki::explanations::Why::Unexplained),
+            Some(cl_wiki::explanations::Why::Unexplained),
             "{note}"
         );
     }

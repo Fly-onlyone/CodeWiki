@@ -1,5 +1,5 @@
 use super::*;
-use cw_core::Symbol;
+use cl_core::Symbol;
 
 fn parse(file: &str, source: &str) -> ParsedFile {
     parse_go(file, source, "example_com::app::store", &|_| None).unwrap()

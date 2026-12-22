@@ -1,5 +1,5 @@
 [package]
-name = "cw-client"
+name = "cl-client"
 description = "Client for the CodeLore backend: discovery, autostart and HTTP calls"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-core = { path = "../cw-core" }
+cl-core = { path = "../cl-core" }
 log = "0.4"
 semver = "1.0.28"
 serde_json = "1"

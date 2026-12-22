@@ -50,7 +50,7 @@ pub fn program_version(exe: &Path) -> Result<Version, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     // Started from the desktop app, a console program would open a terminal
-    // window (see `cw-client`).
+    // window (see `cl-client`).
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

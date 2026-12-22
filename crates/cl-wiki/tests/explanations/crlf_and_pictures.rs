@@ -46,7 +46,7 @@ fn an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change() {
     let id = meta.by_path(PRICE).unwrap().id.clone();
     let explained = meta.notes.get_mut(&id).unwrap().explained.as_mut().unwrap();
     for source in &mut explained.sources {
-        source.hash = cw_core::sha256_hex(fs::read(root.join(&source.path)).unwrap());
+        source.hash = cl_core::sha256_hex(fs::read(root.join(&source.path)).unwrap());
     }
     meta.save(&vault).unwrap();
 
@@ -73,7 +73,7 @@ fn a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees() {
     let id = meta.by_path(PRICE).unwrap().id.clone();
     let explained = meta.notes.get_mut(&id).unwrap().explained.as_mut().unwrap();
     for source in &mut explained.sources {
-        source.hash = cw_core::sha256_hex(fs::read(root.join(&source.path)).unwrap());
+        source.hash = cl_core::sha256_hex(fs::read(root.join(&source.path)).unwrap());
     }
     meta.save(&vault).unwrap();
 
@@ -85,7 +85,7 @@ fn a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees() {
     assert!(!explained.sources.is_empty());
     for source in &explained.sources {
         let bytes = fs::read(root.join(&source.path)).unwrap();
-        assert_eq!(source.hash, cw_core::source_hash(&bytes), "{}", source.path);
+        assert_eq!(source.hash, cl_core::source_hash(&bytes), "{}", source.path);
     }
 
     // The same commit checked out with LF line endings, as on a CI runner:
@@ -242,7 +242,7 @@ fn a_note_its_owner_edited_gets_a_proposal_and_is_not_written() {
     assert_eq!(saved.explained.clone().unwrap().sections, ["How it works"]);
     // It stays its owner's note: the next change of its facts is proposed,
     // and the proposal keeps both the owner's line and the agent's words.
-    assert_ne!(saved.body_hash, cw_vault::body_hash(&proposed));
+    assert_ne!(saved.body_hash, cl_vault::body_hash(&proposed));
     let pricing = read(root, "crates/engine/src/pricing.rs")
         .replace("integer ticks", "integer ticks of one cent");
     write(root, "crates/engine/src/pricing.rs", &pricing);

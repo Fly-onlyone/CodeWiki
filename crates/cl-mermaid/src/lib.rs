@@ -401,7 +401,7 @@ mod tests {
     #[test]
     fn renders_the_diagram_kinds_notes_use() {
         for source in [
-            "flowchart LR\n    n0[cw-core]\n    n1[cw-parse] --> n0\n",
+            "flowchart LR\n    n0[cl-core]\n    n1[cl-parse] --> n0\n",
             "sequenceDiagram\n    autonumber\n    participant a as App\n    participant b as Backend\n    a->>b: update()\n",
             "stateDiagram-v2\n    [*] --> Idle\n    Idle --> Busy\n",
         ] {

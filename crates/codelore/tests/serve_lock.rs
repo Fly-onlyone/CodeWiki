@@ -26,7 +26,7 @@ const READY: &str = "holder-ready";
 /// end.
 fn serve(data: &Path, port: u16) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    let mut serve = cw_core::env::remove_own_in(
+    let mut serve = cl_core::env::remove_own_in(
         &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
         Path::new(ROOTS),
     )
@@ -80,7 +80,7 @@ fn hold_the_lock() {
         return;
     };
     let data = Path::new(&data);
-    let _lock = cw_core::backend_lock::acquire(data).unwrap();
+    let _lock = cl_core::backend_lock::acquire(data).unwrap();
     std::fs::write(data.join(READY), "").unwrap();
     std::thread::sleep(Duration::from_secs(120));
 }
@@ -97,7 +97,7 @@ fn a_second_serve_is_refused_while_the_first_holds_the_lock() {
     let told = String::from_utf8_lossy(&refused.stderr);
     assert_eq!(
         refused.status.code(),
-        Some(i32::from(cw_core::backend_lock::HELD_EXIT)),
+        Some(i32::from(cl_core::backend_lock::HELD_EXIT)),
         "{told}"
     );
     assert!(told.contains("another CodeLore backend"), "{told}");

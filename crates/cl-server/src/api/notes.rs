@@ -5,10 +5,10 @@ use super::*;
 pub(super) async fn repo_status(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<cw_wiki::query::Status> {
+) -> Api<cl_wiki::query::Status> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        cw_wiki::query::status(&repo.root, &repo.index()?)
+        cl_wiki::query::status(&repo.root, &repo.index()?)
     })
     .await
 }
@@ -16,10 +16,10 @@ pub(super) async fn repo_status(
 pub(super) async fn repo_overview(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<cw_wiki::query::Overview> {
+) -> Api<cl_wiki::query::Overview> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        cw_wiki::query::overview(&repo.root, &repo.index()?)
+        cl_wiki::query::overview(&repo.root, &repo.index()?)
     })
     .await
 }
@@ -27,14 +27,14 @@ pub(super) async fn repo_overview(
 pub(super) async fn list_notes(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Api<Vec<cw_wiki::query::NoteInfo>> {
+) -> Api<Vec<cl_wiki::query::NoteInfo>> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
         // Before the list is read, so that no list a client holds is older
         // than the watch on its vault: a vault written after this look moves
         // `notes_rev` at the next status, also when no status was asked yet.
         state.0.activity.look_at_vault(&id, &repo.root);
-        cw_wiki::query::list_notes(&repo.root)
+        cl_wiki::query::list_notes(&repo.root)
     })
     .await
 }
@@ -59,18 +59,18 @@ pub(super) async fn read_note(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<NoteReadQuery>,
-) -> Api<cw_wiki::query::NoteContent> {
+) -> Api<cl_wiki::query::NoteContent> {
     blocking(move || {
         let view = match q.view.as_deref() {
-            None => cw_wiki::query::View::Whole,
-            Some("agent") => cw_wiki::query::View::Agent,
+            None => cl_wiki::query::View::Whole,
+            Some("agent") => cl_wiki::query::View::Agent,
             Some(other) => {
-                return Err(cw_core::Error::invalid(format!(
+                return Err(cl_core::Error::invalid(format!(
                     "unknown view '{other}'; the only one is 'agent'"
                 )));
             }
         };
-        cw_wiki::query::read_note_as(&Repo::open(&state, &id)?.root, &q.path, view)
+        cl_wiki::query::read_note_as(&Repo::open(&state, &id)?.root, &q.path, view)
     })
     .await
 }
@@ -89,7 +89,7 @@ pub(super) async fn write_note(
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
-        cw_wiki::query::write_note(&repo.root, &q.path, &body.text)?;
+        cl_wiki::query::write_note(&repo.root, &q.path, &body.text)?;
         service::index_notes(&repo.root, &mut repo.index()?)?;
         state.0.activity.notes_changed();
         Ok(json!({ "saved": q.path }))

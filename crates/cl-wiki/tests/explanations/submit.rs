@@ -29,8 +29,8 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
     assert!(note.contains(&format!("## How it works\n\n{WORKS}\n")));
     assert!(note.contains(&format!("## Gotchas\n\n{GOTCHA}\n\n## See also")));
     // Every fact is as rules wrote it.
-    let (head, sections) = cw_vault::note::split(&note);
-    let (old_head, old_sections) = cw_vault::note::split(&before);
+    let (head, sections) = cl_vault::note::split(&note);
+    let (old_head, old_sections) = cl_vault::note::split(&before);
     assert_eq!(head, old_head);
     for old in old_sections.iter().filter(|s| s.heading != "How it works") {
         assert!(sections.contains(old), "{}", old.heading);
@@ -44,23 +44,23 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
     let saved = entry(root, PRICE);
     assert_eq!(saved.model.as_deref(), Some("test-agent"));
     assert_eq!(saved.illustration.as_deref(), Some(PRICE_PICTURES));
-    assert_eq!(saved.body_hash, cw_vault::body_hash(&note));
+    assert_eq!(saved.body_hash, cl_vault::body_hash(&note));
     let explained = saved.explained.clone().unwrap();
     assert_eq!(explained.sections, ["How it works", "Gotchas"]);
     assert_eq!(explained.sources, saved.sources);
     assert!(saved.behind.is_empty());
 
     // To a reader of the vault the note is explained, and has its pictures.
-    let content = cw_wiki::query::read_note(root, PRICE).unwrap();
+    let content = cl_wiki::query::read_note(root, PRICE).unwrap();
     assert_eq!(
         content.info.explanation,
-        cw_wiki::query::Explanation::Explained
+        cl_wiki::query::Explanation::Explained
     );
     assert_eq!(content.info.explained_by.as_deref(), Some("test-agent"));
     assert_eq!(content.pictures.len(), 2);
     assert_eq!(content.pictures[0].section, "How it works");
-    let waits = cw_wiki::query::read_note(root, BOOK).unwrap();
-    assert_eq!(waits.info.explanation, cw_wiki::query::Explanation::Waiting);
+    let waits = cl_wiki::query::read_note(root, BOOK).unwrap();
+    assert_eq!(waits.info.explanation, cl_wiki::query::Explanation::Waiting);
     assert!(waits.pictures.is_empty());
 
     // The brief shows the agent its own text.
@@ -118,7 +118,7 @@ fn a_submission_whose_record_cannot_be_saved_leaves_the_note_as_it_was() {
     fs::remove_dir(&registry).unwrap();
     let meta_after = VaultMeta::load(&vault).unwrap();
     assert_eq!(meta_after.notes, meta_before.notes);
-    assert_eq!(entry(root, PRICE).body_hash, cw_vault::body_hash(&before));
+    assert_eq!(entry(root, PRICE).body_hash, cl_vault::body_hash(&before));
 
     // The same submission goes through once the record can be saved.
     assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
@@ -156,11 +156,11 @@ fn a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again() {
     let report = sync(root);
     assert_eq!(report.behind, [PRICE], "{report:?}");
     assert_eq!(
-        cw_wiki::query::read_note(root, PRICE)
+        cl_wiki::query::read_note(root, PRICE)
             .unwrap()
             .info
             .explanation,
-        cw_wiki::query::Explanation::Behind
+        cl_wiki::query::Explanation::Behind
     );
 
     let queue = explanations::queue(root, &Scope::default()).unwrap();
@@ -343,7 +343,7 @@ fn a_submission_with_faults_writes_nothing_and_names_each() {
         .iter()
         .filter(|i| i.contains("a picture names"))
         .collect();
-    let (_, sections) = cw_vault::note::split(&note);
+    let (_, sections) = cl_vault::note::split(&note);
     let lacking = ["How it works", "What it does"]
         .iter()
         .filter(|h| !sections.iter().any(|s| s.heading == **h))
@@ -385,15 +385,15 @@ fn a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted() {
         "{note}"
     );
     let meta = VaultMeta::load(&vault).unwrap();
-    let found: Vec<_> = cw_vault::lint(
+    let found: Vec<_> = cl_vault::lint(
         &note,
         CI_NOTE,
         NoteKind::Workflow,
         &meta.registry().unwrap(),
-        cw_vault::Mode::Strict,
+        cl_vault::Mode::Strict,
     )
     .into_iter()
-    .filter(|i| i.severity == cw_vault::Severity::Error)
+    .filter(|i| i.severity == cl_vault::Severity::Error)
     .collect();
     assert!(found.is_empty(), "{found:?}");
 }

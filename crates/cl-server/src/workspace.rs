@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use cw_core::{Error, Result};
-use cw_wiki::contracts::{self, RepoContracts, WorkspaceContracts};
-use cw_wiki::gitintel::{self, Hotspot};
-use cw_wiki::{query, service};
+use cl_core::{Error, Result};
+use cl_wiki::contracts::{self, RepoContracts, WorkspaceContracts};
+use cl_wiki::gitintel::{self, Hotspot};
+use cl_wiki::{query, service};
 use serde::{Deserialize, Serialize};
 
 use crate::repos::{self, RepoEntry};
@@ -64,7 +64,7 @@ pub struct WorkspaceContractsView {
 
 /// The index of a registered repository, or a clear error when its folder is
 /// gone.
-fn open(data_dir: &Path, entry: &RepoEntry) -> Result<cw_index::Index> {
+fn open(data_dir: &Path, entry: &RepoEntry) -> Result<cl_index::Index> {
     let root = Path::new(&entry.path);
     if !root.is_dir() {
         return Err(Error::not_found(format!("folder '{}'", entry.path)));

@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use cw_core::{Symbol, SymbolKind};
-use cw_parse::{ENTRY_NAMES, TEST_ATTR};
+use cl_core::{Symbol, SymbolKind};
+use cl_parse::{ENTRY_NAMES, TEST_ATTR};
 
 use super::xml::{xml_attribute, xml_elements};
 
@@ -95,7 +95,7 @@ pub(super) fn is_c_entry(symbol: &Symbol) -> bool {
             // A free function: its parent is the module, which is no class.
             symbol.qualified == format!("{p}::{}", symbol.name)
         })
-        && !cw_parse::is_c_header(&symbol.file)
+        && !cl_parse::is_c_header(&symbol.file)
         && !is_test_file(&symbol.file)
         && !symbol.attrs.iter().any(|a| a == TEST_ATTR)
 }
@@ -159,7 +159,7 @@ pub(crate) fn is_kotlin_entry(symbol: &Symbol) -> bool {
     if symbol.name != "main"
         || !symbol.file.ends_with(".kt")
         || is_test_file(&symbol.file)
-        || symbol.visibility == cw_core::Visibility::Private
+        || symbol.visibility == cl_core::Visibility::Private
     {
         return false;
     }

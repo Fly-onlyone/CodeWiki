@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_vault::{VaultMeta, proposal};
-use cw_wiki::service;
+use cl_core::Result;
+use cl_vault::{VaultMeta, proposal};
+use cl_wiki::service;
 
 pub(super) fn reindex(root: &Path) -> Result<()> {
     let mut index = service::open_index(root)?;
@@ -31,7 +31,7 @@ pub(super) fn status(root: &Path, vault: &Path) -> Result<()> {
     // Canonical Windows paths carry a `\\?\` prefix nobody types.
     println!(
         "repository: {}",
-        cw_core::paths::strip_verbatim(root).display()
+        cl_core::paths::strip_verbatim(root).display()
     );
     println!("files indexed: {}", index.files()?.len());
     println!("symbols indexed: {}", index.symbols()?.len());
@@ -57,7 +57,7 @@ pub(super) fn search(
 ) -> Result<()> {
     let index = service::open_index(root)?;
     // By words alone: the command sends nothing to an embedder.
-    let hits = cw_wiki::semantic::search_with(&index, None, &query, kind.as_deref(), limit)?;
+    let hits = cl_wiki::semantic::search_with(&index, None, &query, kind.as_deref(), limit)?;
     if json {
         println!(
             "{}",

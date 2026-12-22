@@ -44,7 +44,7 @@ pub struct Backend {
     token: String,
     origin: Origin,
     agent: ureq::Agent,
-    /// What this client says it is in [`cw_core::CLIENT_HEADER`], if anything.
+    /// What this client says it is in [`cl_core::CLIENT_HEADER`], if anything.
     client: Option<&'static str>,
     /// The process of a backend on this machine that `backend.json` named.
     process: Option<Process>,
@@ -62,7 +62,7 @@ pub struct Unanswered {
 }
 
 /// What the MCP bridge names itself with [`Backend::with_client`].
-pub use cw_core::MCP_CLIENT;
+pub use cl_core::MCP_CLIENT;
 
 /// How long `GET /v1/status` may take. It is asked every few seconds and
 /// answers within about a second (its count of the proposals is bounded), so
@@ -91,7 +91,7 @@ fn process_env(name: &str) -> Option<String> {
 /// The address `CODELORE_URL` names, when it is set. It wins over a saved
 /// backend.
 pub fn env_remote() -> Option<String> {
-    cw_core::env::var_with("URL", process_env)
+    cl_core::env::var_with("URL", process_env)
 }
 
 /// Whether clients use a backend in Docker or on another machine, named by
@@ -103,7 +103,7 @@ pub fn uses_remote() -> bool {
 
 /// The backend saved in the app's settings, without its token.
 pub fn saved_remote() -> Option<Remote> {
-    remote::saved_in(&cw_core::paths::data_dir())
+    remote::saved_in(&cl_core::paths::data_dir())
 }
 
 /// The address of the backend that is named, by `CODELORE_URL` or else by
@@ -136,7 +136,7 @@ pub fn is_loopback_url(url: &str) -> bool {
 /// return its version. `token: None` checks with the saved token. Nothing is
 /// saved.
 pub fn check_remote(url: &str, token: Option<&str>) -> Result<String, String> {
-    check_remote_in(&cw_core::paths::data_dir(), url, token)
+    check_remote_in(&cl_core::paths::data_dir(), url, token)
 }
 
 fn check_remote_in(data_dir: &Path, url: &str, token: Option<&str>) -> Result<String, String> {
@@ -159,18 +159,18 @@ fn check_remote_in(data_dir: &Path, url: &str, token: Option<&str>) -> Result<St
 /// use it: the app and an agent's MCP bridge alike. `token: None` keeps the
 /// token saved for the same address. Check it with [`check_remote`] first.
 pub fn save_remote(url: &str, token: Option<&str>) -> Result<(), String> {
-    remote::save_in(&cw_core::paths::data_dir(), url, token)
+    remote::save_in(&cl_core::paths::data_dir(), url, token)
 }
 
 /// Go back to the backend on this machine. The saved address and token are
 /// kept for the next time.
 pub fn use_local() -> Result<(), String> {
-    remote::set_in_use_in(&cw_core::paths::data_dir(), false)
+    remote::set_in_use_in(&cl_core::paths::data_dir(), false)
 }
 
 /// Forget the saved backend and its token.
 pub fn forget_remote() -> Result<(), String> {
-    remote::forget_in(&cw_core::paths::data_dir())
+    remote::forget_in(&cl_core::paths::data_dir())
 }
 
 /// Percent-encode a query-string value.
@@ -328,7 +328,7 @@ fn route(path: &str) -> &str {
 /// Note a request in the log at Debug: its method, its route and how it
 /// ended. Never the query string, the token or a body. The HTTP client's own
 /// lines hold all three, and the logger keeps none of them
-/// (`cw_core::logs`).
+/// (`cl_core::logs`).
 fn noted<T>(
     method: &str,
     path: &str,
@@ -353,9 +353,9 @@ impl Backend {
         data_dir: &Path,
         env: impl Fn(&str) -> Option<String>,
     ) -> Option<Result<Self, String>> {
-        if let Some(url) = cw_core::env::var_with("URL", &env) {
+        if let Some(url) = cl_core::env::var_with("URL", &env) {
             return Some(
-                cw_core::env::var_with("TOKEN", &env)
+                cl_core::env::var_with("TOKEN", &env)
                     .ok_or_else(|| format!("{URL_ENV} is set but {TOKEN_ENV} is not"))
                     .map(|token| {
                         Self::new(url.trim_end_matches('/').to_string(), token, Origin::Env)
@@ -383,7 +383,7 @@ impl Backend {
     /// machine that `backend.json` names, when it answers `/v1/health`.
     /// `Ok(None)` when nothing is named and no backend runs here.
     pub fn find() -> Result<Option<Self>, String> {
-        Self::find_in(&cw_core::paths::data_dir(), process_env)
+        Self::find_in(&cl_core::paths::data_dir(), process_env)
     }
 
     fn find_in(
@@ -407,7 +407,7 @@ impl Backend {
     /// Find a backend, starting a local one if needed: never one beside a
     /// local backend that runs, busy or not.
     pub fn connect() -> Result<Self, String> {
-        let data_dir = cw_core::paths::data_dir();
+        let data_dir = cl_core::paths::data_dir();
         if let Some(named) = Self::named(&data_dir, process_env) {
             match &named {
                 Ok(backend) => log::info!(
@@ -523,7 +523,7 @@ impl Backend {
     fn authorized<B>(&self, request: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
         let request = request.header("Authorization", &format!("Bearer {}", self.token));
         match self.client {
-            Some(client) => request.header(cw_core::CLIENT_HEADER, client),
+            Some(client) => request.header(cl_core::CLIENT_HEADER, client),
             None => request,
         }
     }

@@ -9,7 +9,7 @@
 #   src\aa_slow\   -Files source files of about -Kilobytes each (read first)
 #   src\lib.rs     the crate root
 #   src\zz_late\   -Late small files with one documented function each (read last)
-# A repository's listing is sorted by path (list_files in crates\cw-parse\src\
+# A repository's listing is sorted by path (list_files in crates\cl-parse\src\
 # scan.rs), so "aa_slow" comes before "lib.rs" and "zz_late" after it. On the 0.9.1 package the
 # update then fails with "I/O error at ...\src\zz_late\f00.rs: The system cannot find the path
 # specified. (os error 3)" (the folder is gone; os error 2 when one file is), which Rust reads as

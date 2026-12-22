@@ -8,8 +8,8 @@
 
 use std::time::Instant;
 
-use cw_core::settings::{self, Key, Resolved, Settings, Source};
-use cw_core::{Error, Result, secret};
+use cl_core::settings::{self, Key, Resolved, Settings, Source};
+use cl_core::{Error, Result, secret};
 use serde_json::{Value, json};
 
 use crate::AppState;
@@ -62,7 +62,7 @@ fn selected<T: ?Sized>(
 /// `CODEWIKI_` name stands in for the `CODELORE_` one only when that one is
 /// not set. The setting's own name when neither is.
 fn env_name(env: fn(&str) -> Option<String>, key: Key) -> String {
-    cw_core::env::set_name_with(key.env, |name| env(name).map(|v| v.trim().to_string()))
+    cl_core::env::set_name_with(key.env, |name| env(name).map(|v| v.trim().to_string()))
         .unwrap_or_else(|| key.env.to_string())
 }
 
@@ -87,8 +87,8 @@ pub(crate) fn describe(state: &AppState) -> Value {
             })
         };
     }
-    out["embed"]["provider"]["options"] = json!(cw_embed::PROVIDERS);
-    let (name, problem) = selected(cw_embed::from_settings(&resolved), |e| e.name());
+    out["embed"]["provider"]["options"] = json!(cl_embed::PROVIDERS);
+    let (name, problem) = selected(cl_embed::from_settings(&resolved), |e| e.name());
     out["embed"]["name"] = json!(name);
     out["embed"]["problem"] = json!(problem);
     out
@@ -119,7 +119,7 @@ fn test_result(name: Option<String>, outcome: Result<Value>, started: Instant) -
 /// a Test that succeeds is that try. Called in a blocking task of a handler.
 pub(crate) fn test_embedder(state: &AppState) -> Value {
     let started = Instant::now();
-    match cw_embed::from_settings(&resolved(state)) {
+    match cl_embed::from_settings(&resolved(state)) {
         Ok(Some(embedder)) => {
             let probed = embedder.probe();
             let answered = probed.is_ok();
@@ -149,7 +149,7 @@ pub(crate) fn test_embedder(state: &AppState) -> Value {
 pub(crate) fn embed_models(state: &AppState) -> Value {
     let resolved = resolved(state);
     let provider = resolved.get(settings::EMBED_PROVIDER.env);
-    match cw_embed::list_models_in(&resolved) {
+    match cl_embed::list_models_in(&resolved) {
         Ok(models) => json!({
             "provider": provider,
             "reachable": true,
@@ -218,7 +218,7 @@ fn checked(key: Key, value: &str) -> Result<String> {
         }
     };
     if key == settings::EMBED_PROVIDER {
-        one_of(&cw_embed::PROVIDERS, "embedder")
+        one_of(&cl_embed::PROVIDERS, "embedder")
     } else if ADDRESS_KEYS.contains(&key) {
         if value.starts_with("http://") || value.starts_with("https://") {
             Ok(value.trim_end_matches('/').to_string())

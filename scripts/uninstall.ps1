@@ -126,7 +126,7 @@ foreach ($name in "CodeLore.App", "CodeWiki.App") {
 }
 
 if ($PurgeData) {
-    # The same folders the programs use: cw_core::paths::data_dir() for the
+    # The same folders the programs use: cl_core::paths::data_dir() for the
     # index, the backend's state and the logs (CODELORE_DATA_DIR, else the old
     # CODEWIKI_DATA_DIR, else %LOCALAPPDATA%\CodeLore), and the app's settings.
     # The folders CodeWiki 0.10.x used go too. CodeWiki-release is not one of

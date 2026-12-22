@@ -8,8 +8,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use cw_core::{Confidence, EdgeKind, Language, Symbol, SymbolKind, Visibility};
-use cw_vault::lint::is_line_ref;
+use cl_core::{Confidence, EdgeKind, Language, Symbol, SymbolKind, Visibility};
+use cl_vault::lint::is_line_ref;
 
 use super::{RenderCtx, lower_first};
 use crate::doctext::{first_sentence, item_text};

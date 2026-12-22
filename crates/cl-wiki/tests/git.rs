@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use cw_wiki::git as wiki_git;
+use cl_wiki::git as wiki_git;
 
 fn git(root: &Path, args: &[&str]) {
     let output = Command::new("git")

@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn a_shrunk_picture_has_its_natural_size_from_the_scale_it_has() {
         // 300 x 2000 units asked at 2.5: the renderer holds it to 4096 px.
-        let used = cw_mermaid::used_scale((300, 2000), 2.5);
+        let used = cl_mermaid::used_scale((300, 2000), 2.5);
         let pixels = ((300.0 * used).round() as u32, 4096);
         let (width, height) = units(pixels, used);
         assert!((width - 300.0).abs() < 1.0 && (height - 2000.0).abs() < 1.0);
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn reads_the_size_of_a_png_and_of_nothing_else() {
-        let png = cw_mermaid::render_png("flowchart LR\n    A --> B\n", cw_mermaid::Palette::Light)
+        let png = cl_mermaid::render_png("flowchart LR\n    A --> B\n", cl_mermaid::Palette::Light)
             .unwrap();
         let (width, height) = png_size(&png).unwrap();
         assert!(width > 20 && height > 20, "{width} x {height}");

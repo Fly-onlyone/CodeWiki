@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_vault::NoteKind;
+use cl_vault::NoteKind;
 use serde_json::Value;
 
 const CLAUDE: &str = "plugins/claude-code";
@@ -201,7 +201,7 @@ fn the_sync_order_follows_what_a_sync_answers() {
     const PHRASE: &str = "notes wait for an explanation";
     let bridge = bridge_source();
     assert!(bridge.contains(&format!("{{}} {PHRASE}: ")), "the bridge");
-    let briefing = read("crates/cw-wiki/src/briefing.rs");
+    let briefing = read("crates/cl-wiki/src/briefing.rs");
     assert!(
         briefing.contains(&format!("If its answer says that {PHRASE}, ")),
         "the briefing"
@@ -310,7 +310,7 @@ fn every_marketplace_lists_a_plugin_that_exists() {
 
 #[test]
 fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
-    use cw_wiki::briefing::{Host, LEGACY_CLAUDE_TOOL_PREFIX, legacy_notice, plugin_name};
+    use cl_wiki::briefing::{Host, LEGACY_CLAUDE_TOOL_PREFIX, legacy_notice, plugin_name};
     let claude = json(".claude-plugin/marketplace.json");
     let marketplace = claude["name"].as_str().unwrap();
     let renamed = claude["plugins"][0]["name"].as_str().unwrap();
@@ -375,7 +375,7 @@ fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
     // variable the hooks read.
     assert!(read("crates/legacy-names/src/lib.rs").contains(&format!(
         "pub const LEGACY_ENV: &str = \"{}\";",
-        cw_core::env::LEGACY_ENV
+        cl_core::env::LEGACY_ENV
     )));
 }
 
@@ -511,22 +511,22 @@ fn note_style_skill_follows_the_lint() {
     }
     let length = format!(
         "{} to {} words",
-        cw_vault::lint::MIN_WORDS,
-        cw_vault::lint::MAX_WORDS
+        cl_vault::lint::MIN_WORDS,
+        cl_vault::lint::MAX_WORDS
     );
     assert!(skill.contains(&length), "the skill lacks `{length}`");
     // The kinds with a limit of their own.
     for (kind, limit) in [
-        (Concept, cw_vault::lint::CONCEPT_MAX_WORDS),
-        (Suite, cw_vault::lint::CONCEPT_MAX_WORDS),
-        (Workflow, cw_vault::lint::CONCEPT_MAX_WORDS),
-        (Integration, cw_vault::lint::INTEGRATION_MAX_WORDS),
+        (Concept, cl_vault::lint::CONCEPT_MAX_WORDS),
+        (Suite, cl_vault::lint::CONCEPT_MAX_WORDS),
+        (Workflow, cl_vault::lint::CONCEPT_MAX_WORDS),
+        (Integration, cl_vault::lint::INTEGRATION_MAX_WORDS),
     ] {
-        assert_eq!(cw_vault::lint::max_words(kind), limit);
+        assert_eq!(cl_vault::lint::max_words(kind), limit);
         let length = format!("{limit} words");
         assert!(skill.contains(&length), "the skill lacks `{length}`");
     }
-    assert_eq!(cw_vault::lint::max_words(Flow), cw_vault::lint::MAX_WORDS);
+    assert_eq!(cl_vault::lint::max_words(Flow), cl_vault::lint::MAX_WORDS);
     // The CI notes: a diagram belongs in a flow, workflow or operations note,
     // and a command keeps its expressions as written.
     for needle in [
@@ -697,7 +697,7 @@ fn skill_describes_the_sections_and_the_numbers(plugin: &str, model: &str, skill
         }
     }
     // The numbers it states are the ones the backend holds an agent to.
-    use cw_wiki::explanations::{DEFAULT_LIMIT, MAX_LIMIT, MAX_SECTION_WORDS};
+    use cl_wiki::explanations::{DEFAULT_LIMIT, MAX_LIMIT, MAX_SECTION_WORDS};
     assert!(skill.contains(&format!("At most {MAX_SECTION_WORDS} words in a section")));
     assert!(skill.contains("`claim` set to `true`"), "{plugin}");
     assert!(
@@ -722,12 +722,12 @@ fn skill_explains_the_notes_about_tests(plugin: &str, skill: &str) {
     use NoteKind::*;
     // The sections about tests: when to write them, what they hold, what to
     // leave to the rules, and the note that waits for only one of them.
-    assert_eq!(cw_vault::TESTS_SECTION, "What the tests protect");
+    assert_eq!(cl_vault::TESTS_SECTION, "What the tests protect");
     assert_eq!(
         Suite.agent_sections(),
         ["What it protects", "How it works", "Gotchas"]
     );
-    let waiting_why = serde_json::to_value(cw_wiki::explanations::Why::Incomplete).unwrap();
+    let waiting_why = serde_json::to_value(cl_wiki::explanations::Why::Incomplete).unwrap();
     assert_eq!(waiting_why, "incomplete");
     for needle in [
         // The reason a note waits that lacks only the tests section.
@@ -807,14 +807,14 @@ fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
             "{plugin}: the skill lacks `{needle}`"
         );
     }
-    let generator = read("crates/cw-wiki/src/generate/notes.rs");
+    let generator = read("crates/cl-wiki/src/generate/notes.rs");
     assert_eq!(
         ci_part(&read(&format!("{CLAUDE}/skills/write-notes/SKILL.md"))),
         ci_part(&read(&format!("{CODEX}/skills/write-notes/SKILL.md"))),
         "the part `Notes about CI` differs between the plugins"
     );
     assert!(generator.contains("{test} now tests this code"));
-    let facts = read("crates/cw-wiki/src/render/test_notes.rs");
+    let facts = read("crates/cl-wiki/src/render/test_notes.rs");
     for sentence in [
         "No test reaches this code.",
         "No test file reaches this code within three steps.",
@@ -929,12 +929,12 @@ fn skills_stop_at_the_agents_refusal() {
     // repository a tool named stops it for that repository.
     let session = (
         "CodeLore is turned off for this project",
-        cw_core::agents_off::refusal(Path::new("x")),
+        cl_core::agents_off::refusal(Path::new("x")),
         "If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.",
     );
     let repo = (
         "CodeLore is turned off for that repository",
-        cw_core::agents_off::repo_refusal().to_string(),
+        cl_core::agents_off::repo_refusal().to_string(),
         "If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.",
     );
     for (phrase, said, _) in [&session, &repo] {
@@ -960,12 +960,12 @@ fn skills_stop_at_the_agents_refusal() {
 
 #[test]
 fn picture_reference_follows_the_library() {
-    use cw_illustrate::{
+    use cl_illustrate::{
         MAX_CALLOUT_TEXT, MAX_CALLOUTS, MAX_PICTURES, MAX_SOURCE, MAX_STEP_TEXT, MAX_STEP_TITLE,
         MAX_STEPS, MIN_STEPS, TONES,
     };
     let reference = read(&format!("{CLAUDE}/skills/write-notes/pictures.md"));
-    let library = cw_illustrate::library();
+    let library = cl_illustrate::library();
     let mut components = 0;
     for name in library.names() {
         assert!(
@@ -996,7 +996,7 @@ fn picture_reference_follows_the_library() {
     assert_eq!(examples.len(), 2);
     for example in examples {
         assert_eq!(
-            cw_illustrate::review(&example),
+            cl_illustrate::review(&example),
             Vec::<String>::new(),
             "{example}"
         );
@@ -1025,11 +1025,11 @@ fn note_writer_agent_claims_and_names_its_model() {
     assert!(agent.contains("`What the tests protect` alone"));
     assert!(agent.contains("now tests this code"));
     // The briefing names the agent as the plugin namespaces it.
-    let briefing = read("crates/cw-wiki/src/briefing.rs");
+    let briefing = read("crates/cl-wiki/src/briefing.rs");
     assert!(briefing.contains("plugin_agent(\"note-writer\", legacy)"));
     assert_eq!(
         json("plugins/claude-code/.claude-plugin/plugin.json")["name"],
-        cw_wiki::briefing::plugin_name(false)
+        cl_wiki::briefing::plugin_name(false)
     );
 }
 
@@ -1051,8 +1051,8 @@ fn kept_minutes(text: &str) -> Vec<u64> {
 
 #[test]
 fn batch_and_claim_texts_follow_the_backend() {
-    use cw_core::CLAIM_MINUTES;
-    use cw_wiki::explanations::MAX_LIMIT;
+    use cl_core::CLAIM_MINUTES;
+    use cl_wiki::explanations::MAX_LIMIT;
     // An auto-explain batch is the most a queue lists, not the skill's
     // default of a few.
     let batch = format!("`limit: {MAX_LIMIT}` and `claim: true`");
@@ -1117,11 +1117,11 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
         assert!(!tools.contains(&forbidden), "{forbidden}: {tools:?}");
     }
     // The briefing names the agent as the plugin namespaces it.
-    let briefing = read("crates/cw-wiki/src/briefing.rs");
+    let briefing = read("crates/cl-wiki/src/briefing.rs");
     assert!(briefing.contains("plugin_agent(\"proposal-reviewer\", legacy)"));
     assert_eq!(
         json("plugins/claude-code/.claude-plugin/plugin.json")["name"],
-        cw_wiki::briefing::plugin_name(false)
+        cl_wiki::briefing::plugin_name(false)
     );
     assert!(briefing.contains("`review-proposals`"));
 }

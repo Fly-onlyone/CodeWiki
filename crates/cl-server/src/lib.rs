@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
-use cw_core::{Error, Result};
+use cl_core::{Error, Result};
 use tokio::sync::Notify;
 
 pub use repos::RepoEntry;
@@ -52,7 +52,7 @@ pub struct ServerConfig {
     /// and be sent the API key.
     pub settings_writable: bool,
     /// Reads an environment variable for the settings, which a variable
-    /// overrides: `cw_core::settings::process_env`, except in tests.
+    /// overrides: `cl_core::settings::process_env`, except in tests.
     pub env: fn(&str) -> Option<String>,
     /// What the backend asks of the machine it runs on: [`Host::default`],
     /// except in tests.
@@ -66,20 +66,20 @@ pub struct ServerConfig {
 pub struct Host {
     /// The embedder that embeds documents in the background: the one the
     /// settings name.
-    pub embedder: fn() -> Option<Arc<dyn cw_embed::Embedder>>,
+    pub embedder: fn() -> Option<Arc<dyn cl_embed::Embedder>>,
     /// Make the embedder the settings in effect name the one the program
     /// embeds with, at the backend's start and when its settings change.
     /// The program has one embedder for every backend it runs; a test runs
     /// many backends in one process, and one test's change of embedder must
     /// not reach another test's backend, so a test leaves it alone.
-    pub configure_embedder: fn(&cw_core::settings::Resolved),
+    pub configure_embedder: fn(&cl_core::settings::Resolved),
 }
 
 impl Default for Host {
     fn default() -> Self {
         Self {
-            embedder: cw_wiki::semantic::embedder,
-            configure_embedder: cw_wiki::semantic::configure,
+            embedder: cl_wiki::semantic::embedder,
+            configure_embedder: cl_wiki::semantic::configure,
         }
     }
 }
@@ -160,7 +160,7 @@ pub async fn serve(
     (state.0.config.host.configure_embedder)(&settings::resolved(&state));
     // An update holds its lock and its client's patience while it embeds;
     // what does not fit the budget is embedded in the background.
-    cw_wiki::semantic::set_inline_budget(Some(INLINE_BUDGET));
+    cl_wiki::semantic::set_inline_budget(Some(INLINE_BUDGET));
     {
         let state = state.clone();
         tokio::task::spawn_blocking(move || {

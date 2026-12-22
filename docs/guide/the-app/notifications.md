@@ -15,7 +15,7 @@ When something happens that you may want to know, CodeLore tells you.
 * **While the window is hidden or minimized**, a Windows notification takes its place.
 * **While the window is on screen behind another window**, the notice about new reviews shows both ways, so that you see it while you work in your editor or terminal. The other notices stay in the window: they answer something you did there.
 
-![A notice at the bottom right of the window: 3 new reviews in cw-core, with the button Open review](../.gitbook/assets/toast-new-reviews.png)
+![A notice at the bottom right of the window: 3 new reviews in cl-core, with the button Open review](../.gitbook/assets/toast-new-reviews.png)
 
 ### What it tells you
 

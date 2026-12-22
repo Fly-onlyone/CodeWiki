@@ -8,7 +8,7 @@ impl RenderCtx<'_> {
         if let Some(what) = repo.packages.descriptions.get(krate) {
             doc.section("What it does", ensure_period(&clean_inline(what)));
         }
-        let uses: Vec<&cw_parse::ExternalUse> = repo
+        let uses: Vec<&cl_parse::ExternalUse> = repo
             .facts
             .external_uses
             .iter()

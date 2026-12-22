@@ -5,10 +5,10 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use cw_index::Index;
-use cw_wiki::ci::{self, Level};
-use cw_wiki::security::{self, COMMAND_INJECTION};
-use cw_wiki::service;
+use cl_index::Index;
+use cl_wiki::ci::{self, Level};
+use cl_wiki::security::{self, COMMAND_INJECTION};
+use cl_wiki::service;
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

@@ -3,7 +3,7 @@
 //! Written against the node kinds and field names published in the grammar's
 //! own `node-types.json` (tree-sitter-rust 0.24). No query files are used.
 
-use cw_core::{Error, Result, Symbol, SymbolKind, Visibility};
+use cl_core::{Error, Result, Symbol, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
 /// Attribute recorded, beside `cfg`, on an item compiled only for tests
@@ -13,7 +13,7 @@ pub const CFG_TEST_ATTR: &str = "cfg(test)";
 
 /// Is the inside of an attribute (`cfg(all(test, windows))`) a `cfg` that
 /// names the word `test` and no `not(`? The same rule as the test scan's
-/// in `cw-wiki` (`rustscan::classify`).
+/// in `cl-wiki` (`rustscan::classify`).
 fn is_cfg_test(inner: &str) -> bool {
     let compact: String = inner.chars().filter(|c| !c.is_whitespace()).collect();
     let Some(args) = compact.strip_prefix("cfg(") else {
@@ -117,7 +117,7 @@ pub struct ParsedFile {
 }
 
 /// Parse one Rust source file. `module_path` is the qualified module the file
-/// defines, for example `cw_core::hash`.
+/// defines, for example `cl_core::hash`.
 pub fn parse_rust(file: &str, module_path: &str, source: &str) -> Result<ParsedFile> {
     let mut parser = Parser::new();
     parser

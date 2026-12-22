@@ -2,8 +2,8 @@
 //! files, each with what it does. The operations note prints them in this
 //! order; a step of continuous integration is labelled with the same words.
 
-use cw_core::Language;
-use cw_parse::PmInfo;
+use cl_core::Language;
+use cl_parse::PmInfo;
 
 use crate::plan::Repo;
 use crate::units::{Unit, is_test_file};
@@ -822,7 +822,7 @@ mod tests {
 
     /// The commands of the operations note of the repository at `root`.
     fn operations_at(root: &std::path::Path) -> Vec<Command> {
-        let facts = cw_parse::scan_repo(root).unwrap();
+        let facts = cl_parse::scan_repo(root).unwrap();
         let metrics = crate::analyze(&facts);
         let repo = Repo::at(root, &facts, &metrics);
         operations(&repo, &["deny.toml".to_string()])

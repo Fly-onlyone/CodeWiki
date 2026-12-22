@@ -44,7 +44,7 @@ fn a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links() {
         "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (release.yml)\n\n> GitHub Actions workflow in `.github/workflows/release.yml`, named `Release`: 1 job, started by `workflow_call` and `push`.\n\n## Source\n\n- `.github/workflows/release.yml` — workflow file\n\n## Triggers\n\n- `workflow_call`\n- `push` — tags: `v*`.\n\n## Jobs\n\n- `publish`: Runs on `ubuntu-latest`. Step labels: build.\n  - `cargo build --release` — build\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Build and Test]]\n"
     );
     let entry = entry_of(dir.path(), CI_WORKFLOW);
-    assert_eq!(entry.kind, cw_vault::NoteKind::Workflow);
+    assert_eq!(entry.kind, cl_vault::NoteKind::Workflow);
     assert_eq!(entry.id, "workflow:.github/workflows/ci.yml");
     let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
     assert_eq!(sources, [CI_FILE, SETUP_ACTION]);
@@ -423,7 +423,7 @@ fn the_guide_cites_dependabot_and_the_actions_no_workflow_uses() {
         "{guide}"
     );
     let entry = entry_of(dir.path(), PUSH_TO_RELEASE);
-    assert_eq!(entry.kind, cw_vault::NoteKind::Operations);
+    assert_eq!(entry.kind, cl_vault::NoteKind::Operations);
     assert_eq!(entry.id, "ops:push-to-release");
     // The note about the workflow that uses the setup action cites it.
     assert!(
@@ -471,7 +471,7 @@ fn a_repository_without_workflow_files_has_no_notes_about_them() {
     assert!(
         meta.notes
             .values()
-            .all(|e| e.kind != cw_vault::NoteKind::Workflow && e.id != "ops:push-to-release")
+            .all(|e| e.kind != cl_vault::NoteKind::Workflow && e.id != "ops:push-to-release")
     );
     // A workflow file added later brings its notes, and removing it takes
     // them away again.
@@ -491,9 +491,9 @@ fn the_workflow_notes_wait_for_an_agent_and_name_its_sections() {
     let dir = ci_fixture();
     run(dir.path());
     let root = dir.path();
-    let queue = cw_wiki::explanations::queue(
+    let queue = cl_wiki::explanations::queue(
         root,
-        &cw_wiki::explanations::Scope {
+        &cl_wiki::explanations::Scope {
             limit: Some(500),
             ..Default::default()
         },
@@ -505,9 +505,9 @@ fn the_workflow_notes_wait_for_an_agent_and_name_its_sections() {
             .iter()
             .find(|n| n.path == path)
             .unwrap_or_else(|| panic!("{path} does not wait"));
-        assert_eq!(waiting.why, cw_wiki::explanations::Why::Unexplained);
+        assert_eq!(waiting.why, cl_wiki::explanations::Why::Unexplained);
     }
-    let brief = cw_wiki::explanations::brief(root, CI_WORKFLOW).unwrap();
+    let brief = cl_wiki::explanations::brief(root, CI_WORKFLOW).unwrap();
     let yours: Vec<&str> = brief.yours.iter().map(|y| y.heading.as_str()).collect();
     assert_eq!(yours, ["What it checks", "When it fails", "Run it locally"]);
     assert!(

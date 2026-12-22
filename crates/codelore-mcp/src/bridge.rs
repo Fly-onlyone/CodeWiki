@@ -1,6 +1,6 @@
 //! The bridge: its backend connection, the check that runs before every tool call, and the answers it gives to a refused one.
 
-use cw_client::Backend;
+use cl_client::Backend;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, ErrorCode};
 use serde_json::{Value, json};
@@ -32,7 +32,7 @@ pub(crate) struct Bridge {
 pub(crate) fn connected(slot: &Mutex<Option<Backend>>) -> Result<Backend, String> {
     // Named, so that the backend can tell the app when an agent last called.
     connected_with(slot, || {
-        Backend::connect().map(|backend| backend.with_client(cw_client::MCP_CLIENT))
+        Backend::connect().map(|backend| backend.with_client(cl_client::MCP_CLIENT))
     })
 }
 
@@ -44,12 +44,12 @@ pub(crate) fn connected_with(
     let mut slot = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(backend) = slot.as_ref() {
         match backend.presence() {
-            cw_client::Presence::Answers => return Ok(backend.clone()),
-            cw_client::Presence::Busy => {
+            cl_client::Presence::Answers => return Ok(backend.clone()),
+            cl_client::Presence::Busy => {
                 log::info!("the backend at {} is busy; waiting for it", backend.url());
                 return Ok(backend.clone());
             }
-            cw_client::Presence::Gone => {}
+            cl_client::Presence::Gone => {}
         }
         log::info!(
             "the backend at {} stopped answering; connecting again",
@@ -100,7 +100,7 @@ impl Bridge {
             let arg = repo.map(|r| guard::repo_arg(&r, &cwd));
             // The owner's switch is read at every call, so a change in the
             // app reaches a bridge that keeps running.
-            let may_open = cw_core::agent_projects::open_allowed(&cw_core::paths::data_dir());
+            let may_open = cl_core::agent_projects::open_allowed(&cl_core::paths::data_dir());
             let listing = if !entries.is_empty() {
                 Some(
                     backend
@@ -159,8 +159,8 @@ impl Bridge {
                         })
                         .map_err(|e| failed(unchecked(&e)))?,
                 };
-                if cw_core::agents_off::blocking(&entries, &path).is_some() {
-                    return Err(refused(cw_core::agents_off::repo_refusal()));
+                if cl_core::agents_off::blocking(&entries, &path).is_some() {
+                    return Err(refused(cl_core::agents_off::repo_refusal()));
                 }
             }
             work(&backend, &id).map_err(failed)
@@ -253,8 +253,8 @@ impl Bridge {
         &self,
         arguments: Option<&serde_json::Map<String, Value>>,
     ) -> Option<String> {
-        let data = cw_core::paths::data_dir();
-        let list = cw_core::agents_off::load(&data);
+        let data = cl_core::paths::data_dir();
+        let list = cl_core::agents_off::load(&data);
         if matches!(&list, Ok(entries) if entries.is_empty()) {
             return None;
         }
@@ -264,7 +264,7 @@ impl Bridge {
         let project = std::env::var_os("CLAUDE_PROJECT_DIR").filter(|d| !d.is_empty());
         let folders = guard::session_folders(&cwd, project.as_deref().map(Path::new));
         if let guard::Verdict::Refused(text) =
-            guard::verdict(&list, &cw_core::agents_off::file(&data), &folders)
+            guard::verdict(&list, &cl_core::agents_off::file(&data), &folders)
         {
             return Some(text);
         }
@@ -274,8 +274,8 @@ impl Bridge {
         // As a folder, without a backend: a path as written, a word under the
         // current folder (what it means when no repository answers to it).
         let direct = guard::direct_path(&arg, &cwd);
-        let repo_refusal = || cw_core::agents_off::repo_refusal().to_string();
-        if cw_core::agents_off::blocking(&entries, &direct).is_some() {
+        let repo_refusal = || cl_core::agents_off::repo_refusal().to_string();
+        if cl_core::agents_off::blocking(&entries, &direct).is_some() {
             return Some(repo_refusal());
         }
         // The backend falls back to a repository's name when it cannot add a
@@ -285,16 +285,16 @@ impl Bridge {
             .and_then(|backend| backend.get("/v1/repos"))
             .ok()?;
         let path = guard::resolve_id(&listing, &name)?;
-        cw_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal())
+        cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal())
     }
 }
 
 /// The folders on the list. A list that cannot be read refuses the call, as
 /// `screen` does: it never passes for an empty one.
 pub(crate) fn listed_folders() -> Result<Vec<PathBuf>, McpError> {
-    let data = cw_core::paths::data_dir();
-    cw_core::agents_off::load(&data).map_err(|_| {
-        refused(cw_core::agents_off::unreadable(&cw_core::agents_off::file(
+    let data = cl_core::paths::data_dir();
+    cl_core::agents_off::load(&data).map_err(|_| {
+        refused(cl_core::agents_off::unreadable(&cl_core::agents_off::file(
             &data,
         )))
     })

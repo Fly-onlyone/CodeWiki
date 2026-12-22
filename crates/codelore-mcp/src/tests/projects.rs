@@ -58,7 +58,7 @@ fn open_project_refuses_a_kept_folder() {
 #[test]
 fn close_project_removes_a_listed_project_by_id_name_or_path() {
     let (root, data, closed, open) = scene("close");
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -94,7 +94,7 @@ fn close_project_does_not_register_a_path_to_remove_it() {
     let (root, data, closed, open) = scene("close-unlisted");
     let other = root.join("other");
     std::fs::create_dir_all(&other).unwrap();
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let path = other.to_string_lossy().into_owned();
@@ -116,7 +116,7 @@ fn close_project_does_not_register_a_path_to_remove_it() {
 #[test]
 fn close_project_needs_a_repo() {
     let (root, data, closed, open) = scene("close-bare");
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -136,7 +136,7 @@ fn close_project_needs_a_repo() {
 #[test]
 fn close_project_refuses_a_kept_folder() {
     let (root, data, closed, open) = scene("close-kept");
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -160,7 +160,7 @@ fn with_opening_off_no_tool_adds_a_folder_to_the_list() {
     let (root, data, closed, open) = scene("open-off");
     // Outside the scene's root, which is itself on the list.
     let other = outside("open-off");
-    cw_core::agent_projects::save_open(&data, false).unwrap();
+    cl_core::agent_projects::save_open(&data, false).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&other, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -184,7 +184,7 @@ fn with_opening_off_no_tool_adds_a_folder_to_the_list() {
 #[test]
 fn with_opening_off_a_listed_project_works_by_path_id_and_name() {
     let (root, data, closed, open) = scene("open-off-listed");
-    cw_core::agent_projects::save_open(&data, false).unwrap();
+    cl_core::agent_projects::save_open(&data, false).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -215,11 +215,11 @@ fn closing_is_off_until_the_user_turns_it_on() {
         assert_eq!(close_it(&bridge, repo), CLOSE_OFF);
     }
     assert!(CLOSE_OFF.contains("\"Agents may close projects\""));
-    cw_core::agent_projects::save_close(&data, false).unwrap();
+    cl_core::agent_projects::save_close(&data, false).unwrap();
     assert_eq!(close_it(&bridge, Some("open-1")), CLOSE_OFF);
     assert!(backend.seen().iter().all(|r| !r.starts_with("DELETE")));
     // Turned on, with the bridge still running, it works.
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     assert!(close_it(&bridge, Some("open-1")).contains("Removed `open`"));
     assert!(
         backend
@@ -233,7 +233,7 @@ fn closing_is_off_until_the_user_turns_it_on() {
 #[test]
 fn with_opening_off_a_remote_backends_project_is_found_by_name() {
     let (root, data, closed, open) = scene("open-off-remote");
-    cw_core::agent_projects::save_open(&data, false).unwrap();
+    cl_core::agent_projects::save_open(&data, false).unwrap();
     let listing = json!([{ "id": "remote-1", "name": "proj", "path": "/srv/proj" }]);
     let backend = StandIn::start(move |request, _| match request {
         "GET /v1/repos" => (200, listing.clone()),
@@ -257,7 +257,7 @@ fn with_opening_off_a_remote_backends_project_is_found_by_name() {
 #[test]
 fn with_opening_off_a_folder_of_a_listed_project_answers_for_it() {
     let (root, data, closed, open) = scene("open-off-sub");
-    cw_core::agent_projects::save_open(&data, false).unwrap();
+    cl_core::agent_projects::save_open(&data, false).unwrap();
     let backend = project_backend(&root, &closed, &open, 3);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -283,7 +283,7 @@ fn with_opening_off_a_folder_of_a_listed_project_answers_for_it() {
 #[test]
 fn with_opening_off_a_linked_worktree_of_a_listed_project_says_what_it_is() {
     let (root, data, closed, open) = scene("open-off-worktree");
-    cw_core::agent_projects::save_open(&data, false).unwrap();
+    cl_core::agent_projects::save_open(&data, false).unwrap();
     git(&open, &["init", "-q", "-b", "main"]);
     git(&open, &["commit", "-q", "--allow-empty", "-m", "first"]);
     let linked = outside("open-off-worktree").join("linked");
@@ -320,7 +320,7 @@ fn with_opening_off_a_linked_worktree_of_a_listed_project_says_what_it_is() {
 #[test]
 fn closing_by_a_name_that_two_projects_have_removes_nothing() {
     let (root, data, _closed, open) = scene("close-twins");
-    cw_core::agent_projects::save_close(&data, true).unwrap();
+    cl_core::agent_projects::save_close(&data, true).unwrap();
     let listing = json!([
         { "id": "app-1", "name": "App", "path": root.join("a").join("App") },
         { "id": "app-2", "name": "app", "path": root.join("b").join("app") },

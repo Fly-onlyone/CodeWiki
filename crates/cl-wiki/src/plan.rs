@@ -7,10 +7,10 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use std::path::Path;
 
-use cw_core::{Edge, EdgeKind, Language, Symbol, SymbolKind};
-use cw_index::NodeMetrics;
-use cw_parse::{GENERATED_ATTR, RepoFacts};
-use cw_vault::NoteKind;
+use cl_core::{Edge, EdgeKind, Language, Symbol, SymbolKind};
+use cl_index::NodeMetrics;
+use cl_parse::{GENERATED_ATTR, RepoFacts};
+use cl_vault::NoteKind;
 
 use crate::filemap::FileMap;
 use crate::manifests::Packages;
@@ -82,7 +82,7 @@ pub enum Subject {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Planned {
-    /// Stable id, for example `type:cw_core::model::Symbol`.
+    /// Stable id, for example `type:cl_core::model::Symbol`.
     pub id: String,
     /// Vault folder the note belongs in.
     pub dir: String,
@@ -412,7 +412,7 @@ fn files_of(symbol: &Symbol) -> Vec<String> {
         symbol
             .attrs
             .iter()
-            .filter_map(|a| a.strip_prefix(cw_parse::IMPL_ATTR))
+            .filter_map(|a| a.strip_prefix(cl_parse::IMPL_ATTR))
             .map(str::to_string),
     );
     files
@@ -604,7 +604,7 @@ pub(crate) mod tests {
     #[test]
     fn the_modules_of_each_unit_are_the_ones_a_pass_over_all_symbols_finds() {
         let dir = sample_repo();
-        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let facts = cl_parse::scan_repo(dir.path()).unwrap();
         let repo = Repo::at(dir.path(), &facts, &[]);
         assert!(repo.units.list.len() >= 3, "{:?}", repo.units.list);
         let mut modules = 0;

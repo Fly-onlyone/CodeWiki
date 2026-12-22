@@ -266,7 +266,7 @@ The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the in
 ```
 /codelore:write-notes                      the first 5 notes that wait
 /codelore:write-notes waiting 12           the first 12
-/codelore:write-notes 01-Core/cw-parse/    the waiting notes of one folder
+/codelore:write-notes 01-Core/cl-parse/    the waiting notes of one folder
 /codelore:write-notes "Scan Module"        one note
 /codelore:write-notes changed              the notes about the files you changed
 ```

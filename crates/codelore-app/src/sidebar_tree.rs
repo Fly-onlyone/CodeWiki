@@ -337,13 +337,13 @@ mod tests {
         assert_eq!(place("_HOME.md"), ("", ""));
         assert_eq!(place("01-Core/_index.md"), ("01-Core", ""));
         assert_eq!(
-            place("01-Core/crates/cw-core/Paths.md"),
-            ("01-Core", "crates/cw-core")
+            place("01-Core/crates/cl-core/Paths.md"),
+            ("01-Core", "crates/cl-core")
         );
         assert_eq!(folder_of("01-Core/_index.md"), None);
         assert_eq!(
-            folder_of("01-Core/crates/cw-core/Paths.md").as_deref(),
-            Some("01-Core/crates/cw-core")
+            folder_of("01-Core/crates/cl-core/Paths.md").as_deref(),
+            Some("01-Core/crates/cl-core")
         );
     }
 
@@ -387,10 +387,10 @@ mod tests {
     fn corpus() -> Vec<Note<'static>> {
         vec![
             note("_HOME.md", "_HOME"),
-            note("01-Core/crates/cw-graph/Graph Module.md", "Graph Module"),
-            note("01-Core/crates/cw-graph/Layout.md", "Layout"),
-            note("01-Core/crates/cw-core/Paths.md", "Paths"),
-            note("01-Core/crates/cw-core/Paragraph.md", "Paragraph"),
+            note("01-Core/crates/cl-graph/Graph Module.md", "Graph Module"),
+            note("01-Core/crates/cl-graph/Layout.md", "Layout"),
+            note("01-Core/crates/cl-core/Paths.md", "Paths"),
+            note("01-Core/crates/cl-core/Paragraph.md", "Paragraph"),
             note("02-Flows/Sync.md", "Sync"),
         ]
     }
@@ -403,16 +403,16 @@ mod tests {
             [
                 // "Paragraph" holds the text inside a word: a name may.
                 (
-                    "01-Core/crates/cw-core/Paragraph.md",
+                    "01-Core/crates/cl-core/Paragraph.md",
                     Some("graph".to_string())
                 ),
                 // In the folder that matched, the note matched by name
                 // first, then the rest of the folder.
                 (
-                    "01-Core/crates/cw-graph/Graph Module.md",
+                    "01-Core/crates/cl-graph/Graph Module.md",
                     Some("Graph".to_string())
                 ),
-                ("01-Core/crates/cw-graph/Layout.md", None),
+                ("01-Core/crates/cl-graph/Layout.md", None),
             ]
         );
         // A folder matches only where a word of it starts.
@@ -428,32 +428,32 @@ mod tests {
     #[test]
     fn a_matched_folder_says_where_its_name_matched() {
         let notes = corpus();
-        let zones = layout(&notes, "cw-g");
+        let zones = layout(&notes, "cl-g");
         let folder = &zones[0].folders[0];
-        assert_eq!(folder.id.as_deref(), Some("01-Core/crates/cw-graph"));
-        assert_eq!(&folder.name[folder.matched.clone().unwrap()], "cw-g");
+        assert_eq!(folder.id.as_deref(), Some("01-Core/crates/cl-graph"));
+        assert_eq!(&folder.name[folder.matched.clone().unwrap()], "cl-g");
     }
 
     #[test]
     fn enter_opens_the_first_note_matched_by_its_name() {
         let notes = corpus();
-        // "cw-graph" brings "Layout" by its folder; "Graph Module" is
+        // "cl-graph" brings "Layout" by its folder; "Graph Module" is
         // matched by its name and leads.
         let zones = layout(&notes, "graph m");
         assert_eq!(
             first_match(&zones),
-            Some("01-Core/crates/cw-graph/Graph Module.md")
+            Some("01-Core/crates/cl-graph/Graph Module.md")
         );
         let zones = layout(&notes, "layout");
         assert_eq!(
             first_match(&zones),
-            Some("01-Core/crates/cw-graph/Layout.md")
+            Some("01-Core/crates/cl-graph/Layout.md")
         );
         // With only folder matches, the first drawn.
-        let zones = layout(&notes, "cw-core");
+        let zones = layout(&notes, "cl-core");
         assert_eq!(
             first_match(&zones),
-            Some("01-Core/crates/cw-core/Paragraph.md")
+            Some("01-Core/crates/cl-core/Paragraph.md")
         );
         assert_eq!(first_match(&layout(&notes, "zzz")), None);
     }
@@ -462,7 +462,7 @@ mod tests {
     fn filtering_does_not_change_the_remembered_folders() {
         let notes = corpus();
         let mut tree = Tree::default();
-        tree.toggle("01-Core/crates/cw-core");
+        tree.toggle("01-Core/crates/cl-core");
         let before = tree.clone();
         // While the filter holds text every folder left is drawn open, the
         // closed one too, and the tree is not written to.
@@ -472,13 +472,13 @@ mod tests {
             .flat_map(|zone| &zone.folders)
             .filter_map(|folder| folder.id.clone())
             .collect();
-        assert!(ids.contains(&"01-Core/crates/cw-graph".to_string()));
+        assert!(ids.contains(&"01-Core/crates/cl-graph".to_string()));
         assert!(ids.iter().all(|id| drawn_open(&tree, id, true)));
         assert_eq!(tree, before);
         // Clearing the filter gives the folders back as they were.
-        assert!(!drawn_open(&tree, "01-Core/crates/cw-graph", false));
-        assert!(drawn_open(&tree, "01-Core/crates/cw-core", false));
-        assert_eq!(tree.to_text(), "01-Core/crates/cw-core");
+        assert!(!drawn_open(&tree, "01-Core/crates/cl-graph", false));
+        assert!(drawn_open(&tree, "01-Core/crates/cl-core", false));
+        assert_eq!(tree.to_text(), "01-Core/crates/cl-core");
     }
 
     #[test]
@@ -487,7 +487,7 @@ mod tests {
         fn paths<'a>(rows: &[&Note<'a>]) -> Vec<&'a str> {
             rows.iter().map(|note| note.path).collect()
         }
-        let layout_md = "01-Core/crates/cw-graph/Layout.md";
+        let layout_md = "01-Core/crates/cl-graph/Layout.md";
         let (rows, at) = rows_left(&notes, "graph", Some(layout_md));
         assert_eq!(rows.len(), 3);
         assert_eq!(at, Some(2));
@@ -501,8 +501,8 @@ mod tests {
         assert_eq!(
             paths(&rows),
             [
-                "01-Core/crates/cw-graph/Graph Module.md",
-                "01-Core/crates/cw-graph/Layout.md"
+                "01-Core/crates/cl-graph/Graph Module.md",
+                "01-Core/crates/cl-graph/Layout.md"
             ]
         );
         assert_eq!(at, Some(1));

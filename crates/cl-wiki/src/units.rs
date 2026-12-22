@@ -9,8 +9,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cw_core::{Language, Symbol};
-use cw_parse::PmInfo;
+use cl_core::{Language, Symbol};
+use cl_parse::PmInfo;
 
 mod detect;
 mod discover;

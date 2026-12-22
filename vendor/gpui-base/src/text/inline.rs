@@ -1,6 +1,6 @@
-// Modified for CodeWiki: a link under the pointer takes `LinkHoverStyle`, and
+// Modified for CodeLore: a link under the pointer takes `LinkHoverStyle`, and
 // a reveal keeps its line below an inset the app sets (see NOTICE at the root
-// of the CodeWiki repository).
+// of the CodeLore repository).
 
 mod selection_paint;
 
@@ -46,7 +46,7 @@ use crate::{
     text_selection::{SelectionLayout, project_selection_lines, rows_extent_for_lines},
 };
 
-/// Modified for CodeWiki: room kept below a revealed line. An autoscroll moves
+/// Modified for CodeLore: room kept below a revealed line. An autoscroll moves
 /// the least it can, so a line that was below the view would stop flush with
 /// its bottom edge, which reads as cut off; the editor's `REVEAL_MARGIN` does
 /// the same for the caret.
@@ -371,7 +371,7 @@ fn hovered_link_highlights(
     highlights
 }
 
-/// Modified for CodeWiki: `highlights` with `look`, but its color, laid over
+/// Modified for CodeLore: `highlights` with `look`, but its color, laid over
 /// each part of the link at `range`; [`hovered_link_highlights`] gives the
 /// color.
 fn with_hover_look(
@@ -1049,7 +1049,7 @@ impl Inline {
                 bounds.top() + line_height * (row + 1) as f32,
             ),
         );
-        // Modified for CodeWiki: the line is kept `inset` below the top of
+        // Modified for CodeLore: the line is kept `inset` below the top of
         // the view, which the app draws something over, and
         // `REVEAL_BOTTOM_MARGIN` above its bottom edge.
         let inset = reveal.inset();
@@ -1376,7 +1376,7 @@ impl Element for Inline {
         let runs = match hovered_link {
             Some((range, color)) => {
                 let highlights = hovered_link_highlights(&self.highlights, &range, color);
-                // Modified for CodeWiki: the rest of `LinkHoverStyle` (its
+                // Modified for CodeLore: the rest of `LinkHoverStyle` (its
                 // color is `color`) is laid over the hovered link too.
                 let highlights = match LinkHoverStyle::current(cx) {
                     Some(look) => with_hover_look(&highlights, &range, look),
@@ -1533,7 +1533,7 @@ impl Element for Inline {
         let link_hover = if self.links.is_empty() {
             None
         } else if let Some(look) = LinkHoverStyle::current(cx) {
-            // Modified for CodeWiki: with a `LinkHoverStyle` set, every link
+            // Modified for CodeLore: with a `LinkHoverStyle` set, every link
             // under the pointer takes it, in its color when it names one.
             look.color.or_else(|| {
                 GlobalState::global(cx)
@@ -3951,7 +3951,7 @@ mod uniform_list_tests {
     }
 }
 
-// Modified for CodeWiki: tests of the room a reveal keeps below its line.
+// Modified for CodeLore: tests of the room a reveal keeps below its line.
 #[cfg(test)]
 mod reveal_margin_tests {
     use super::{REVEAL_BOTTOM_MARGIN, reveal_autoscroll_bounds, reveal_is_visible};

@@ -198,12 +198,12 @@ fn cross_project_tools_leave_out_kept_and_holding_repos() {
 #[test]
 fn cross_project_tools_refuse_when_the_list_is_broken() {
     let (root, data, _, open) = scene("hide-broken");
-    let file = cw_core::agents_off::file(&data);
+    let file = cl_core::agents_off::file(&data);
     std::fs::write(&file, "{").unwrap();
     let backend = StandIn::start(|_, _| (200, json!([])));
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
-    let unreadable = cw_core::agents_off::unreadable(&file);
+    let unreadable = cl_core::agents_off::unreadable(&file);
     assert_eq!(said(run(bridge.list_repos())), unreadable);
     assert_eq!(said(run(bridge.get_workspace())), unreadable);
     assert!(backend.seen().is_empty(), "{:?}", backend.seen());
@@ -218,7 +218,7 @@ fn a_session_in_a_folder_that_holds_a_kept_one_is_refused() {
     let bridge = Bridge::default();
     assert_eq!(
         bridge.screen(None),
-        Some(cw_core::agents_off::refusal(&closed))
+        Some(cl_core::agents_off::refusal(&closed))
     );
     assert!(bridge.backend.lock().unwrap().is_none());
     drop(session);
@@ -232,7 +232,7 @@ fn screen_refuses_before_any_backend_starts() {
     let bridge = Bridge::default();
     assert_eq!(
         bridge.screen(None),
-        Some(cw_core::agents_off::refusal(&closed))
+        Some(cl_core::agents_off::refusal(&closed))
     );
     assert!(bridge.backend.lock().unwrap().is_none());
     drop(session);
@@ -271,7 +271,7 @@ fn screen_normalizes_a_relative_claude_project_dir() {
     let bridge = Bridge::default();
     assert_eq!(
         bridge.screen(None),
-        Some(cw_core::agents_off::refusal(&closed))
+        Some(cl_core::agents_off::refusal(&closed))
     );
     drop(session);
     let _ = std::fs::remove_dir_all(root);
@@ -280,7 +280,7 @@ fn screen_normalizes_a_relative_claude_project_dir() {
 #[test]
 fn screen_refuses_when_the_list_is_broken() {
     let (root, data, _, open) = scene("broken");
-    std::fs::write(cw_core::agents_off::file(&data), "{").unwrap();
+    std::fs::write(cl_core::agents_off::file(&data), "{").unwrap();
     let session = Session::start(&open, &data, None);
     let refused = Bridge::default().screen(None).unwrap();
     assert!(refused.contains("cannot be read"), "{refused}");

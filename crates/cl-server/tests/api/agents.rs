@@ -364,7 +364,7 @@ async fn a_vault_written_after_its_list_was_read_moves_notes_rev() {
     let (id, _) = h.register(h.repo.path()).await;
     // The command line made the wiki: this backend never looked at it, and
     // no status was asked yet.
-    cw_wiki::service::update_in(h.data.path(), h.repo.path()).unwrap();
+    cl_wiki::service::update_in(h.data.path(), h.repo.path()).unwrap();
 
     // A client reads its list first, and the status only afterwards.
     let listed = h.get(&format!("/v1/repos/{id}/notes")).await;

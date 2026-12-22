@@ -368,8 +368,8 @@ fn the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks() {
     let entry = serde_json::json!({
         "id": "crate:demo", "path": "01-Core/demo.md", "kind": "concept", "origin": "generated",
         "sources": [
-            { "path": "src/file0.rs", "hash": cw_core::source_hash(&source) },
-            { "path": "src/lib.rs", "hash": cw_core::source_hash(b"x") },
+            { "path": "src/file0.rs", "hash": cl_core::source_hash(&source) },
+            { "path": "src/lib.rs", "hash": cl_core::source_hash(b"x") },
         ],
         "body_hash": "", "input_hash": "",
     });
@@ -572,7 +572,7 @@ fn the_reminder_names_the_old_plugins_tools_when_the_old_plugin_runs_the_hook() 
         &["hook", "tool-use"],
         &[
             ("CLAUDE_PROJECT_DIR", project.path().as_os_str()),
-            (cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1")),
+            (cl_core::env::LEGACY_ENV, std::ffi::OsStr::new("1")),
         ],
     ));
     // The old plugin's server is `codewiki`, so are its tools' names.

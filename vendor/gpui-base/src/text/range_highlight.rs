@@ -1,5 +1,5 @@
-// Modified for CodeWiki: a reveal keeps its line below an inset the app sets
-// (TextViewState::set_reveal_inset; see NOTICE at the root of the CodeWiki
+// Modified for CodeLore: a reveal keeps its line below an inset the app sets
+// (TextViewState::set_reveal_inset; see NOTICE at the root of the CodeLore
 // repository).
 
 //! Application-supplied highlights over the text a [`TextViewState`] renders,

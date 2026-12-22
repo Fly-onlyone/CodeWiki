@@ -105,7 +105,7 @@ fn a_brief_says_which_sections_are_the_agents() {
     assert_eq!(brief.path, PRICE);
     assert_eq!(brief.title, "Price");
     assert_eq!(brief.text, read(root, &format!("obsidian/{PRICE}")));
-    assert_eq!(brief.base, cw_vault::body_hash(&brief.text));
+    assert_eq!(brief.base, cl_vault::body_hash(&brief.text));
     // No test reaches `Price`, so the section about its tests is not one of
     // the agent's.
     assert!(!entry(root, PRICE).tested);

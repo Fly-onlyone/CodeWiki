@@ -10,9 +10,9 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-client = { version = "0.11.0", path = "../cw-client" }
-cw-core = { path = "../cw-core" }
-cw-telemetry = { path = "../cw-telemetry" }
+cl-client = { version = "0.11.0", path = "../cl-client" }
+cl-core = { path = "../cl-core" }
+cl-telemetry = { path = "../cl-telemetry" }
 log = "0.4"
 rmcp = { version = "3.9.0", features = ["server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }

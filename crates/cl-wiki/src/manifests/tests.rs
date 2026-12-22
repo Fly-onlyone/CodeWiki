@@ -52,7 +52,7 @@ fn a_description_found_once_is_kept_in_the_vault() {
         "[[package]]\nname = \"axum\"\nversion = \"0.8.9\"\n",
     );
     write("src/lib.rs", "use axum::Router;\nuse tempfile::tempdir;\n");
-    let facts = cw_parse::scan_repo(root).unwrap();
+    let facts = cl_parse::scan_repo(root).unwrap();
     let repo = Repo::at(root, &facts, &[]);
 
     assert_eq!(
@@ -76,7 +76,7 @@ fn a_description_found_once_is_kept_in_the_vault() {
     );
     assert!(declared(&repo.units, &repo.packages, "serde").is_empty());
 
-    let vault = root.join(cw_core::VAULT_DIR);
+    let vault = root.join(cl_core::VAULT_DIR);
     let saved = saved_path(&vault);
     let wanted = ["axum", "tempfile"];
     let known = describe(

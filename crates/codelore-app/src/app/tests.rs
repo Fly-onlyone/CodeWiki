@@ -241,13 +241,13 @@ fn the_search_hint_shortens_with_its_field_and_is_never_cut() {
 #[test]
 fn the_title_names_the_repository_except_on_home() {
     // "CodeLore", or "CodeLore Dev" in a debug build.
-    let app = cw_core::APP_NAME;
+    let app = cl_core::APP_NAME;
     assert_eq!(
-        window_title(Some("cw-core"), false),
-        format!("{app} — cw-core")
+        window_title(Some("cl-core"), false),
+        format!("{app} — cl-core")
     );
     // Home belongs to no repository, though one stays open behind it.
-    assert_eq!(window_title(Some("cw-core"), true), app);
+    assert_eq!(window_title(Some("cl-core"), true), app);
     assert_eq!(window_title(None, false), app);
 }
 

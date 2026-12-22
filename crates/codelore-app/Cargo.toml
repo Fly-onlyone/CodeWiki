@@ -13,14 +13,14 @@ workspace = true
 # Already in the tree through GPUI. Carries what reaches the app from outside
 # GPUI (a second launch, the tray icon) to the app's view.
 async-channel = "2"
-cw-client = { path = "../cw-client" }
+cl-client = { path = "../cl-client" }
 # Paths and log files only; the engine crates stay out of the app.
-cw-core = { path = "../cw-core" }
-cw-telemetry = { path = "../cw-telemetry" }
-cw-illustrate = { version = "0.11.0", path = "../cw-illustrate" }
-cw-mermaid = { version = "0.11.0", path = "../cw-mermaid" }
+cl-core = { path = "../cl-core" }
+cl-telemetry = { path = "../cl-telemetry" }
+cl-illustrate = { version = "0.11.0", path = "../cl-illustrate" }
+cl-mermaid = { version = "0.11.0", path = "../cl-mermaid" }
 # Updates its own installation; see AGENTS.md.
-cw-update = { path = "../cw-update" }
+cl-update = { path = "../cl-update" }
 gpui-kit = "=1.0.0"
 # The controls, drawn to Material UI's measurements; see AGENTS.md.
 # The controls' crate, released from its own repository; the lock file pins the version.

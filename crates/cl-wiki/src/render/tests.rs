@@ -68,7 +68,7 @@ fn formats_lists_and_labels() {
         "a, b, and c"
     );
     assert_eq!(zone_label("01-Core"), "Core");
-    assert_eq!(zone_label("cw-core"), "cw-core");
+    assert_eq!(zone_label("cl-core"), "cl-core");
     assert_eq!(lower_first("Holds values."), "holds values.");
     assert_eq!(lower_first("HTTP server."), "HTTP server.");
     assert_eq!(lower_first("`code` first."), "`code` first.");
@@ -125,7 +125,7 @@ fn stubs_a_cpp_member_for_the_class_that_takes_it_on() {
 #[test]
 fn the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds() {
     let dir = crate::plan::tests::sample_repo();
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     let repo = Repo::at(dir.path(), &facts, &[]);
     let plan = crate::plan::plan(&repo, &HashMap::new(), &Default::default());
     let registry = Registry::new();

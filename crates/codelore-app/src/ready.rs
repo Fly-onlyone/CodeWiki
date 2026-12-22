@@ -12,7 +12,7 @@
 
 use crate::Page;
 
-/// The log target of the lines. `cw_telemetry` leaves it out of the error
+/// The log target of the lines. `cl_telemetry` leaves it out of the error
 /// reports, so a note's name stays on the machine.
 pub const TARGET: &str = "page";
 
@@ -222,7 +222,7 @@ mod tests {
         // These are shown only once their data is there.
         assert_eq!(kind(&Page::Graph, nothing), Some(Kind::Graph));
         assert_eq!(
-            kind(&note("01-Core/cw-core/_index.md", false), nothing),
+            kind(&note("01-Core/cl-core/_index.md", false), nothing),
             Some(Kind::Note("_index".into()))
         );
         assert_eq!(
@@ -278,8 +278,8 @@ mod tests {
 
     #[test]
     fn a_note_is_named_by_its_file() {
-        assert_eq!(stem("01-Core/cw-core/_index.md"), "_index");
-        assert_eq!(stem(r"01-Core\cw-core\Logs Module.md"), "Logs Module");
+        assert_eq!(stem("01-Core/cl-core/_index.md"), "_index");
+        assert_eq!(stem(r"01-Core\cl-core\Logs Module.md"), "Logs Module");
         assert_eq!(stem("_HOME"), "_HOME");
     }
 

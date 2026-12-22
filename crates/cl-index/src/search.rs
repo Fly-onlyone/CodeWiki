@@ -1,6 +1,6 @@
 //! Full-text search over notes, symbols and files (SQLite FTS5, BM25).
 
-use cw_core::Result;
+use cl_core::Result;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
@@ -342,7 +342,7 @@ mod tests {
                     ),
                     doc(
                         "symbol",
-                        "cw_core::hash::sha256_hex",
+                        "cl_core::hash::sha256_hex",
                         "sha256_hex",
                         "Lowercase hex SHA-256 of bytes.",
                     ),
@@ -365,7 +365,7 @@ mod tests {
         let index = index();
         let hits = index.search("sha256", Some("symbol"), 10).unwrap();
         assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].key, "cw_core::hash::sha256_hex");
+        assert_eq!(hits[0].key, "cl_core::hash::sha256_hex");
         assert_eq!(index.search("sha256_hex", None, 10).unwrap().len(), 1);
         assert!(index.search("sha256", Some("note"), 10).unwrap().is_empty());
     }

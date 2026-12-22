@@ -3,13 +3,13 @@
 use std::fs;
 use std::path::Path;
 
-use cw_illustrate::Picture;
-use cw_parse::scan_repo;
-use cw_vault::{NoteEntry, NoteKind, ProposalKind, ProposalStatus, VaultMeta, proposal};
-use cw_wiki::explanations::{
+use cl_illustrate::Picture;
+use cl_parse::scan_repo;
+use cl_vault::{NoteEntry, NoteKind, ProposalKind, ProposalStatus, VaultMeta, proposal};
+use cl_wiki::explanations::{
     self, Brief, Counts, DEFAULT_LIMIT, MAX_SECTION_WORDS, Outcome, Scope, Submission, Why, Written,
 };
-use cw_wiki::{Report, analyze, generate};
+use cl_wiki::{Report, analyze, generate};
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

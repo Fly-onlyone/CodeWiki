@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use cw_core::paths::strip_verbatim;
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_vault::migrate::{self, Migrated};
+use cl_core::paths::strip_verbatim;
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_vault::migrate::{self, Migrated};
 
 /// Rename the meta folder of the vault of the repository at `repo` from
 /// `.codewiki` to `.codelore`, and say what was done.

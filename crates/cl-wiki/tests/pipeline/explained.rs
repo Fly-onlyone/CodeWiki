@@ -60,10 +60,10 @@ fn a_module_note_explains_before_it_lists() {
 /// Says what `serde` is, as a machine with cargo's cache would.
 struct KnowsSerde;
 
-impl cw_wiki::manifests::PackageInfo for KnowsSerde {
+impl cl_wiki::manifests::PackageInfo for KnowsSerde {
     fn describe(
         &self,
-        _language: cw_core::Language,
+        _language: cl_core::Language,
         package: &str,
         _version: Option<&str>,
     ) -> Option<String> {
@@ -104,7 +104,7 @@ fn an_integration_note_says_what_is_taken_and_at_which_version() {
     let metrics = analyze(&facts);
     let commit = Some("commit-1".to_string());
     let report =
-        cw_wiki::generate_with(root, &facts, &metrics, commit.clone(), &KnowsSerde).unwrap();
+        cl_wiki::generate_with(root, &facts, &metrics, commit.clone(), &KnowsSerde).unwrap();
     assert_eq!(report.written, [path]);
     let described = read(&vault, path);
     assert!(
@@ -171,15 +171,15 @@ fn every_explainable_note_splits_and_joins_to_itself() {
         let mut checked = 0;
         for entry in meta.notes.values().filter(|e| e.kind.explainable()) {
             let text = read(&vault, &entry.path);
-            let (head, sections) = cw_vault::note::split(&text);
+            let (head, sections) = cl_vault::note::split(&text);
             assert_eq!(
-                cw_vault::note::join(&head, &sections),
+                cl_vault::note::join(&head, &sections),
                 text,
                 "{}",
                 entry.path
             );
             // Woven with nothing of an agent's, it is the same note.
-            assert_eq!(cw_vault::weave(&text, &[], entry.kind).text, text);
+            assert_eq!(cl_vault::weave(&text, &[], entry.kind).text, text);
             // Every heading is one of its kind: nothing would be moved.
             for section in &sections {
                 assert!(
@@ -262,7 +262,7 @@ fn a_code_change_refreshes_the_facts_and_keeps_the_explanation() {
     assert_eq!(report.behind, [PRICE]);
     assert_eq!(entry.behind, ["crates/engine/src/pricing.rs changed"]);
     // The note is as CodeLore left it: not one a person edited.
-    assert_eq!(entry.body_hash, cw_vault::body_hash(&note));
+    assert_eq!(entry.body_hash, cl_vault::body_hash(&note));
 
     let again = run(dir.path());
     assert!(
@@ -360,7 +360,7 @@ fn an_explained_note_changed_by_hand_gets_a_proposal_with_the_explanation() {
 
     let pending = proposal::list(&vault).unwrap();
     assert_eq!(pending.len(), 1);
-    assert_eq!(pending[0].kind, cw_vault::ProposalKind::Sync);
+    assert_eq!(pending[0].kind, cl_vault::ProposalKind::Sync);
     let proposed = proposal::proposed_text(&vault, &pending[0].id).unwrap();
     // The new fact, the agent's words and the owner's own line.
     assert!(proposed.contains("of one cent"), "{proposed}");
@@ -473,7 +473,7 @@ fn text_of_a_section_the_kind_lost_moves_and_its_picture_goes() {
     let mut meta = VaultMeta::load(&vault).unwrap();
     let id = meta.by_path(PRICE).unwrap().id.clone();
     let entry = meta.notes.get_mut(&id).unwrap();
-    entry.body_hash = cw_vault::body_hash(&old);
+    entry.body_hash = cl_vault::body_hash(&old);
     entry.input_hash = "written by an older version".into();
     entry
         .explained

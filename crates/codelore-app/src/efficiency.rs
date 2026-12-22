@@ -8,7 +8,7 @@
 //!
 //! Only this process: the backend, which scans and syncs for coding agents
 //! too, keeps its speed, and is started at normal priority whatever this
-//! process has (`cw_client`).
+//! process has (`cl_client`).
 //!
 //! The rules are in [`Idler`], which knows nothing of GPUI or Windows; the
 //! functions below feed it what the window and the tray say, and carry out

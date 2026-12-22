@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use super::{HookAgent, HookPlace, hook_input_up_to};
 
 /// Before a tool call of an agent in the session that started in `repo`. Two
-/// things, each for each agent of the session (`cw_core::hook_briefed`):
+/// things, each for each agent of the session (`cl_core::hook_briefed`):
 ///
 /// 1. Claude Code only: when the call works in another project that has a
 ///    wiki, tell the agent what CodeLore knows of it ([`other_project_hook`]).
 /// 2. Both hosts, in the session's own project when it has a wiki and the
-///    owner's switch is on (`cw_core::agent_facts`): at the agent's first edit
+///    owner's switch is on (`cl_core::agent_facts`): at the agent's first edit
 ///    of a file, a card of what the wiki's note says about it, and at its first
 ///    search a reminder of the search tools ([`own_project_hook`]).
 ///
@@ -26,7 +26,7 @@ pub(super) fn tool_use_hook(repo: &std::path::Path, agent: HookAgent) {
     // Without the host's project folder Claude Code's own project cannot be
     // told from another. Codex names none: its session works in the folder
     // its input names as `cwd`.
-    if host == cw_wiki::briefing::Host::ClaudeCode
+    if host == cl_wiki::briefing::Host::ClaudeCode
         && repo == std::path::Path::new(".")
         && std::env::var_os("CLAUDE_PROJECT_DIR").is_none_or(|dir| dir.is_empty())
     {
@@ -39,20 +39,20 @@ pub(super) fn tool_use_hook(repo: &std::path::Path, agent: HookAgent) {
         return;
     };
     let call = OwnCall::of(host, &input);
-    if host == cw_wiki::briefing::Host::Codex && call == OwnCall::Other {
+    if host == cl_wiki::briefing::Host::Codex && call == OwnCall::Other {
         return;
     }
     let cwd = match host {
-        cw_wiki::briefing::Host::Codex => input["cwd"].as_str(),
-        cw_wiki::briefing::Host::ClaudeCode => None,
+        cl_wiki::briefing::Host::Codex => input["cwd"].as_str(),
+        cl_wiki::briefing::Host::ClaudeCode => None,
     };
     // This also says nothing when the session's own folder is kept.
     let Some(own) = HookPlace::at(repo, cwd) else {
         return;
     };
-    if host == cw_wiki::briefing::Host::ClaudeCode
-        && let Some(place) = cw_wiki::briefing::tool_place(&input)
-        && let Some(root) = cw_wiki::briefing::other_project(&place, &own.root)
+    if host == cl_wiki::briefing::Host::ClaudeCode
+        && let Some(place) = cl_wiki::briefing::tool_place(&input)
+        && let Some(root) = cl_wiki::briefing::other_project(&place, &own.root)
     {
         other_project_hook(&own, &input, session, &root);
         return;
@@ -62,10 +62,10 @@ pub(super) fn tool_use_hook(repo: &std::path::Path, agent: HookAgent) {
     }
 }
 
-fn host_of(agent: HookAgent) -> cw_wiki::briefing::Host {
+fn host_of(agent: HookAgent) -> cl_wiki::briefing::Host {
     match agent {
-        HookAgent::ClaudeCode => cw_wiki::briefing::Host::ClaudeCode,
-        HookAgent::Codex => cw_wiki::briefing::Host::Codex,
+        HookAgent::ClaudeCode => cl_wiki::briefing::Host::ClaudeCode,
+        HookAgent::Codex => cl_wiki::briefing::Host::Codex,
     }
 }
 
@@ -95,10 +95,10 @@ fn other_project_hook(
     session: &str,
     root: &std::path::Path,
 ) {
-    if cw_core::agents_off::blocking(&own.entries, root).is_some() {
+    if cl_core::agents_off::blocking(&own.entries, root).is_some() {
         return;
     }
-    use cw_core::hook_briefed::{agent_key, mark, seen};
+    use cl_core::hook_briefed::{agent_key, mark, seen};
     let agent = agent_key(input["agent_id"].as_str());
     if seen(&own.data, session, agent, root) {
         return;
@@ -107,20 +107,20 @@ fn other_project_hook(
     // a call that is judged silent, or a briefing that takes long, must not be
     // paid for again at every tool call.
     if !matches!(mark(&own.data, session, agent, root), Ok(true))
-        || cw_wiki::git::is_linked_worktree(root)
+        || cl_wiki::git::is_linked_worktree(root)
     {
         return;
     }
     // A session in a linked worktree that touches the main checkout it was
     // made from works in the same repository.
-    let key = cw_core::hook_briefed::folder_key;
+    let key = cl_core::hook_briefed::folder_key;
     let of_this_repository = [&own.start, &own.root].into_iter().any(|folder| {
-        cw_wiki::git::main_checkout(folder).is_some_and(|main| key(&main) == key(root))
+        cl_wiki::git::main_checkout(folder).is_some_and(|main| key(&main) == key(root))
     });
     if of_this_repository {
         return;
     }
-    let Ok(Some(text)) = cw_wiki::briefing::other_project_briefing(&own.root, root) else {
+    let Ok(Some(text)) = cl_wiki::briefing::other_project_briefing(&own.root, root) else {
         return;
     };
     print_context(&text);
@@ -132,18 +132,18 @@ fn other_project_hook(
 enum OwnCall {
     /// It edits these files (paths as the call wrote them).
     Edit(Vec<String>),
-    /// It searches (`cw_wiki::briefing::is_search`).
+    /// It searches (`cl_wiki::briefing::is_search`).
     Search,
     /// Anything else.
     Other,
 }
 
 impl OwnCall {
-    fn of(host: cw_wiki::briefing::Host, input: &serde_json::Value) -> Self {
-        let paths = cw_wiki::briefing::edit_paths(host, input);
+    fn of(host: cl_wiki::briefing::Host, input: &serde_json::Value) -> Self {
+        let paths = cl_wiki::briefing::edit_paths(host, input);
         if !paths.is_empty() {
             Self::Edit(paths)
-        } else if cw_wiki::briefing::is_search(input) {
+        } else if cl_wiki::briefing::is_search(input) {
             Self::Search
         } else {
             Self::Other
@@ -157,11 +157,11 @@ struct Facts {
     text: String,
     /// One entry for each card, line or reminder in `text`: its kind, its
     /// characters, and whether the backend's part arrived.
-    parts: Vec<(cw_core::hook_log::Kind, usize, cw_core::hook_log::Part)>,
+    parts: Vec<(cl_core::hook_log::Kind, usize, cl_core::hook_log::Part)>,
 }
 
 /// A call that edits or searches in the session's own project, which has a
-/// wiki, with the switch of `cw_core::agent_facts` read first and the
+/// wiki, with the switch of `cl_core::agent_facts` read first and the
 /// session's state read once: an edit of a file gets the card of its note
 /// (once for each file and agent, three cards at most in one call, then one
 /// line each once the agent has had fifteen), and the first search of an
@@ -169,17 +169,17 @@ struct Facts {
 /// project with no wiki gets nothing, and nothing is kept for it.
 fn own_project_hook(
     own: &HookPlace,
-    host: cw_wiki::briefing::Host,
+    host: cl_wiki::briefing::Host,
     input: &serde_json::Value,
     session: &str,
     call: OwnCall,
     started: std::time::Instant,
 ) {
-    if !own.wiki || !cw_core::agent_facts::allowed(&own.data) {
+    if !own.wiki || !cl_core::agent_facts::allowed(&own.data) {
         return;
     }
-    let agent = cw_core::hook_briefed::agent_key(input["agent_id"].as_str());
-    let kept = cw_core::hook_briefed::kept(&own.data, session, agent);
+    let agent = cl_core::hook_briefed::agent_key(input["agent_id"].as_str());
+    let kept = cl_core::hook_briefed::kept(&own.data, session, agent);
     let facts = match call {
         OwnCall::Edit(paths) => edit_facts(own, input, session, agent, &kept, &paths),
         OwnCall::Search => search_facts(own, host, input, session, agent, &kept),
@@ -194,7 +194,7 @@ fn own_project_hook(
     let entries: Vec<_> = facts
         .parts
         .iter()
-        .map(|&(kind, chars, part)| cw_core::hook_log::Entry {
+        .map(|&(kind, chars, part)| cl_core::hook_log::Entry {
             host: host.name(),
             kind,
             chars,
@@ -202,7 +202,7 @@ fn own_project_hook(
             part,
         })
         .collect();
-    let _ = cw_core::hook_log::record(&own.data, &entries);
+    let _ = cl_core::hook_log::record(&own.data, &entries);
 }
 
 /// The reminder of the search tools, when `agent` was not given it yet and the
@@ -210,18 +210,18 @@ fn own_project_hook(
 /// so a state that cannot be kept says nothing.
 fn search_facts(
     own: &HookPlace,
-    host: cw_wiki::briefing::Host,
+    host: cl_wiki::briefing::Host,
     input: &serde_json::Value,
     session: &str,
     agent: &str,
-    kept: &cw_core::hook_briefed::Kept,
+    kept: &cl_core::hook_briefed::Kept,
 ) -> Option<Facts> {
-    use cw_core::hook_briefed::{SEARCH, update, within};
+    use cl_core::hook_briefed::{SEARCH, update, within};
     if kept.search_seen() {
         return None;
     }
     // Where the search looks: the folder it names, else where it runs.
-    let place = cw_wiki::briefing::tool_place(input)?;
+    let place = cl_wiki::briefing::tool_place(input)?;
     if !within(&place, &own.root) {
         return None;
     }
@@ -235,11 +235,11 @@ fn search_facts(
     if !matches!(first, Ok(true)) {
         return None;
     }
-    let text = cw_wiki::briefing::search_reminder(host, cw_core::env::legacy_launch());
+    let text = cl_wiki::briefing::search_reminder(host, cl_core::env::legacy_launch());
     let parts = vec![(
-        cw_core::hook_log::Kind::Reminder,
+        cl_core::hook_log::Kind::Reminder,
         text.chars().count(),
-        cw_core::hook_log::Part::Skipped,
+        cl_core::hook_log::Part::Skipped,
     )];
     Some(Facts { text, parts })
 }
@@ -251,7 +251,7 @@ struct Edited {
     root: PathBuf,
     rel: String,
     /// `None`: no note describes the file.
-    found: Option<cw_wiki::briefing::FileNote>,
+    found: Option<cl_wiki::briefing::FileNote>,
 }
 
 /// The cards and lines for the files `paths` that the call edits. Files that
@@ -265,11 +265,11 @@ fn edit_facts(
     input: &serde_json::Value,
     session: &str,
     agent: &str,
-    kept: &cw_core::hook_briefed::Kept,
+    kept: &cl_core::hook_briefed::Kept,
     paths: &[String],
 ) -> Option<Facts> {
-    use cw_core::hook_briefed::{CARD, LINE, NONE, update, value, within};
-    use cw_wiki::briefing::{
+    use cl_core::hook_briefed::{CARD, LINE, NONE, update, value, within};
+    use cl_wiki::briefing::{
         CARDS_PER_CALL, FULL_CARDS, LINES_PER_CALL, OwnWiki, in_vault, repo_path, resolve_file,
         vault_root,
     };
@@ -295,7 +295,7 @@ fn edit_facts(
         let Some(root) = file.parent().and_then(vault_root) else {
             continue;
         };
-        if cw_core::agents_off::blocking(&own.entries, &root).is_some() {
+        if cl_core::agents_off::blocking(&own.entries, &root).is_some() {
             continue;
         }
         let Some(rel) = repo_path(&root, &file) else {
@@ -360,7 +360,7 @@ fn edit_facts(
     }
     let cards: Vec<&Edited> = cards.iter().map(|&at| &edited[at]).collect();
     let lines: Vec<&Edited> = lines.iter().map(|&at| &edited[at]).collect();
-    use cw_core::hook_log::{Kind, Part};
+    use cl_core::hook_log::{Kind, Part};
     let (importers, asked) = if cards.is_empty() || backend_skipped(own, &cards) {
         (vec![None; cards.len()], false)
     } else {
@@ -376,7 +376,7 @@ fn edit_facts(
         let Some(found) = &edited.found else {
             continue;
         };
-        let text = cw_wiki::briefing::card_text(&cw_wiki::briefing::Card {
+        let text = cl_wiki::briefing::card_text(&cl_wiki::briefing::Card {
             file: &edited.rel,
             note: &found.note,
             text: &found.text,
@@ -396,7 +396,7 @@ fn edit_facts(
         let Some(found) = &edited.found else {
             continue;
         };
-        let text = cw_wiki::briefing::line_text(&edited.rel, &found.note, &found.text);
+        let text = cl_wiki::briefing::line_text(&edited.rel, &found.note, &found.text);
         parts.push((Kind::Line, text.chars().count(), Part::Skipped));
         texts.push(text);
     }
@@ -414,9 +414,9 @@ fn edit_facts(
 fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
     own.in_worktree()
         || cards.iter().any(|e| {
-            e.root != own.root && e.root != own.start && cw_wiki::git::is_linked_worktree(&e.root)
+            e.root != own.root && e.root != own.start && cl_wiki::git::is_linked_worktree(&e.root)
         })
-        || cw_client::named_url().is_some_and(|url| !cw_client::is_loopback_url(&url))
+        || cl_client::named_url().is_some_and(|url| !cl_client::is_loopback_url(&url))
 }
 
 /// The suffix of the variable that sets, in milliseconds, how long the hook
@@ -424,7 +424,7 @@ fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
 const BACKEND_BUDGET_VAR: &str = "HOOK_BACKEND_MS";
 
 /// How long the hook waits in all for the backend's part of a card:
-/// `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that
+/// `cl_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that
 /// [`BACKEND_BUDGET_VAR`] names. A busy machine can miss the default, and the
 /// card then comes without the importers; the tests that check the importers
 /// set a longer wait so that they do not depend on the machine's load.
@@ -435,10 +435,10 @@ fn backend_budget() -> std::time::Duration {
 /// [`backend_budget`], with the environment read through `env`: the
 /// variable's `CODELORE_` name, else its legacy `CODEWIKI_` one.
 fn backend_budget_in(env: impl Fn(&str) -> Option<String>) -> std::time::Duration {
-    cw_core::env::var_with(BACKEND_BUDGET_VAR, env)
+    cl_core::env::var_with(BACKEND_BUDGET_VAR, env)
         .and_then(|ms| ms.trim().parse().ok())
         .map_or(
-            cw_wiki::briefing::BACKEND_BUDGET,
+            cl_wiki::briefing::BACKEND_BUDGET,
             std::time::Duration::from_millis,
         )
 }
@@ -450,7 +450,7 @@ fn backend_budget_in(env: impl Fn(&str) -> Option<String>) -> std::time::Duratio
 fn importers_from_backend(
     items: Vec<(PathBuf, String)>,
     budget: std::time::Duration,
-) -> Vec<Option<cw_wiki::briefing::Importers>> {
+) -> Vec<Option<cl_wiki::briefing::Importers>> {
     let count = items.len();
     let mut found = vec![None; count];
     let (tx, rx) = std::sync::mpsc::channel();
@@ -478,9 +478,9 @@ fn importers_from_backend(
 /// ruled out a backend on another machine before.
 fn backend_worker(
     items: &[(PathBuf, String)],
-    tx: &std::sync::mpsc::Sender<(usize, Option<cw_wiki::briefing::Importers>)>,
+    tx: &std::sync::mpsc::Sender<(usize, Option<cl_wiki::briefing::Importers>)>,
 ) {
-    let Ok(Some(backend)) = cw_client::Backend::find() else {
+    let Ok(Some(backend)) = cl_client::Backend::find() else {
         return;
     };
     let Ok(listing) = backend.get("/v1/repos") else {
@@ -490,9 +490,9 @@ fn backend_worker(
         let Some(id) = listed_id(&listing, root) else {
             continue;
         };
-        let route = format!("/v1/repos/{id}/context?target={}", cw_client::encode(rel));
+        let route = format!("/v1/repos/{id}/context?target={}", cl_client::encode(rel));
         if let Ok(context) = backend.get(&route) {
-            let _ = tx.send((at, cw_wiki::briefing::importers_of(&context)));
+            let _ = tx.send((at, cl_wiki::briefing::importers_of(&context)));
         }
     }
 }
@@ -500,7 +500,7 @@ fn backend_worker(
 /// The id of the project at `root` in the backend's `GET /v1/repos` answer.
 /// Nothing is added to the list.
 fn listed_id(listing: &serde_json::Value, root: &std::path::Path) -> Option<String> {
-    use cw_core::hook_briefed::folder_key;
+    use cl_core::hook_briefed::folder_key;
     let wanted = folder_key(root);
     listing
         .as_array()?
@@ -544,7 +544,7 @@ mod tests {
         );
         assert_eq!(
             backend_budget_in(env(&[("CODELORE_HOOK_BACKEND_MS", "")])),
-            cw_wiki::briefing::BACKEND_BUDGET
+            cl_wiki::briefing::BACKEND_BUDGET
         );
     }
 }

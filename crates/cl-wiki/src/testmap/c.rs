@@ -4,9 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use cw_core::{Language, Symbol, SymbolKind};
-use cw_parse::c_module_map;
-use cw_parse::cmake::Target;
+use cl_core::{Language, Symbol, SymbolKind};
+use cl_parse::c_module_map;
+use cl_parse::cmake::Target;
 
 use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 use crate::units::is_test_file;
@@ -111,14 +111,14 @@ impl CTests {
         symbol
             .attrs
             .iter()
-            .find_map(|a| a.strip_prefix(cw_parse::TEST_NAME_ATTR))
+            .find_map(|a| a.strip_prefix(cl_parse::TEST_NAME_ATTR))
     }
 
     fn framework(symbol: &Symbol) -> Option<&str> {
         symbol
             .attrs
             .iter()
-            .find_map(|a| a.strip_prefix(cw_parse::TEST_FRAMEWORK_ATTR))
+            .find_map(|a| a.strip_prefix(cl_parse::TEST_FRAMEWORK_ATTR))
     }
 
     /// A CTest regex for one test.
@@ -166,7 +166,7 @@ impl TestLanguage for CTests {
         let found: Vec<TestCase> = env
             .symbols_of(path)
             .iter()
-            .filter(|s| s.attrs.iter().any(|a| a == cw_parse::TEST_ATTR))
+            .filter(|s| s.attrs.iter().any(|a| a == cl_parse::TEST_ATTR))
             .filter_map(|s| {
                 Some(TestCase {
                     name: Self::name_of(s)?.to_string(),
@@ -212,7 +212,7 @@ impl TestLanguage for CTests {
         let symbols: Vec<&Symbol> = env
             .symbols_of(path)
             .iter()
-            .filter(|s| s.attrs.iter().any(|a| a == cw_parse::TEST_ATTR))
+            .filter(|s| s.attrs.iter().any(|a| a == cl_parse::TEST_ATTR))
             .collect();
         let named: Vec<(&Symbol, &str)> = symbols
             .iter()

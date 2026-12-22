@@ -1,9 +1,9 @@
-// Modified for CodeWiki: `TextViewState` reports its headings and where a
+// Modified for CodeLore: `TextViewState` reports its headings and where a
 // block starts (`DocumentHeading`, `headings`, `block_top`,
 // `markdown_headings`), and a reveal keeps its line below an inset the app
 // sets (`set_reveal_inset`), and the view can hold room above its first block
 // for something the app draws over it (`set_top_space`); see NOTICE at the
-// root of the CodeWiki repository.
+// root of the CodeLore repository.
 
 use futures::Stream as _;
 #[cfg(not(target_family = "wasm"))]
@@ -231,9 +231,9 @@ pub struct TextViewState {
     rendered_index: Arc<OnceLock<RenderedIndex>>,
     range_highlights: Option<Arc<RangeHighlightFrame>>,
     pub(super) pending_reveal: Option<PendingReveal>,
-    // Modified for CodeWiki: see `set_reveal_inset`.
+    // Modified for CodeLore: see `set_reveal_inset`.
     reveal_inset: Pixels,
-    // Modified for CodeWiki: see `set_top_space`.
+    // Modified for CodeLore: see `set_top_space`.
     top_space: Pixels,
     pub(super) selection_revision: usize,
     compatible_layout_update: bool,
@@ -820,13 +820,13 @@ impl TextViewState {
         Ok(())
     }
 
-    /// Modified for CodeWiki: how much of the top of the view something is
+    /// Modified for CodeLore: how much of the top of the view something is
     /// drawn over, which a reveal keeps its line below. Zero by default.
     pub fn set_reveal_inset(&mut self, inset: Pixels) {
         self.reveal_inset = inset;
     }
 
-    /// Modified for CodeWiki: extra room above the first block, inside the
+    /// Modified for CodeLore: extra room above the first block, inside the
     /// scrolled content, for something the app draws over the top of the
     /// view. Scrolled up into it, the first lines show below that thing.
     /// Changing it keeps what is on screen where it is. Zero by default;
@@ -1560,7 +1560,7 @@ impl Render for TextViewState {
                         None
                     },
                     &node_cx,
-                    // Modified for CodeWiki: see `set_top_space`.
+                    // Modified for CodeLore: see `set_top_space`.
                     self.top_space,
                     window,
                     cx,

@@ -24,10 +24,10 @@ const ROOTS: &str = concat!(
 /// The binary, with none of CodeLore's variables of the machine's
 /// environment under either name: no backend named, the default wait for the
 /// backend, no model or embedding service, and not marked as started under
-/// CodeWiki's names (`cw_core::env::LEGACY_ENV`). A test sets its own.
+/// CodeWiki's names (`cl_core::env::LEGACY_ENV`). A test sets its own.
 fn bin() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore"));
-    cw_core::env::remove_own_in(&mut command, Path::new(ROOTS));
+    cl_core::env::remove_own_in(&mut command, Path::new(ROOTS));
     command
 }
 
@@ -319,7 +319,7 @@ fn a_fresh_claude_code_session_is_ordered_to_launch_the_agent() {
 fn a_session_of_the_old_plugin_is_ordered_to_launch_its_agent() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
-    let legacy = [(cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
+    let legacy = [(cl_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
     let text = hook_run(
         project.path(),
         data.path(),
@@ -351,7 +351,7 @@ fn a_fresh_codex_session_is_ordered_to_use_the_skill() {
 fn a_session_started_through_the_old_name_is_told_of_the_renamed_plugin() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
-    let legacy = [(cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
+    let legacy = [(cl_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
     for (args, host) in [
         (
             &["hook", "session-start"][..],
@@ -814,7 +814,7 @@ fn hand_made(count: usize) -> tempfile::TempDir {
             "path": format!("01-Core/File{n} Module.md"),
             "kind": "concept",
             "origin": "generated",
-            "sources": [{ "path": format!("src/file{n}.rs"), "hash": cw_core::source_hash(source.as_bytes()) }],
+            "sources": [{ "path": format!("src/file{n}.rs"), "hash": cl_core::source_hash(source.as_bytes()) }],
             "body_hash": "",
             "input_hash": "",
         });

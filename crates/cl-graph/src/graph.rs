@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use cw_core::{Edge, EdgeKind};
+use cl_core::{Edge, EdgeKind};
 
 /// A directed weighted graph. Nodes are numbered by their place in `nodes`, and `out` and `inc` are indexed by that number.
 #[derive(Debug, Clone, Default)]

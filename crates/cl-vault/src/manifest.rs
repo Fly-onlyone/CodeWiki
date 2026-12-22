@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cw_core::{Error, Result, normalize_text, sha256_hex};
+use cl_core::{Error, Result, normalize_text, sha256_hex};
 use serde::{Deserialize, Serialize};
 
 use crate::note::NoteKind;
@@ -177,9 +177,9 @@ pub struct VaultMeta {
 
 impl VaultMeta {
     /// The meta folder of `vault`: `.codelore/`, or `.codewiki/` in a vault
-    /// made before the rename ([`cw_core::vault_meta::dir`]).
+    /// made before the rename ([`cl_core::vault_meta::dir`]).
     pub fn dir(vault: &Path) -> PathBuf {
-        cw_core::vault_meta::dir(vault)
+        cl_core::vault_meta::dir(vault)
     }
 
     /// Load metadata; a vault with none yields the default (empty) state. A
@@ -355,7 +355,7 @@ impl VaultMeta {
 
 /// Small helper so `save` can pretty-print different types through one closure.
 mod erased {
-    use cw_core::{Error, Result};
+    use cl_core::{Error, Result};
 
     pub trait Json {
         fn pretty(&self) -> Result<String>;

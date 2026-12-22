@@ -1,5 +1,5 @@
 use super::*;
-use cw_vault::{Gone, NoteEntry, NoteKind, Origin, SourceRef};
+use cl_vault::{Gone, NoteEntry, NoteKind, Origin, SourceRef};
 
 fn call(tool: &str, tool_input: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "tool_name": tool, "tool_input": tool_input, "cwd": "/w" })
@@ -622,7 +622,7 @@ fn project_with_notes(root: &Path, hash: &str) {
 fn the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    project_with_notes(root, &cw_core::source_hash(b"pub fn run() {}\n"));
+    project_with_notes(root, &cl_core::source_hash(b"pub fn run() {}\n"));
     let wiki = OwnWiki::open(root).unwrap().unwrap();
     let found = wiki.file_note("src/serve.rs").unwrap();
     assert_eq!(found.note, "Serve Module");
@@ -639,7 +639,7 @@ fn the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone() {
 fn a_file_that_changed_since_its_note_was_written_is_stale() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    project_with_notes(root, &cw_core::source_hash(b"older text\n"));
+    project_with_notes(root, &cl_core::source_hash(b"older text\n"));
     let wiki = OwnWiki::open(root).unwrap().unwrap();
     assert!(wiki.file_note("src/serve.rs").unwrap().stale);
     // The hash of the same text with CRLF lines is the file's hash.

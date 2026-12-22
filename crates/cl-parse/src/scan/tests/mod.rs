@@ -1,7 +1,7 @@
 //! Tests of the repository scan.
 
 use super::*;
-use cw_core::{Confidence, EdgeKind};
+use cl_core::{Confidence, EdgeKind};
 use std::fs;
 
 mod c_cpp;

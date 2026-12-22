@@ -1,5 +1,5 @@
 [package]
-name = "cw-core"
+name = "cl-core"
 description = "Shared identifiers, hashing, configuration and error types for CodeLore"
 version.workspace = true
 edition.workspace = true

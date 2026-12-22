@@ -4,9 +4,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use cw_core::{Error, Result};
-use cw_vault::lint::{Mode, Severity, link_resolution_rate, lint};
-use cw_vault::{Gone, NoteKind, Origin, Registry, RegistryEntry, VaultMeta, body_hash, proposal};
+use cl_core::{Error, Result};
+use cl_vault::lint::{Mode, Severity, link_resolution_rate, lint};
+use cl_vault::{Gone, NoteKind, Origin, Registry, RegistryEntry, VaultMeta, body_hash, proposal};
 
 use super::adopt::{planned_path, read_optional};
 use super::moves::{carry_moves, follow_units, requalify_names};
@@ -74,7 +74,7 @@ pub(super) fn freeze_names(meta: &mut VaultMeta, notes: &[Planned]) {
             continue;
         }
         let path = planned_path(note);
-        let name = cw_vault::sanitize_name(&note.title).to_lowercase();
+        let name = cl_vault::sanitize_name(&note.title).to_lowercase();
         let taken = by_path.get(&path.to_lowercase()).or_else(|| {
             (!matches!(note.kind, NoteKind::Home | NoteKind::Index))
                 .then(|| by_name.get(&name))
@@ -184,7 +184,7 @@ pub(super) fn planned_ids(plan: &Plan) -> HashSet<&str> {
 pub(super) fn drop_unexplained_pictures(vault: &Path, meta: &mut VaultMeta) -> Result<()> {
     for entry in meta.notes.values_mut().filter(|e| e.explained.is_none()) {
         entry.illustration = None;
-        let full = vault.join(cw_illustrate::file_for(&entry.path));
+        let full = vault.join(cl_illustrate::file_for(&entry.path));
         match std::fs::remove_file(&full) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -258,7 +258,7 @@ impl Run<'_> {
         let known = meta.registry().ok();
         let planned: HashSet<String> = notes
             .iter()
-            .map(|n| cw_vault::sanitize_name(&n.title).to_lowercase())
+            .map(|n| cl_vault::sanitize_name(&n.title).to_lowercase())
             .collect();
         let (vault, git, report) = (&self.vault, &self.git, &mut self.report);
         for id in by_hand {
@@ -492,7 +492,7 @@ impl Run<'_> {
                 Err(e) => return Err(Error::io(&full, e)),
             }
             // Pictures have no meaning without their note.
-            let _ = std::fs::remove_file(self.vault.join(cw_illustrate::file_for(&entry.path)));
+            let _ = std::fs::remove_file(self.vault.join(cl_illustrate::file_for(&entry.path)));
             left.push(gone::Left {
                 path: entry.path.clone(),
                 text,

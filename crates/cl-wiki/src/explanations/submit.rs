@@ -3,11 +3,11 @@
 use std::ops::ControlFlow;
 use std::path::Path;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_illustrate::Picture;
-use cw_vault::lint::{Mode, Severity, lint};
-use cw_vault::proposal::{self, Offer};
-use cw_vault::{
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_illustrate::Picture;
+use cl_vault::lint::{Mode, Severity, lint};
+use cl_vault::proposal::{self, Offer};
+use cl_vault::{
     Explained, NoteEntry, NoteKind, Origin, Registry, Section, SourceRef, TESTS_SECTION, VaultMeta,
     body_hash,
 };
@@ -114,19 +114,19 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     };
     let mut issues: Vec<String> = Vec::new();
     let agent = review.sections(&mut issues);
-    let woven = cw_vault::weave(&current, &agent, kind);
+    let woven = cl_vault::weave(&current, &agent, kind);
     review.faults(&meta.registry()?, &current, &woven.text, &mut issues);
 
     // The pictures the note has after this: those sent, and those of the
     // sections that were not sent.
-    let (_, sections) = cw_vault::note::split(&woven.text);
+    let (_, sections) = cl_vault::note::split(&woven.text);
     let mut pictures = review.pictures(&agent, &sections, &mut issues);
     if !issues.is_empty() {
         return Ok(Outcome::Issues { issues });
     }
     // In the order of the note's sections, as the app shows them.
     pictures.sort_by_key(|p| sections.iter().position(|s| s.heading == p.section));
-    let pictures_file = cw_illustrate::serialize_pictures(&pictures);
+    let pictures_file = cl_illustrate::serialize_pictures(&pictures);
 
     let (explained, kept_sections) = review.explained(&agent, &woven);
     let model = agent_name(submission.model.as_deref());
@@ -192,7 +192,7 @@ struct Undo {
 
 impl Undo {
     fn take(vault: &Path, note_path: &str, meta: &VaultMeta) -> Result<Self> {
-        let pictures = vault.join(cw_illustrate::file_for(note_path));
+        let pictures = vault.join(cl_illustrate::file_for(note_path));
         let pictures = match std::fs::read_to_string(&pictures) {
             Ok(text) => Some(text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -209,7 +209,7 @@ impl Undo {
     /// is the one that made the submission fail.
     fn apply(&self, vault: &Path, note_path: &str, note: &str) {
         let _ = std::fs::write(vault.join(note_path), note);
-        let pictures = vault.join(cw_illustrate::file_for(note_path));
+        let pictures = vault.join(cl_illustrate::file_for(note_path));
         let _ = match &self.pictures {
             Some(text) => std::fs::write(&pictures, text),
             None => std::fs::remove_file(&pictures),
@@ -361,7 +361,7 @@ impl Review<'_> {
                 ));
                 continue;
             }
-            for issue in cw_illustrate::review(&picture.source) {
+            for issue in cl_illustrate::review(&picture.source) {
                 issues.push(format!("picture for `{section}`: {issue}"));
             }
             pictures.push(Picture {
@@ -377,11 +377,11 @@ impl Review<'_> {
                 pictures.push(old);
             }
         }
-        if pictures.len() > cw_illustrate::MAX_PICTURES {
+        if pictures.len() > cl_illustrate::MAX_PICTURES {
             issues.push(format!(
                 "the note would have {} pictures; at most {}",
                 pictures.len(),
-                cw_illustrate::MAX_PICTURES
+                cl_illustrate::MAX_PICTURES
             ));
         }
         pictures
@@ -390,7 +390,7 @@ impl Review<'_> {
     /// What the explanation was written from, and the sections kept from
     /// before: the note's sources and the files the agent says it read,
     /// each as it reads now.
-    fn explained(&self, agent: &[Section], woven: &cw_vault::Woven) -> (Explained, Vec<String>) {
+    fn explained(&self, agent: &[Section], woven: &cl_vault::Woven) -> (Explained, Vec<String>) {
         let (root, entry, owned) = (self.root, self.entry, &self.owned);
         let mut sources: Vec<SourceRef> = entry.sources.clone();
         // Files named as read that are gone: the writer checked the kept

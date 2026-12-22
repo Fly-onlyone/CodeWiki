@@ -3,8 +3,8 @@
 use super::*;
 use crate::testmap::{FileTests, TestCase};
 use crate::units::Unit;
-use cw_core::Language;
-use cw_vault::{NoteEntry, NoteKind, Origin};
+use cl_core::Language;
+use cl_vault::{NoteEntry, NoteKind, Origin};
 
 fn unit(name: &str, dir: &str, language: Language) -> Unit {
     Unit {

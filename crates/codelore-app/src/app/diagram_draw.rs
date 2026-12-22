@@ -133,7 +133,7 @@ impl AppView {
                             // `Ok(None)`: not a diagram that can be drawn, for
                             // good. `Err`: a picture that would not decode,
                             // which may pass.
-                            let picture = match cw_mermaid::render_png_drawn(
+                            let picture = match cl_mermaid::render_png_drawn(
                                 &source,
                                 palette,
                                 diagrams::key_scale(scale),

@@ -193,22 +193,22 @@ enum AgentsAction {
 /// `codelore sentry-test`: one report through the same path an error or a
 /// panic of the backend takes.
 fn sentry_test(panic: bool) -> ExitCode {
-    let _telemetry = cw_telemetry::init("sentry-test", log::LevelFilter::Info);
-    if !cw_telemetry::sending() {
+    let _telemetry = cl_telemetry::init("sentry-test", log::LevelFilter::Info);
+    if !cl_telemetry::sending() {
         eprintln!(
             "error: error reports are off; set {} or turn on \"Send error reports\" in a build that carries a DSN",
-            cw_telemetry::DSN_ENV
+            cl_telemetry::DSN_ENV
         );
         return ExitCode::FAILURE;
     }
     log::info!(
         "a breadcrumb before the test report, from {}",
-        cw_core::paths::data_dir().display()
+        cl_core::paths::data_dir().display()
     );
     if panic {
         panic!("test panic, sent on request");
     }
-    cw_telemetry::send_test_report("codelore sentry-test");
+    cl_telemetry::send_test_report("codelore sentry-test");
     println!("sent a test report");
     ExitCode::SUCCESS
 }
@@ -216,7 +216,7 @@ fn sentry_test(panic: bool) -> ExitCode {
 fn main() -> ExitCode {
     // Before anything opens a file in the data folders: a user of CodeWiki
     // has them under the old names, which are renamed once here.
-    cw_core::paths::move_legacy_folders();
+    cl_core::paths::move_legacy_folders();
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         // A hook stays silent and succeeds even when its arguments are wrong;
@@ -245,9 +245,9 @@ fn main() -> ExitCode {
     // backend sends error reports.
     let serving = matches!(cli.command, Command::Serve { .. });
     let _telemetry = if serving {
-        Some(cw_telemetry::init("backend", log::LevelFilter::Info))
+        Some(cl_telemetry::init("backend", log::LevelFilter::Info))
     } else {
-        cw_core::logs::init_console(log::LevelFilter::Warn);
+        cl_core::logs::init_console(log::LevelFilter::Warn);
         None
     };
     // Held until `main` returns: one backend for each data directory.

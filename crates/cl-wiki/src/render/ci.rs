@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cw_parse::{Job, Step, Trigger, Workflow};
+use cl_parse::{Job, Step, Trigger, Workflow};
 
 use super::{Doc, RenderCtx};
 use crate::commands::Label;

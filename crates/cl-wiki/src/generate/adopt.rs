@@ -3,9 +3,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{Error, Result};
-use cw_parse::RepoFacts;
-use cw_vault::{Note, NoteEntry, NoteKind, Origin, SourceRef, VaultMeta, body_hash};
+use cl_core::{Error, Result};
+use cl_parse::RepoFacts;
+use cl_vault::{Note, NoteEntry, NoteKind, Origin, SourceRef, VaultMeta, body_hash};
 
 use super::Report;
 use crate::plan::Planned;
@@ -162,7 +162,7 @@ pub(super) fn adopt_existing(
 }
 
 pub(super) fn planned_path(note: &Planned) -> String {
-    let file = format!("{}.md", cw_vault::sanitize_name(&note.title));
+    let file = format!("{}.md", cl_vault::sanitize_name(&note.title));
     let file = match note.kind {
         NoteKind::Home => "_HOME.md".to_string(),
         NoteKind::Index => "_index.md".to_string(),

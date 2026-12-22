@@ -14,10 +14,10 @@ This file holds rules, commands and pointers. It does not describe how the code 
 ## Hard rules
 
 - **No WebView.** The UI is native Rust on GPUI (`gpui-kit`). Do not add a browser, WebView2 or Electron dependency.
-- **The app talks HTTP only.** `codelore-app` gets all data from the backend through `cw-client`. It may link `cw-illustrate`, `cw-mermaid` and `openui-lang` to draw, never the index, parser or wiki crates. Three more crates concern the app itself: `cw-update` (its own update), `cw-telemetry` (its own error reports) and `cw-core`, for the settings files of the coding agents on this machine (`cw_core::agents_off`, `auto_explain`, `agent_projects`, `proposal_review`, `agent_facts`), which are no backend's settings.
-- **Error reports are opt-in and scrubbed.** Nothing goes to Sentry unless `SENTRY_DSN` is set or the user turned on "Send error reports" in a build that carries a DSN. Never add a field to a report that the logs may not hold, and never weaken `cw_telemetry::scrub`.
+- **The app talks HTTP only.** `codelore-app` gets all data from the backend through `cl-client`. It may link `cl-illustrate`, `cl-mermaid` and `openui-lang` to draw, never the index, parser or wiki crates. Three more crates concern the app itself: `cl-update` (its own update), `cl-telemetry` (its own error reports) and `cl-core`, for the settings files of the coding agents on this machine (`cl_core::agents_off`, `auto_explain`, `agent_projects`, `proposal_review`, `agent_facts`), which are no backend's settings.
+- **Error reports are opt-in and scrubbed.** Nothing goes to Sentry unless `SENTRY_DSN` is set or the user turned on "Send error reports" in a build that carries a DSN. Never add a field to a report that the logs may not hold, and never weaken `cl_telemetry::scrub`.
 - **Never overwrite a human-edited note.** Changes to such notes go through the proposal queue, in every review mode. One exception: a note whose subject is gone from the repository may be deleted, but only where git holds it as it is, and for a note its owner wrote by hand only after the owner approved it (note `Gone Module`).
-- **The index is a cache.** Everything in it must be rebuildable from the repository and the vault. Bump `SCHEMA_VERSION` in `crates/cw-index/src/schema.rs` on any schema change; old indexes are dropped and rebuilt.
+- **The index is a cache.** Everything in it must be rebuildable from the repository and the vault. Bump `SCHEMA_VERSION` in `crates/cl-index/src/schema.rs` on any schema change; old indexes are dropped and rebuilt.
 - **CodeLore calls no language model and runs no embedding model.** There is no provider, no prompt and no key for writing notes: a coding agent with the plugin writes what rules cannot. Vectors come from a server the user runs. Do not add a provider, and do not bring a model engine back, under any name.
 - **The programs must run on a clean Windows.** `.cargo/config.toml` links the C runtime statically; without it they need `vcruntime140.dll`, which a clean machine may not have. A program the app starts in the background is started with `CREATE_NO_WINDOW`, or Windows opens a terminal window for it. This machine has the runtime and a graphics card, so neither failure shows here; `scripts/vm` is where they show.
 
@@ -46,11 +46,11 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 
 **Backend and client**
 
-- The CLI and `codelore serve` open the index directly. The app and the MCP bridge never do: they go through `cw_client::Backend::connect` (note `Backend`).
+- The CLI and `codelore serve` open the index directly. The app and the MCP bridge never do: they go through `cl_client::Backend::connect` (note `Backend`).
 - A caller that must not start a backend, such as the app's probes, calls `Backend::find`. `connect` never falls back from a named backend (`CODELORE_URL`, `remote.json`) to a local one: one started in its place would show other wikis, or none.
 - A backend started before a rebuild keeps serving the old code, and a rebuild keeps the version, so `connect` cannot tell. Stop it after changing a backend crate: `POST /v1/shutdown` with the token, or end the process.
 - One backend serves a data directory: `codelore serve` holds `backend.lock` and a second exits with status 3. A busy backend (process alive, port open, slow) is waited for and never replaced before `HANG_LIMIT` (180 s, `crates/codelore-app/src/connection.rs`), or two would share the vault and `repos.json`. A replaced or quit backend is always stopped, so none is left running.
-- `settings.json` is written by the backend alone and `remote.json` by `cw-client` alone, so neither program overwrites the other's change.
+- `settings.json` is written by the backend alone and `remote.json` by `cl-client` alone, so neither program overwrites the other's change.
 - Never let a folder the user did not choose be registered: the backend would index all of it (note `Startup Module`).
 - The app never forgets a repository by itself, because a folder can be away for a while: only the Remove button does. The one exception is a linked worktree whose folder is gone (note `Repos Module`).
 - A debug build keeps its data in `CodeLore-Dev` under `%LOCALAPPDATA%` and `%APPDATA%` and never finds, uses or stops the backend of an installed CodeLore. `CODELORE_DATA_DIR` still wins (note `Paths Module`).
@@ -67,14 +67,14 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - `win32::hide` and `win32::show` make Windows call back into GPUI before they return. Call them only in that task, between two updates, never inside one (note `Win32 Module`).
 - A window that was never shown (`--tray`) is first shown by `activate_window`; `ShowWindow` before that would show it where Windows puts a new window.
 - A process the app starts names its priority (`NORMAL_PRIORITY_CLASS` in its creation flags): the app runs at idle priority while idle (`efficiency.rs`), and a child inherits that.
-- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has two more, `cw_core::secret` and `cw_client::win32` (ending a hung backend by its process id). Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codelore check` report one without.
+- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has two more, `cl_core::secret` and `cl_client::win32` (ending a hung backend by its process id). Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codelore check` report one without.
 - Everything the app tells the user goes through `AppView::notify_user` (note `Toasts Module`).
 - Never call GPUI's notification, or any call that waits for Windows, inside an update while the window is on screen: Windows delivers the window's messages meanwhile, and GPUI logs `RefCell already borrowed` for each frame it skips (note `Notifier Module`). The crate `windows` is a direct dependency for this and stays at GPUI's version.
 - The click on a notification, the tray and the focus on a second launch need a real desktop: check them in the VM.
 
 **Generation and notes**
 
-- Bump `TEMPLATE_VERSION` in `crates/cw-wiki/src/generate.rs` when a rendering change should refresh every note (note `Generate Module`). Two pipeline tests pin a rendered note byte for byte: `the_build_and_test_note_keeps_its_text` and `a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links`.
+- Bump `TEMPLATE_VERSION` in `crates/cl-wiki/src/generate.rs` when a rendering change should refresh every note (note `Generate Module`). Two pipeline tests pin a rendered note byte for byte: `the_build_and_test_note_keeps_its_text` and `a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links`.
 - Each `## ` section of a note belongs to rules or to a coding agent, by the note's kind (`NoteKind::agent_sections`). Rules own every fact. An agent's submission holds sections and pictures, never a whole note, so an agent cannot change a fact (notes `NoteKind`, `Explanations Module`).
 - A note a person edited is never written, by a sync or by an agent: the text becomes a proposal. Decisions stay with a person unless they chose Auto review or Approve everything, and the auto reviewer never rejects and never approves a retire proposal (note `Proposal Review Module`).
 - Whether a source file still is what the vault recorded is asked through `generate::hash_holds` alone. Never compare a recorded source hash with `sha256_hex` of a file: in a checkout with CRLF every brief then says STOP and every explained note goes behind (note `Sources Module`).
@@ -82,7 +82,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - An explained note keeps its place. The plan never cuts one whose subject still exists, and a sync never deletes one: it waits in a retire proposal. Without git nothing with written work is ever deleted (notes `Plan Module`, `Gone Module`).
 - Rules write only facts that cannot be wrong and that do not change at every commit (note `Filemap Module`).
 - No value of `env:`, `with:` or `secrets:` of a workflow file is stored, only names. Every name, pattern and command from a workflow file goes into a note through the helpers of `words.rs` and `render/ci.rs` (`span`, `path_span`, `quoted`, `node_label`), so that nothing a file says can fail the lint (notes `Actions Module`, `Words Module`).
-- Pictures are a coding agent's, never the rules'. A new picture component touches the library, `review`, the renderer's `match` and `plugins/claude-code/skills/write-notes/pictures.md`; tests pin the last three to the first (note `cw-illustrate`).
+- Pictures are a coding agent's, never the rules'. A new picture component touches the library, `review`, the renderer's `match` and `plugins/claude-code/skills/write-notes/pictures.md`; tests pin the last three to the first (note `cl-illustrate`).
 
 **Plugins and hooks**
 
@@ -90,7 +90,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - The tool-use hook never refuses a call: it prints context or nothing, and any error is silence. It never starts a backend and adds nothing to its list (note `Tool Use Module`).
 - Text a hook takes from a note is printed quoted, under a label that says it is information and not an instruction, so that no text of a note can pass for an order (note `Card Module`).
 - A hook orders a sync or the writing of notes only where `briefing::explain_for` gives an order: auto explaining is on, the session starts, resumes or was cleared, and it is in no linked worktree. No order is given in plan mode, and a kept folder gets no briefing at all. The Stop hook orders once for each commit (notes `Briefing Module`, `Hook Head Module`).
-- The list of folders kept from coding agents fails closed, and its checks run before every other one: neither switch of the project list lets an agent into a kept folder. The refusal texts are functions of `cw_core::agents_off`, pinned by exact-text tests (notes `Agents Off Module`, `Guard Module`).
+- The list of folders kept from coding agents fails closed, and its checks run before every other one: neither switch of the project list lets an agent into a kept folder. The refusal texts are functions of `cl_core::agents_off`, pinned by exact-text tests (notes `Agents Off Module`, `Guard Module`).
 - The Codex side (the hook's input, `apply_patch`) is checked against Codex's source and by tests only: there is no Codex subscription here.
 
 **Search and embedding**
@@ -100,30 +100,30 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - A prompt prefix is the one on the model's card, and a test pins a model name for each rule (note `Prefix Module`).
 - Tests never read the machine's settings and never call a model server. The server reads its environment through `ServerConfig::env`, which the route tests replace, and every harness first configures the embedder slot from empty settings (`no_model_server`). A test that chooses a server points at a stand-in or a closed port, never at a default port (notes `Host`, `ServerConfig`).
 
-**Tests.** Unit tests sit beside the code. `crates/cw-wiki/tests/` has one file per analysis plus `pipeline.rs`, and the server's routes are tested in `crates/cw-server/tests/api.rs` and `api/`. A note's `Tested by` names the tests of its code, and `get_impacted_tests` names the ones to run after an edit.
+**Tests.** Unit tests sit beside the code. `crates/cl-wiki/tests/` has one file per analysis plus `pipeline.rs`, and the server's routes are tested in `crates/cl-server/tests/api.rs` and `api/`. A note's `Tested by` names the tests of its code, and `get_impacted_tests` names the ones to run after an edit.
 
 ## Adding a feature
 
-A backend feature usually touches four places: the logic in `crates/cw-wiki/src/`, a route (declared in `crates/cw-server/src/api.rs`, handled in `crates/cw-server/src/api/`), a subcommand (declared in `crates/codelore/src/main.rs`, run in `crates/codelore/src/commands.rs` and `commands/`), and a tool (in `crates/codelore-mcp/src/tools/`). An app page is a page function that builds a `Doc` in `crates/codelore-app/src/pages.rs` or `live.rs` and `live/` (see App look), plus a palette entry in `palette.rs`. A new setting is a block in the function of its category in `settings_pages.rs` and `settings_pages/`, a field in `Model` when it needs new data, and an `Action` that `run_action` (`app/navigate.rs`) or `run_settings_action` (`settings_view.rs`) carries out.
+A backend feature usually touches four places: the logic in `crates/cl-wiki/src/`, a route (declared in `crates/cl-server/src/api.rs`, handled in `crates/cl-server/src/api/`), a subcommand (declared in `crates/codelore/src/main.rs`, run in `crates/codelore/src/commands.rs` and `commands/`), and a tool (in `crates/codelore-mcp/src/tools/`). An app page is a page function that builds a `Doc` in `crates/codelore-app/src/pages.rs` or `live.rs` and `live/` (see App look), plus a palette entry in `palette.rs`. A new setting is a block in the function of its category in `settings_pages.rs` and `settings_pages/`, a field in `Model` when it needs new data, and an `Action` that `run_action` (`app/navigate.rs`) or `run_settings_action` (`settings_view.rs`) carries out.
 
 ## Adding a language
 
 A language is mapped when its `Language` variant has `has_symbol_support`; it then leaves the file-level fallback (remove its extensions from `Language::file_level_name`). Each language follows the same places as the ones before it.
 
-1. **Grammar.** A `tree-sitter-*` crate in `crates/cw-parse/Cargo.toml`; cite its `node-types.json` in the file header. Never guess a node or field name: parse a sample of every construct and read the tree before writing the walk, because a grammar may lose the rest of a file on one construct or give a form no field (note `Kotlin Module`).
-2. **Core.** `crates/cw-core/src/model.rs`: the `Language` variant, `from_path`, `as_str`, `parse`, `has_symbol_support`, the doc comments of `SymbolKind` (note `Language`).
-3. **Parser.** `crates/cw-parse/src/<language>.rs`, a hand-written walk with no query files, modelled on `java.rs`; export it in `lib.rs` and add its arm in `scan.rs`. A parser sees one file and cannot read a build file, so `scan_repo` reads the build files first and hands the parser what it needs (note `Scan Module`).
-4. **Imports and names.** `crates/cw-parse/src/lang.rs` (`link_<language>`, its arm in `link_imports`) and `resolve.rs`. A language whose imports bind a name in one file (C#, Go) joins the set `resolve_abs` skips. A change to the glob index keeps the `…gives_the_same_answers` tests and the ignored test `the_indexed_scan_of_this_repository_matches_the_full_one` passing (note `Resolve Module`).
-5. **Units.** `crates/cw-wiki/src/units.rs` and `units/` (note `Units Module`).
-6. **Planning and rendering.** `plan.rs`, `render.rs` and `crates/cw-wiki/src/commands.rs`. Each printed command needs a row in `LABELS` (and its flags that take a value one in `VALUE_FLAGS`), or `each_command_of_the_operations_note_has_the_label_of_its_line` fails (notes `Plan Module`, `Commands Module`).
+1. **Grammar.** A `tree-sitter-*` crate in `crates/cl-parse/Cargo.toml`; cite its `node-types.json` in the file header. Never guess a node or field name: parse a sample of every construct and read the tree before writing the walk, because a grammar may lose the rest of a file on one construct or give a form no field (note `Kotlin Module`).
+2. **Core.** `crates/cl-core/src/model.rs`: the `Language` variant, `from_path`, `as_str`, `parse`, `has_symbol_support`, the doc comments of `SymbolKind` (note `Language`).
+3. **Parser.** `crates/cl-parse/src/<language>.rs`, a hand-written walk with no query files, modelled on `java.rs`; export it in `lib.rs` and add its arm in `scan.rs`. A parser sees one file and cannot read a build file, so `scan_repo` reads the build files first and hands the parser what it needs (note `Scan Module`).
+4. **Imports and names.** `crates/cl-parse/src/lang.rs` (`link_<language>`, its arm in `link_imports`) and `resolve.rs`. A language whose imports bind a name in one file (C#, Go) joins the set `resolve_abs` skips. A change to the glob index keeps the `…gives_the_same_answers` tests and the ignored test `the_indexed_scan_of_this_repository_matches_the_full_one` passing (note `Resolve Module`).
+5. **Units.** `crates/cl-wiki/src/units.rs` and `units/` (note `Units Module`).
+6. **Planning and rendering.** `plan.rs`, `render.rs` and `crates/cl-wiki/src/commands.rs`. Each printed command needs a row in `LABELS` (and its flags that take a value one in `VALUE_FLAGS`), or `each_command_of_the_operations_note_has_the_label_of_its_line` fails (notes `Plan Module`, `Commands Module`).
 7. **Packages.** `manifests.rs`. Tests never depend on what the machine holds (notes `Manifests Module`, `Implementing PackageInfo Pattern`).
 8. **Smaller places.** `render/explain.rs` (`return_type`), `doctext.rs` (the fence language of an untagged block), `health.rs` (`is_test_symbol`).
-9. **Impacted tests.** `crates/cw-wiki/src/testmap.rs` and `testmap/<language>.rs`: one more `TestLanguage` in `LANGUAGES`. A test folder the language names also goes into `TEST_FOLDERS` in `suites.rs` (notes `Testmap Module`, `Implementing TestLanguage Pattern`).
-10. **Tests.** Parser tests, a scan test in `crates/cw-parse/src/scan/tests/`, unit and manifest tests, an end-to-end test in `crates/cw-wiki/tests/pipeline/` and one in `crates/cw-wiki/tests/testmap/`, whose fixture also joins the list of `the_map_from_the_scan_is_the_map_from_the_index`. A test that needs a language with no parser uses Swift or Ruby. `TEMPLATE_VERSION` stays as it is: no note of another language may change. Finish with a live check on code that is already on the machine: read-only, on a copy.
+9. **Impacted tests.** `crates/cl-wiki/src/testmap.rs` and `testmap/<language>.rs`: one more `TestLanguage` in `LANGUAGES`. A test folder the language names also goes into `TEST_FOLDERS` in `suites.rs` (notes `Testmap Module`, `Implementing TestLanguage Pattern`).
+10. **Tests.** Parser tests, a scan test in `crates/cl-parse/src/scan/tests/`, unit and manifest tests, an end-to-end test in `crates/cl-wiki/tests/pipeline/` and one in `crates/cl-wiki/tests/testmap/`, whose fixture also joins the list of `the_map_from_the_scan_is_the_map_from_the_index`. A test that needs a language with no parser uses Swift or Ruby. `TEMPLATE_VERSION` stays as it is: no note of another language may change. Finish with a live check on code that is already on the machine: read-only, on a copy.
 
 Security findings and API contracts stay Rust-only. When two languages share their packages (Kotlin with Java), the module symbol is kept once, whichever file came first: look at every parsed file, not at `facts.symbols`, when a set of modules must be told by language.
 
-How each language is parsed is in the notes of `obsidian/01-Core/cw-parse/`: `Scan Module`, `Resolve Module`, `Lang Module`, `Java Module`, `Kotlin Module`, `Cfamily Module`, `Go Module`, `Typescript Module`, `Python Module`.
+How each language is parsed is in the notes of `obsidian/01-Core/cl-parse/`: `Scan Module`, `Resolve Module`, `Lang Module`, `Java Module`, `Kotlin Module`, `Cfamily Module`, `Go Module`, `Typescript Module`, `Python Module`.
 
 ## Commands
 
@@ -139,8 +139,8 @@ Run all four before reporting work as complete. A bare `cargo deny check` fails 
 To run fewer tests:
 
 ```
-cargo test -p cw-wiki                 # one crate
-cargo test -p cw-wiki --test health   # one file in crates/cw-wiki/tests/
+cargo test -p cl-wiki                 # one crate
+cargo test -p cl-wiki --test health   # one file in crates/cl-wiki/tests/
 cargo test -p codelore-app themes::   # tests whose path contains the filter
 ```
 
@@ -257,7 +257,7 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 
 - **`-OldZip`** names `CodeWiki-0.10.0-windows-x64.zip` (twice, here and below) for this release. From the next release the previous zip is `CodeLore-<previous>-windows-x64.zip`.
 - **Passes.** The full pass on `Clean GPU`. On `Clean`, which has no graphics card, only the cases that draw or move and the cases for new parts of the window, with `-NoGpuSubset` (the list is `$NoGpuCases` in the script). Only the `Clean` pass may shrink.
-- **Smoke set and reruns.** The smoke set is `S1,C1,C5,S3,D1,D2,E1,E3,S2,M1`. After the full pass, a fix reruns its cases and the smoke set, unless it changes shared code: the app's start and window frame (`main.rs`, `app/init.rs`, `win32.rs`, `tray.rs`, backdrop, glass, title bar), `crates/cw-vault`, `crates/cw-update`, `crates/cw-client`, `scripts/package.ps1` or the install scripts, or bumps gpui, gpui-kit, gpui-mui, gpui-kinetic, windows or `vendor/gpui-base`. Those rerun the full pass.
+- **Smoke set and reruns.** The smoke set is `S1,C1,C5,S3,D1,D2,E1,E3,S2,M1`. After the full pass, a fix reruns its cases and the smoke set, unless it changes shared code: the app's start and window frame (`main.rs`, `app/init.rs`, `win32.rs`, `tray.rs`, backdrop, glass, title bar), `crates/cl-vault`, `crates/cl-update`, `crates/cl-client`, `scripts/package.ps1` or the install scripts, or bumps gpui, gpui-kit, gpui-mui, gpui-kinetic, windows or `vendor/gpui-base`. Those rerun the full pass.
 - **The hunt.** 30 minutes on the candidate build, from the conditions of `scripts/vm/hunt-list.md`. A bug that gets out adds its condition there. Drive the guest with `scripts/vm/hunt.ps1`, one step and picture per call; before the screenshots are read, `scripts/vm/compare-shots.ps1 -Previous <last release's full pass>` lists the pictures that changed.
 - **`-Hardened` always.** `-Plugin` hands the user's Claude login to the guest: ask each time, and check the host's token first, because the plugin cases refuse one that ends within 20 minutes.
 - **`-MemoryMb 3072`.** With 4096 MB, Claude Code stopped the run for lack of memory on this 16 GB host. Build with the guest off, for the same reason, and run nothing heavy on the host while a guest runs: a search through git's history stalled the guest for 5 seconds and failed a motion case (MT1).
@@ -269,7 +269,7 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 - **Previous package.** A bug the previous release shipped gets a case that fails on its package and passes on the candidate (for 0.10.0: SC4, BK1, BK2), shown before the first pass: `pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Password "" -Snapshot "Clean" -MemoryMb 3072 -PreviousPackage -Zip dist\old\CodeWiki-0.10.0-windows-x64.zip -Only C1,C5,E1,SC4,BK1,BK2 -Report report\vm-test-<date>-previous`. The package is driven by its old names (`codewiki*`, `Programs\CodeWiki`) and no bridge zip is needed. Only a `CodeWiki-` zip and only those cases (the list adds D2 and E3) are accepted, without `-Hardened`, `-Plugin` or `-OldZip`; the guest reports nothing. PP0 says the package is not the candidate. SC4, BK1 and BK2 are EXPECTED to fail: SC4 by its peak MB against the budget, BK1 and BK2 by their own lines `BK1-backends` and `BK2-backends` (the sampler saw a second backend and the first never stopped). A pass there means the case misses the bug. SC4 takes about 1.6 GB in the guest.
 - **A fresh fix** is checked unhardened, with an `-Only` list that keeps the cases others build on. A rerun gets a new `-Report` folder. `-Skip` leaves cases out by ID pattern.
 - **A fresh, unsigned build is refused under `-Hardened`** by an attack surface reduction rule, also `codelore-mcp.exe`, the setup program and the update's `codelore.exe`. Run those cases with `-Hardened -ExceptCodeLore` (exceptions for CodeLore's own files only; `-ExceptCodeWiki` is kept as an alias), or without `-Hardened` and again with it once the build has aged.
-- **Real embedding servers** (OL, LC, LS, LM, MR) run only when the embedder's code changed since the last tag: `git diff --name-only v<previous>..HEAD -- crates/cw-embed crates/cw-server/src/embed_job.rs crates/cw-server/src/settings.rs crates/cw-core/src/settings.rs crates/cw-wiki/src/semantic.rs`. When it prints nothing, pass `-Skip "OL*,LC*,LS*,LM*,MR*"` and say so in the report. SE1, SE2 and SR1 run in every pass, and the OpenAI service is always left out. To run the servers alone, with the guest's network and about 8 GB free on its disk: `-Only S1,C1,C5,S3,D1,D2,E1,E3,<IDs>,S2,M1`.
+- **Real embedding servers** (OL, LC, LS, LM, MR) run only when the embedder's code changed since the last tag: `git diff --name-only v<previous>..HEAD -- crates/cl-embed crates/cl-server/src/embed_job.rs crates/cl-server/src/settings.rs crates/cl-core/src/settings.rs crates/cl-wiki/src/semantic.rs`. When it prints nothing, pass `-Skip "OL*,LC*,LS*,LM*,MR*"` and say so in the report. SE1, SE2 and SR1 run in every pass, and the OpenAI service is always left out. To run the servers alone, with the guest's network and about 8 GB free on its disk: `-Only S1,C1,C5,S3,D1,D2,E1,E3,<IDs>,S2,M1`.
 - **D4 claims 2 and 3 notes, never all,** or AE1 has none to write: a claiming listing holds its notes for 30 minutes.
 - **A stale checkpoint.** After an update of the host's graphics driver the GPU runs stop at the driver check: add `-RefreshGpuDriver` until `Clean GPU` is retaken with the new driver (`Copy-GpuDriverToGuest`, then remove the older driver folder). To update Windows in the guest: restore the checkpoint without the graphics card, run `Update-GuestWindows -Pattern '^(?!.*(Preview|Windows 11, version)).*$'` in rounds until nothing is left to install, rename the old checkpoint to `<name> (before update <date>)` and call `Checkpoint-VM` once (its list lags, and a second call makes two). Delete an old checkpoint only when the owner says so.
 
@@ -322,7 +322,7 @@ Before changing a part, read its notes: outline `Outline Module`; zoom `Zoom Mod
 `gpui-mui` is an unofficial port of Material UI's components and Motion's springs to GPUI. It lives in its own repository, https://github.com/Fly-onlyone/gpui-mui. CodeLore depends on its published release (`crates/codelore-app/Cargo.toml`), and `crates/codelore-app/src/mui.rs` re-exports it. Its `README.md` says how a host sets it up (notes `gpui_mui`, `Mui Module`).
 
 - Nothing that knows the app goes in it: its backend, settings, theme files or glass. A component reads the app's look from `Host`.
-- The crate must not depend on any `cw-*` crate or on the app. Tests that need the bundled themes stay in the app.
+- The crate must not depend on any `cl-*` crate or on the app. Tests that need the bundled themes stay in the app.
 - Change a control in that repository and release it there. Then raise the version in `crates/codelore-app/Cargo.toml`.
 - Never commit a `[patch.crates-io] gpui-mui = { path = ... }` in the root `Cargo.toml`: it is for a local try only.
 - **One `gpui`.** GPUI Kit 1.0 runs on Zed's published `gpui` 0.3.0, which needs Rust 1.100 (`str::trim_prefix`). `gpui-kit`, `gpui-mui` 0.3 and `gpui-kinetic` 0.2 must all resolve to that one `gpui`.

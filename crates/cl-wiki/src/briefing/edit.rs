@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_core::{Result, VAULT_DIR};
-use cw_vault::{NoteEntry, NoteKind, VaultMeta};
+use cl_core::{Result, VAULT_DIR};
+use cl_vault::{NoteEntry, NoteKind, VaultMeta};
 
 use super::{Host, is_remote};
 
@@ -32,7 +32,7 @@ pub const CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codelore_codelore__";
 pub const LEGACY_CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codewiki_codewiki__";
 
 /// The prefix of the tools of the plugin that runs the hook: the old one
-/// when `legacy` (`cw_core::env::legacy_launch`).
+/// when `legacy` (`cl_core::env::legacy_launch`).
 pub fn claude_tool_prefix(legacy: bool) -> &'static str {
     if legacy {
         LEGACY_CLAUDE_TOOL_PREFIX

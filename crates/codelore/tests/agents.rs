@@ -14,7 +14,7 @@ const ROOTS: &str = concat!(
 /// Run the binary in `dir` against its own data folder `data`.
 fn codelore(dir: &Path, data: &Path, args: &[&str]) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    cw_core::env::remove_own_in(
+    cl_core::env::remove_own_in(
         &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
         Path::new(ROOTS),
     )
@@ -231,7 +231,7 @@ fn a_broken_list_is_reported_and_left_alone() {
         assert_eq!(output.status.code(), Some(1), "{args:?}");
         let text = stderr(&output);
         assert!(
-            text.contains(&cw_core::agents_off::unreadable(&file)),
+            text.contains(&cl_core::agents_off::unreadable(&file)),
             "{text}"
         );
     }

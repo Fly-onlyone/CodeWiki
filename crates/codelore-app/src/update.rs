@@ -1,5 +1,5 @@
 //! Updating the app: when to look for a new release, and what the settings
-//! page says about it. The work itself is in `cw-update`.
+//! page says about it. The work itself is in `cl-update`.
 //!
 //! An installed app looks once a day unless the user turned that off: when
 //! it starts, and, since it stays in the tray for weeks, every hour it looks
@@ -8,7 +8,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cw_update::{Check, Release, Version};
+use cl_update::{Check, Release, Version};
 
 use crate::prefs;
 
@@ -70,7 +70,7 @@ impl State {
 
     /// The value of the "Version" row on the settings page.
     pub fn describe(&self) -> String {
-        let current = cw_core::VERSION;
+        let current = cl_core::VERSION;
         match self {
             Self::NotInstalled => {
                 format!("{current}, a development build: only an installed copy updates itself")
@@ -121,7 +121,7 @@ fn due_after(last: Option<u64>, now: u64) -> bool {
 
 /// Ask GitHub, and remember when it answered. Blocking.
 pub fn check() -> Check {
-    let check = cw_update::check(&cw_update::api_base(), cw_core::VERSION);
+    let check = cl_update::check(&cl_update::api_base(), cl_core::VERSION);
     if !matches!(check, Check::Unavailable(_)) {
         prefs::write(CHECKED, &now().to_string());
     }
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn describes_each_state_with_this_version() {
-        let current = cw_core::VERSION;
+        let current = cl_core::VERSION;
         assert_eq!(State::Idle.describe(), current);
         assert!(State::UpToDate.describe().ends_with("the latest version"));
         assert_eq!(

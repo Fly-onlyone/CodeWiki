@@ -30,12 +30,12 @@ const INSTRUCTIONS: &str = "CodeLore serves a maintained wiki and a structural i
 
 /// The server's instructions for the plugin of this launch: the skill is
 /// `using-codelore`, or `using-codewiki` in a session the plugin of before
-/// the rename started (`legacy`, `cw_core::env::legacy_launch`), whose host
+/// the rename started (`legacy`, `cl_core::env::legacy_launch`), whose host
 /// has only that skill.
 pub(crate) fn instructions(legacy: bool) -> String {
     INSTRUCTIONS.replace(
         "using-codelore",
-        &format!("using-{}", cw_core::env::plugin_name(legacy)),
+        &format!("using-{}", cl_core::env::plugin_name(legacy)),
     )
 }
 
@@ -44,7 +44,7 @@ impl ServerHandler for Bridge {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("codelore", env!("CARGO_PKG_VERSION")))
-            .with_instructions(instructions(cw_core::env::legacy_launch()))
+            .with_instructions(instructions(cl_core::env::legacy_launch()))
     }
 
     /// Refuse before the router sees the call, so a closed folder starts no

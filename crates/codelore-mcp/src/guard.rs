@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
-use cw_core::agents_off;
+use cl_core::agents_off;
 use serde_json::{Value, json};
 
 /// Whether a tool call may go ahead.
@@ -21,7 +21,7 @@ pub enum Verdict {
 pub fn session_folders(cwd: &Path, project_dir: Option<&Path>) -> Vec<PathBuf> {
     let mut folders = vec![cwd.to_path_buf()];
     if let Some(dir) = project_dir {
-        folders.push(cw_core::agents_off::normalize(dir, cwd));
+        folders.push(cl_core::agents_off::normalize(dir, cwd));
     }
     folders
 }
@@ -41,7 +41,7 @@ pub fn repo_arg(value: &str, cwd: &Path) -> RepoArg {
     let path = Path::new(value);
     let has_drive = matches!(path.components().next(), Some(Component::Prefix(_)));
     if path.is_absolute() || has_drive || value.starts_with('.') || value.contains(['/', '\\']) {
-        RepoArg::Path(cw_core::agents_off::normalize(path, cwd))
+        RepoArg::Path(cl_core::agents_off::normalize(path, cwd))
     } else {
         RepoArg::IdOrName(value.to_string())
     }
@@ -50,7 +50,7 @@ pub fn repo_arg(value: &str, cwd: &Path) -> RepoArg {
 /// The id or name to look up in `/v1/repos` for a `repo` argument, if any:
 /// an id or name as given, or the last component of a path that is not an
 /// existing folder. The backend falls back to that name when it cannot add
-/// the path (`cw-client`'s `repo_id`), so a missing path can still reach a
+/// the path (`cl-client`'s `repo_id`), so a missing path can still reach a
 /// listed repository. An existing folder needs no lookup.
 pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<String> {
     match arg {
@@ -80,7 +80,7 @@ pub fn named<'a>(listing: &'a Value, name: &str) -> Vec<&'a Value> {
 }
 
 /// The `/v1/repos` entry whose id equals `id_or_name` or whose name equals it
-/// case-insensitively (the rule of `cw-client`'s `repo_id`).
+/// case-insensitively (the rule of `cl-client`'s `repo_id`).
 pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value> {
     listing.as_array()?.iter().find(|r| {
         r["id"] == id_or_name
@@ -129,7 +129,7 @@ fn toplevel(path: &Path) -> Option<PathBuf> {
 
 fn same_folder(a: &Path, b: &Path) -> bool {
     let key = |p: &Path| {
-        cw_core::hook_briefed::folder_key(&p.canonicalize().unwrap_or_else(|_| p.to_path_buf()))
+        cl_core::hook_briefed::folder_key(&p.canonicalize().unwrap_or_else(|_| p.to_path_buf()))
     };
     key(a) == key(b)
 }
@@ -196,7 +196,7 @@ pub fn path_of(listing: &Value, id: &str) -> Option<PathBuf> {
 pub fn direct_path(arg: &RepoArg, cwd: &Path) -> PathBuf {
     match arg {
         RepoArg::Path(path) => path.clone(),
-        RepoArg::IdOrName(word) => cw_core::agents_off::normalize(Path::new(word), cwd),
+        RepoArg::IdOrName(word) => cl_core::agents_off::normalize(Path::new(word), cwd),
     }
 }
 
@@ -225,7 +225,7 @@ pub fn target(arg: &RepoArg, listing: Option<&Value>, cwd: &Path) -> Target {
 /// Refused when the list cannot be read, or when an entry covers a session
 /// folder or lies inside one; the refusal names that entry.
 pub fn verdict(
-    list: &cw_core::Result<Vec<PathBuf>>,
+    list: &cl_core::Result<Vec<PathBuf>>,
     list_file: &Path,
     folders: &[PathBuf],
 ) -> Verdict {
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn a_broken_list_refuses_with_the_file_name() {
-        let list = Err(cw_core::Error::invalid("bad"));
+        let list = Err(cl_core::Error::invalid("bad"));
         let folders = session_folders(&p("D:\\other"), None);
         assert_eq!(
             verdict(&list, &p("D:\\data\\agents-off.json"), &folders),
@@ -377,14 +377,14 @@ mod tests {
         for path in ["D:\\x", "..", "src/x"] {
             assert!(matches!(repo_arg(path, &cwd), RepoArg::Path(_)), "{path}");
         }
-        for name in ["cw-core-9bb4c92c", "clients"] {
+        for name in ["cl-core-9bb4c92c", "clients"] {
             assert_eq!(repo_arg(name, &cwd), RepoArg::IdOrName(name.to_string()));
         }
     }
 
     fn listing() -> Value {
         json!([
-            { "id": "cw-core-9bb4c92c", "name": "Clients", "path": "D:\\work\\clients" },
+            { "id": "cl-core-9bb4c92c", "name": "Clients", "path": "D:\\work\\clients" },
             { "id": "pub-1", "name": "public", "path": "D:\\work\\public" },
         ])
     }
@@ -404,7 +404,7 @@ mod tests {
             let name = lookup_name(&arg, missing).expect(written);
             let path = resolve_id(&listing(), &name).expect(written);
             assert_eq!(
-                cw_core::agents_off::covering(&covered, &path),
+                cl_core::agents_off::covering(&covered, &path),
                 Some(p("D:\\work\\clients")),
                 "{written}"
             );
@@ -423,7 +423,7 @@ mod tests {
         let word = |w: &str| repo_arg(w, &cwd);
         assert_eq!(
             target(&word("clients"), Some(&l), &cwd),
-            Target::Id("cw-core-9bb4c92c".to_string())
+            Target::Id("cl-core-9bb4c92c".to_string())
         );
         assert_eq!(
             target(&word("pub-1"), Some(&l), &cwd),
@@ -465,12 +465,12 @@ mod tests {
         let covered = vec![p("D:\\work\\secret")];
         let arg = repo_arg("secret", &cwd);
         assert_eq!(
-            cw_core::agents_off::covering(&covered, &direct_path(&arg, &cwd)),
+            cl_core::agents_off::covering(&covered, &direct_path(&arg, &cwd)),
             Some(p("D:\\work\\secret"))
         );
         let fine = repo_arg("public", &cwd);
         assert_eq!(
-            cw_core::agents_off::covering(&covered, &direct_path(&fine, &cwd)),
+            cl_core::agents_off::covering(&covered, &direct_path(&fine, &cwd)),
             None
         );
     }
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn the_path_of_an_id_is_matched_by_id_alone() {
         assert_eq!(
-            path_of(&listing(), "cw-core-9bb4c92c"),
+            path_of(&listing(), "cl-core-9bb4c92c"),
             Some(p("D:\\work\\clients"))
         );
         // A name is not an id.

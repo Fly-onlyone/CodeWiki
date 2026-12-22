@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use cw_mermaid::Palette;
+use cl_mermaid::Palette;
 
 /// A diagram is known by the palette it is drawn in, its Mermaid source and
 /// the scale it is drawn at ([`scale_key`]).

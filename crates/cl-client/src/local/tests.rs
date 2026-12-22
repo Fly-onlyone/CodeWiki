@@ -313,7 +313,7 @@ fn a_silent_backend_is_busy_while_its_lock_is_held_and_gone_after() {
     let dir = temp_dir("busy-lock");
     let (url, _) = silent_backend();
     // Another program started it: only its lock says that it runs.
-    let held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let held = cl_core::backend_lock::acquire(&dir).unwrap();
     publish(&dir, &url, None);
     let starts = Mutex::new(Starts::default());
     let mut spawns = 0;
@@ -334,7 +334,7 @@ fn a_silent_backend_is_busy_while_its_lock_is_held_and_gone_after() {
     assert_eq!(backend.presence(), Presence::Gone);
     assert!(!backend.poll_status().unwrap_err().busy);
     // Nothing listens: gone, whatever holds the lock.
-    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let _held = cl_core::backend_lock::acquire(&dir).unwrap();
     let dead = Backend::new(dead_address(), "t".into(), Origin::Local);
     assert_eq!(dead.presence(), Presence::Gone);
     assert!(!dead.poll_status().unwrap_err().busy);
@@ -367,7 +367,7 @@ fn a_silent_backend_whose_process_ended_is_replaced() {
 fn a_held_lock_means_adopting_not_starting() {
     let dir = temp_dir("adopt");
     // Another program's backend holds the lock and has not listened yet.
-    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let _held = cl_core::backend_lock::acquire(&dir).unwrap();
     let url = guarded_backend("t");
     let writer = {
         let (dir, url) = (dir.clone(), url.clone());
@@ -402,13 +402,13 @@ fn a_backend_that_finds_the_lock_held_hands_over_to_the_holder() {
         // Another client's backend took the lock first: the one started
         // here exits at once with the status that says so, and the holder
         // listens a moment later.
-        *holder.lock().unwrap() = Some(cw_core::backend_lock::acquire(&dir).unwrap());
+        *holder.lock().unwrap() = Some(cl_core::backend_lock::acquire(&dir).unwrap());
         let (dir, url) = (dir.clone(), url.clone());
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(500));
             publish(&dir, &url, None);
         });
-        Ok(ended_with(cw_core::backend_lock::HELD_EXIT))
+        Ok(ended_with(cl_core::backend_lock::HELD_EXIT))
     };
     let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
     assert_eq!(backend.url(), url);
@@ -456,7 +456,7 @@ fn a_replacement_stops_the_hung_backend_first() {
 fn a_hung_backend_this_program_did_not_start_is_not_replaced() {
     let dir = temp_dir("not-ours");
     let (silent, heard) = silent_backend();
-    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let _held = cl_core::backend_lock::acquire(&dir).unwrap();
     publish(&dir, &silent, None);
     let hung = Backend::published_in(&dir).unwrap();
     let starts = Mutex::new(Starts::default());
@@ -621,10 +621,10 @@ fn a_backend_never_inherits_the_mark_of_a_program_under_an_old_name() {
     let command = serve_command(Path::new("codelore"), Path::new("data"));
     let removed = command
         .get_envs()
-        .find(|(name, _)| *name == std::ffi::OsStr::new(cw_core::env::LEGACY_ENV));
+        .find(|(name, _)| *name == std::ffi::OsStr::new(cl_core::env::LEGACY_ENV));
     assert_eq!(
         removed,
-        Some((std::ffi::OsStr::new(cw_core::env::LEGACY_ENV), None))
+        Some((std::ffi::OsStr::new(cl_core::env::LEGACY_ENV), None))
     );
     assert_eq!(command.get_args().collect::<Vec<_>>(), ["serve"]);
 }
@@ -635,7 +635,7 @@ fn a_refused_backend_whose_process_holds_the_lock_is_busy_not_gone() {
     let dir = temp_dir("refused-held");
     // Started by another program, not listening (yet, or any more), and
     // its process alive: only the lock says so.
-    let held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let held = cl_core::backend_lock::acquire(&dir).unwrap();
     publish(&dir, &dead_address(), None);
     let backend = Backend::published_in(&dir).unwrap();
     assert_eq!(backend.presence(), Presence::Busy);
@@ -654,8 +654,8 @@ fn a_hung_backend_left_by_an_ended_program_is_ended_by_its_certain_process() {
     // `Child`. It holds the lock and named itself.
     let child = Mutex::new(stand_in(30));
     let pid = child.lock().unwrap().id();
-    let lock = Mutex::new(Some(cw_core::backend_lock::acquire(&dir).unwrap()));
-    let pid_file = dir.join(cw_core::backend_lock::PID_FILE);
+    let lock = Mutex::new(Some(cl_core::backend_lock::acquire(&dir).unwrap()));
+    let pid_file = dir.join(cl_core::backend_lock::PID_FILE);
     publish(&dir, &silent, Some(pid));
     let hung = Backend::published_in(&dir).unwrap();
     let starts = Mutex::new(Starts::default());

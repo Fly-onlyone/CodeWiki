@@ -32,7 +32,7 @@ use crate::win32::{self, Shortcut};
 /// The key whose values Windows runs at sign-in.
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// CodeWiki's notification identity; a development build had its own.
-const LEGACY_IDENTITY: &str = if cw_core::DEV_BUILD {
+const LEGACY_IDENTITY: &str = if cl_core::DEV_BUILD {
     r"Software\Classes\AppUserModelId\CodeWiki.App.Dev"
 } else {
     r"Software\Classes\AppUserModelId\CodeWiki.App"
@@ -66,8 +66,8 @@ impl Places {
         Self {
             run_key: RUN_KEY.into(),
             legacy_identity: LEGACY_IDENTITY.into(),
-            legacy_data_dir: cw_core::paths::legacy_data_dir(),
-            apps_entry: cw_update::APPS_ENTRY.into(),
+            legacy_data_dir: cl_core::paths::legacy_data_dir(),
+            apps_entry: cl_update::APPS_ENTRY.into(),
             start_menu: std::env::var_os("APPDATA")
                 .map(|dir| PathBuf::from(dir).join(r"Microsoft\Windows\Start Menu\Programs")),
         }
@@ -76,7 +76,7 @@ impl Places {
 
 /// Move CodeWiki's entries of the installation in `install`, which this app
 /// runs from. Blocks: the shell's calls may take a moment. Call it once the
-/// recovery of a cut-short update is over (`cw_update::recover_and_clean`):
+/// recovery of a cut-short update is over (`cl_update::recover_and_clean`):
 /// undoing CodeWiki 0.10's swap puts `codelore-app.exe` back in the stage
 /// folder, and entries moved to it then would start nothing while CodeWiki's
 /// are gone. Nothing is moved unless [`program_in_place`].

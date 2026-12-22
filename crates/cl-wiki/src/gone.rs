@@ -10,9 +10,9 @@ use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_vault::proposal::{self, Proposal, ProposalStatus};
-use cw_vault::{Gone, NoteEntry, NoteKind, Registry, VaultMeta, body_hash};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_vault::proposal::{self, Proposal, ProposalStatus};
+use cl_vault::{Gone, NoteEntry, NoteKind, Registry, VaultMeta, body_hash};
 
 use crate::git;
 
@@ -115,7 +115,7 @@ impl<'a> Git<'a> {
         let safe = self.recoverable();
         safe.contains(entry.path.as_str())
             && (entry.illustration.is_none()
-                || safe.contains(cw_illustrate::file_for(&entry.path).as_str()))
+                || safe.contains(cl_illustrate::file_for(&entry.path).as_str()))
     }
 }
 
@@ -366,7 +366,7 @@ pub(crate) fn dangling(
     planned: &HashSet<String>,
 ) -> Vec<String> {
     let mut missing: Vec<String> = Vec::new();
-    for link in cw_vault::Note::parse(text).links {
+    for link in cl_vault::Note::parse(text).links {
         let target = link.target.trim().trim_end_matches(".md");
         let name = target.rsplit('/').next().unwrap_or(target);
         let extension = name.rsplit_once('.').map(|(_, extension)| extension);
@@ -386,7 +386,7 @@ pub(crate) fn dangling(
             Some(_) => return Vec::new(),
             None => {}
         }
-        if planned.contains(&cw_vault::sanitize_name(name).to_lowercase()) {
+        if planned.contains(&cl_vault::sanitize_name(name).to_lowercase()) {
             return Vec::new();
         }
         if !missing.iter().any(|seen| seen == target) {
@@ -447,7 +447,7 @@ pub(crate) fn after_removal(
         let path = note.path.trim_end_matches(".md").to_lowercase();
         removed.insert(path.rsplit('/').next().unwrap_or(&path).to_string());
         removed.insert(path);
-        for link in cw_vault::Note::parse(&note.text).links {
+        for link in cl_vault::Note::parse(&note.text).links {
             let file = if link.target.starts_with(&format!("{ATTACHMENTS}/")) {
                 link.target.clone()
             } else {
@@ -486,20 +486,20 @@ pub(crate) fn after_removal(
             !gone
         };
         let by_hand =
-            entry.origin == cw_vault::Origin::Adopted || body_hash(&text) != entry.body_hash;
+            entry.origin == cl_vault::Origin::Adopted || body_hash(&text) != entry.body_hash;
         let changed = if by_hand {
-            cw_vault::unlink_dead(&text, alive)
+            cl_vault::unlink_dead(&text, alive)
         } else {
             // Rules write their own sections again at the next sync; only
             // the agent's words are changed here.
             let Some(explained) = &entry.explained else {
                 continue;
             };
-            let mut agent = cw_vault::extract(&text, entry.kind, &explained.sections);
+            let mut agent = cl_vault::extract(&text, entry.kind, &explained.sections);
             for section in &mut agent {
-                section.body = cw_vault::unlink_dead(&section.body, alive);
+                section.body = cl_vault::unlink_dead(&section.body, alive);
             }
-            cw_vault::weave(&text, &agent, entry.kind).text
+            cl_vault::weave(&text, &agent, entry.kind).text
         };
         let dead = dead.into_inner();
         if dead.is_empty() || changed == text || (by_hand && !git.holds(entry)) {
@@ -509,7 +509,7 @@ pub(crate) fn after_removal(
         if by_hand {
             // A note CodeLore wrote and its owner edited stays its owner's:
             // the hash on record is still not the text's.
-            if entry.origin == cw_vault::Origin::Adopted {
+            if entry.origin == cl_vault::Origin::Adopted {
                 entry.body_hash = body_hash(&changed);
             }
         } else {
@@ -613,7 +613,7 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -
             continue;
         }
         std::fs::remove_file(&full).map_err(|e| Error::io(&full, e))?;
-        let _ = std::fs::remove_file(vault.join(cw_illustrate::file_for(&entry.path)));
+        let _ = std::fs::remove_file(vault.join(cl_illustrate::file_for(&entry.path)));
         left.push(Left {
             path: entry.path.clone(),
             text,

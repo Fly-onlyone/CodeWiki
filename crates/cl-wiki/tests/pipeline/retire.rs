@@ -76,7 +76,7 @@ fn retire_proposals(vault: &Path) -> Vec<proposal::Proposal> {
     proposal::list(vault)
         .unwrap()
         .into_iter()
-        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .filter(|p| p.kind == cl_vault::ProposalKind::Retire)
         .collect()
 }
 
@@ -97,9 +97,9 @@ fn hand_written_notes_about_deleted_code_wait_in_one_retire_proposal() {
     assert_eq!(
         kept_gone(&report),
         [
-            (MOVED_NOTE, cw_vault::Gone::Uncommitted),
-            (OLD_SERVICE, cw_vault::Gone::Uncommitted),
-            (TEXT_ONLY, cw_vault::Gone::Uncommitted)
+            (MOVED_NOTE, cl_vault::Gone::Uncommitted),
+            (OLD_SERVICE, cl_vault::Gone::Uncommitted),
+            (TEXT_ONLY, cl_vault::Gone::Uncommitted)
         ],
         "{report:?}"
     );
@@ -118,8 +118,8 @@ fn hand_written_notes_about_deleted_code_wait_in_one_retire_proposal() {
     {
         assert_eq!(&read(&vault, note), text, "{note}");
     }
-    assert_eq!(entry_of(r, OLD_SERVICE).gone, Some(cw_vault::Gone::Pending));
-    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cw_vault::Gone::Pending));
+    assert_eq!(entry_of(r, OLD_SERVICE).gone, Some(cl_vault::Gone::Pending));
+    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cl_vault::Gone::Pending));
     assert_eq!(entry_of(r, MIXED).gone, None);
     assert_eq!(entry_of(r, GLOSSARY).gone, None);
     assert_eq!(
@@ -254,7 +254,7 @@ fn a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired() {
     let report = run(r);
     assert!(report.retire.iter().any(|p| p == PLACEHOLDER), "{report:?}");
     assert!(!report.retire.iter().any(|p| p == LIVE_PLACEHOLDER));
-    assert_eq!(entry_of(r, PLACEHOLDER).gone, Some(cw_vault::Gone::Pending));
+    assert_eq!(entry_of(r, PLACEHOLDER).gone, Some(cl_vault::Gone::Pending));
     // Nothing is deleted.
     assert!(vault.join(PLACEHOLDER).exists());
     let pending = retire_proposals(&vault);
@@ -266,7 +266,7 @@ fn a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired() {
     assert!(note.cited.is_empty(), "git never held the file");
     assert_eq!(
         note.inferred,
-        [cw_vault::Inferred {
+        [cl_vault::Inferred {
             path: "frontend/src/store/xxxStore.ts".into(),
             folder: "frontend/src/store".into()
         }]
@@ -301,7 +301,7 @@ fn a_note_whose_links_all_lead_nowhere_waits_to_be_retired() {
     let vault = r.join("obsidian");
     let report = run(r);
     assert_eq!(report.retire, [ONLY_LINKS], "{report:?}");
-    assert_eq!(entry_of(r, ONLY_LINKS).gone, Some(cw_vault::Gone::Pending));
+    assert_eq!(entry_of(r, ONLY_LINKS).gone, Some(cl_vault::Gone::Pending));
     assert!(vault.join(ONLY_LINKS).exists(), "nothing is deleted");
     let pending = retire_proposals(&vault);
     let note = &pending[0].retire[0];
@@ -314,7 +314,7 @@ fn a_note_whose_links_all_lead_nowhere_waits_to_be_retired() {
     let text = proposal::proposed_text(&vault, &pending[0].id).unwrap();
     assert!(text.contains("[[Sidecar Binary]], [[Tauri v2]]"), "{text}");
     // Approving deletes it, as for any note of the proposal.
-    cw_wiki::explanations::approve(r, &pending[0].id).unwrap();
+    cl_wiki::explanations::approve(r, &pending[0].id).unwrap();
     assert!(!vault.join(ONLY_LINKS).exists());
     // The note that linked to a missing note and to a live one stays.
     assert!(vault.join(MIXED_LINKS).exists());
@@ -382,7 +382,7 @@ fn approving_a_retire_proposal_deletes_all_but_the_notes_left_out() {
     run(r);
     let id = retire_proposals(&vault)[0].id.clone();
 
-    let done = cw_wiki::explanations::approve_keeping(r, &id, &[TEXT_ONLY.to_string()]).unwrap();
+    let done = cl_wiki::explanations::approve_keeping(r, &id, &[TEXT_ONLY.to_string()]).unwrap();
     assert_eq!(done.status, ProposalStatus::Approved);
     assert!(!vault.join(OLD_SERVICE).exists());
     assert!(
@@ -393,13 +393,13 @@ fn approving_a_retire_proposal_deletes_all_but_the_notes_left_out() {
     );
     // The one left out stays, as history, and is never proposed again.
     assert!(vault.join(TEXT_ONLY).exists());
-    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cw_vault::Gone::History));
+    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cl_vault::Gone::History));
     let report = run(r);
     assert!(
         report.retire.is_empty() && report.kept_gone.is_empty(),
         "{report:?}"
     );
-    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cw_vault::Gone::History));
+    assert_eq!(entry_of(r, TEXT_ONLY).gone, Some(cl_vault::Gone::History));
     assert_eq!(
         retire_proposals(&vault)
             .iter()
@@ -408,7 +408,7 @@ fn approving_a_retire_proposal_deletes_all_but_the_notes_left_out() {
         0
     );
     // A second decision on it is refused.
-    assert!(cw_wiki::explanations::approve(r, &id).is_err());
+    assert!(cl_wiki::explanations::approve(r, &id).is_err());
 }
 
 /// A sync's, an agent's and a retire proposal wait; one call approves all
@@ -439,8 +439,8 @@ fn approving_what_waits_decides_a_sync_an_agent_and_a_retire_proposal() {
         "",
         "# Agent\n",
         "explained",
-        cw_vault::Offer {
-            explained: cw_vault::Explained {
+        cl_vault::Offer {
+            explained: cl_vault::Explained {
                 sections: vec!["How it works".into()],
                 sources: Vec::new(),
                 commit: None,
@@ -451,10 +451,10 @@ fn approving_what_waits_decides_a_sync_an_agent_and_a_retire_proposal() {
     )
     .unwrap();
     // A hold does not keep it from the approval of everything.
-    cw_wiki::explanations::hold(
+    cl_wiki::explanations::hold(
         r,
         &sync.id,
-        cw_vault::Held::now("auto review (a model)", "cannot check it"),
+        cl_vault::Held::now("auto review (a model)", "cannot check it"),
     )
     .unwrap();
     let waiting = proposal::pending_ids(&vault).unwrap();
@@ -462,7 +462,7 @@ fn approving_what_waits_decides_a_sync_an_agent_and_a_retire_proposal() {
         assert!(waiting.contains(id), "{waiting:?}");
     }
 
-    let done = cw_wiki::explanations::approve_waiting(r, "approve everything");
+    let done = cl_wiki::explanations::approve_waiting(r, "approve everything");
     let mut decided: Vec<&str> = done.iter().map(|d| d.id.as_str()).collect();
     decided.sort_unstable();
     assert_eq!(
@@ -489,7 +489,7 @@ fn approving_what_waits_decides_a_sync_an_agent_and_a_retire_proposal() {
     assert!(!vault.join(OLD_SERVICE).exists());
     assert!(!vault.join(TEXT_ONLY).exists());
     // Nothing waits any more.
-    assert!(cw_wiki::explanations::approve_waiting(r, "approve everything").is_empty());
+    assert!(cl_wiki::explanations::approve_waiting(r, "approve everything").is_empty());
 }
 
 #[test]
@@ -519,9 +519,9 @@ fn a_batch_decision_by_a_reviewer_records_who_decided() {
     .unwrap();
     let by = "auto review (a model)";
     let ids = [first.id.clone()];
-    let done = cw_wiki::explanations::decide_all_by(
+    let done = cl_wiki::explanations::decide_all_by(
         r,
-        cw_wiki::explanations::Decision::Reject,
+        cl_wiki::explanations::Decision::Reject,
         &ids,
         Some(by),
     );
@@ -531,7 +531,7 @@ fn a_batch_decision_by_a_reviewer_records_who_decided() {
     assert_eq!(found.decided_by.as_deref(), Some(by));
     // The plain batch is a person's decision.
     let ids = [second.id.clone()];
-    cw_wiki::explanations::decide_all(r, cw_wiki::explanations::Decision::Approve, &ids);
+    cl_wiki::explanations::decide_all(r, cl_wiki::explanations::Decision::Approve, &ids);
     assert_eq!(proposal::get(&vault, &second.id).unwrap().decided_by, None);
 }
 
@@ -545,11 +545,11 @@ fn rejecting_a_retire_proposal_keeps_every_note_as_history() {
     run(r);
     let id = retire_proposals(&vault)[0].id.clone();
 
-    let done = cw_wiki::explanations::reject(r, &id).unwrap();
+    let done = cl_wiki::explanations::reject(r, &id).unwrap();
     assert_eq!(done.status, ProposalStatus::Rejected);
     for note in [OLD_SERVICE, TEXT_ONLY] {
         assert!(vault.join(note).exists());
-        assert_eq!(entry_of(r, note).gone, Some(cw_vault::Gone::History));
+        assert_eq!(entry_of(r, note).gone, Some(cl_vault::Gone::History));
     }
     let report = run(r);
     assert!(report.retire.is_empty(), "{report:?}");
@@ -569,12 +569,12 @@ fn a_note_changed_after_the_proposal_is_not_deleted_by_it() {
     let edited = read(&vault, OLD_SERVICE) + "\nKeep this thought.\n";
     write(&vault, OLD_SERVICE, &edited);
 
-    cw_wiki::explanations::approve(r, &id).unwrap();
+    cl_wiki::explanations::approve(r, &id).unwrap();
     assert_eq!(read(&vault, OLD_SERVICE), edited);
     assert!(!vault.join(TEXT_ONLY).exists());
     // It is still a note about nothing, but git does not hold it now.
     let report = run(r);
-    assert_eq!(kept_gone(&report), [(OLD_SERVICE, cw_vault::Gone::Unsaved)]);
+    assert_eq!(kept_gone(&report), [(OLD_SERVICE, cl_vault::Gone::Unsaved)]);
 }
 
 #[test]
@@ -661,8 +661,8 @@ fn a_wiki_synced_in_a_linked_worktree_keeps_the_name_of_its_repository() {
             "side",
         ],
     );
-    assert_eq!(cw_wiki::git::repo_name(&root).as_deref(), Some("acme"));
-    assert_eq!(cw_wiki::git::repo_name(&side).as_deref(), Some("acme"));
+    assert_eq!(cl_wiki::git::repo_name(&root).as_deref(), Some("acme"));
+    assert_eq!(cl_wiki::git::repo_name(&side).as_deref(), Some("acme"));
 
     run(&side);
     let home = read(&side.join("obsidian"), "_HOME.md");
@@ -727,7 +727,7 @@ fn a_proposal_that_waits_for_a_note_of_something_gone_cannot_be_approved() {
         proposal::get(&vault, &waiting[0].id).unwrap().status,
         ProposalStatus::Superseded
     );
-    assert!(cw_wiki::explanations::approve(r, &waiting[0].id).is_err());
+    assert!(cl_wiki::explanations::approve(r, &waiting[0].id).is_err());
     assert_eq!(read(&vault, PRICE), edited);
     // Said once: the next run has nothing to overtake.
     assert!(run(r).superseded.is_empty());
@@ -780,7 +780,7 @@ fn links_to_retired_notes_become_plain_words_and_their_attachments_go() {
     write(&vault, DIRTY, &dirty);
     let id = retire_proposals(&vault)[0].id.clone();
 
-    cw_wiki::explanations::approve(r, &id).unwrap();
+    cl_wiki::explanations::approve(r, &id).unwrap();
     assert!(!vault.join(OLD_SERVICE).exists());
 
     // A note of its owner: the link is plain words, the rest is as it was.

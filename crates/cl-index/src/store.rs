@@ -2,10 +2,10 @@
 
 use std::path::Path;
 
-use cw_core::{
+use cl_core::{
     Confidence, Edge, EdgeKind, Error, FileRecord, Language, Result, Symbol, SymbolKind, Visibility,
 };
-use cw_parse::{CrateInfo, ExternalUse, RepoFacts};
+use cl_parse::{CrateInfo, ExternalUse, RepoFacts};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 

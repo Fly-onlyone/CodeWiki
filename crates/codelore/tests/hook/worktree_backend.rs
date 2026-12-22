@@ -228,7 +228,7 @@ fn a_saved_backend_on_this_machine_is_asked() {
     let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let url = stand_in_backend(project.path(), &["src/user.rs"], false);
-    let token = cw_core::secret::protect("t").unwrap();
+    let token = cl_core::secret::protect("t").unwrap();
     std::fs::write(
         data.path().join("remote.json"),
         serde_json::json!({ "url": url, "use": true, "token": { "dpapi": token } }).to_string(),

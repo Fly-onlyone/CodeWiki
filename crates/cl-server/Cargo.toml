@@ -1,5 +1,5 @@
 [package]
-name = "cw-server"
+name = "cl-server"
 description = "HTTP API of the CodeLore backend"
 version.workspace = true
 edition.workspace = true
@@ -11,13 +11,13 @@ workspace = true
 
 [dependencies]
 axum = "0.8.9"
-cw-core = { path = "../cw-core" }
-cw-embed = { path = "../cw-embed" }
-cw-illustrate = { path = "../cw-illustrate" }
-cw-index = { path = "../cw-index" }
-cw-telemetry = { path = "../cw-telemetry" }
-cw-vault = { path = "../cw-vault" }
-cw-wiki = { path = "../cw-wiki" }
+cl-core = { path = "../cl-core" }
+cl-embed = { path = "../cl-embed" }
+cl-illustrate = { path = "../cl-illustrate" }
+cl-index = { path = "../cl-index" }
+cl-telemetry = { path = "../cl-telemetry" }
+cl-vault = { path = "../cl-vault" }
+cl-wiki = { path = "../cl-wiki" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cw_vault::lint::is_line_ref;
+use cl_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx, unit_noun};
 use crate::commands::{self, Label};

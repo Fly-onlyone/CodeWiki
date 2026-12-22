@@ -224,7 +224,7 @@ fn the_queue_tells_about_claimed_notes() {
     let kept = waiting_text(&queue, true);
     let minutes = format!(
         "These notes are kept for you for {} minutes.\n",
-        cw_core::CLAIM_MINUTES
+        cl_core::CLAIM_MINUTES
     );
     assert!(kept.contains(&minutes), "{kept}");
     let none = waiting_text(

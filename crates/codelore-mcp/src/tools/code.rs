@@ -1,6 +1,6 @@
 //! The tools that tell what to know before changing code.
 
-use cw_client::encode;
+use cl_client::encode;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{ErrorData as McpError, tool, tool_router};

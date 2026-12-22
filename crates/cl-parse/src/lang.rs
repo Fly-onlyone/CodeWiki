@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use cw_core::{Language, Symbol, SymbolKind, Visibility};
+use cl_core::{Language, Symbol, SymbolKind, Visibility};
 use tree_sitter::Node;
 
 use crate::gomod::GoModules;

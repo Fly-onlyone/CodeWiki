@@ -5,9 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_core::auto_explain::Count;
-use cw_core::{Result, VAULT_DIR};
-use cw_vault::{VaultMeta, proposal};
+use cl_core::auto_explain::Count;
+use cl_core::{Result, VAULT_DIR};
+use cl_vault::{VaultMeta, proposal};
 
 use crate::git::head_commit;
 
@@ -30,7 +30,7 @@ const HOME_NOTE: &str = "_HOME.md";
 pub fn vault_root(start: &Path) -> Option<PathBuf> {
     start
         .ancestors()
-        .find(|dir| cw_core::vault_meta::exists(&dir.join(VAULT_DIR)))
+        .find(|dir| cl_core::vault_meta::exists(&dir.join(VAULT_DIR)))
         .map(Path::to_path_buf)
 }
 
@@ -40,8 +40,8 @@ const TOOLS_LINE: &str = "The CodeLore MCP tools `get_overview` (architecture an
 
 /// The name of the plugin a briefing names the agents of: CodeLore's, or,
 /// in a session the plugin of before the rename started (`legacy`,
-/// `cw_core::env::legacy_launch`), CodeWiki's, whose agents bear its name.
-pub use cw_core::env::plugin_name;
+/// `cl_core::env::legacy_launch`), CodeWiki's, whose agents bear its name.
+pub use cl_core::env::plugin_name;
 
 /// The plugin agent `agent`, qualified by [`plugin_name`].
 fn plugin_agent(agent: &str, legacy: bool) -> String {
@@ -92,7 +92,7 @@ pub enum Explain {
 /// Whether the waiting-notes line orders a batch: only when auto explaining is
 /// on, the session starts fresh (`startup`, `resume`, `clear`), it is not in
 /// plan mode and not in a linked worktree. `count` is how many notes the user
-/// chose (`cw_core::auto_explain::load_count`).
+/// chose (`cl_core::auto_explain::load_count`).
 pub fn explain_for(
     host: Host,
     auto_on: bool,
@@ -123,18 +123,18 @@ pub enum Review {
 }
 
 /// Whether the briefing orders a review of the waiting proposals: only when
-/// the user chose auto review (`mode`, from `cw_core::proposal_review`), the
+/// the user chose auto review (`mode`, from `cl_core::proposal_review`), the
 /// session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode
 /// and not in a linked worktree, as for [`explain_for`].
 pub fn review_for(
     host: Host,
-    mode: cw_core::proposal_review::Mode,
+    mode: cl_core::proposal_review::Mode,
     source: Option<&str>,
     plan: bool,
     worktree: bool,
 ) -> Review {
     let fresh = matches!(source, Some("startup" | "resume" | "clear"));
-    if mode != cw_core::proposal_review::Mode::Auto || !fresh || plan || worktree {
+    if mode != cl_core::proposal_review::Mode::Auto || !fresh || plan || worktree {
         return Review::Off;
     }
     match host {
@@ -256,13 +256,13 @@ pub struct Briefing {
     /// The commit at `HEAD`, when the briefing orders the agent to bring a
     /// wiki that is behind it up to date: by the order to sync, or by a batch
     /// of notes, whose writers sync first. The hook keeps it
-    /// (`cw_core::hook_head`), so that the hook at the end of a turn does
+    /// (`cl_core::hook_head`), so that the hook at the end of a turn does
     /// not order the same sync again ([`stop`]).
     pub ordered_head: Option<String>,
 }
 
 /// The lines a session started by the plugin installed before the rename
-/// gets after its briefing (`cw_core::env::legacy_launch`): that CodeWiki is
+/// gets after its briefing (`cl_core::env::legacy_launch`): that CodeWiki is
 /// now CodeLore, and how the host brings the renamed plugin. Quoted under a
 /// label that says it is information, as every text of a hook that is no
 /// order of the user's settings.
@@ -294,7 +294,7 @@ pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<St
 /// The line about waiting notes is a fact too, and says so: an agent that
 /// took it as an order would spend its user's allowance on notes at the
 /// start of every session. It becomes an order for the batch the user chose
-/// only when the user turned auto explaining on (`cw_core::auto_explain`), the session
+/// only when the user turned auto explaining on (`cl_core::auto_explain`), the session
 /// starts fresh (startup, resume, clear), is not in plan mode and is not in a
 /// linked worktree; `explain` says which, see [`explain_for`]. The line about
 /// a wiki that is behind the code becomes an order in the same cases, when no
@@ -305,7 +305,7 @@ pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<St
 /// ([`review_for`]), and nothing when none waits.
 ///
 /// `legacy` says that the plugin of before the rename started the session
-/// (`cw_core::env::legacy_launch`): an order then names that plugin's agents
+/// (`cl_core::env::legacy_launch`): an order then names that plugin's agents
 /// ([`plugin_name`]), the only ones its host has.
 pub fn brief(root: &Path, explain: Explain, review: Review, legacy: bool) -> Result<Briefing> {
     brief_for(root, explain, review, false, legacy)
@@ -469,7 +469,7 @@ pub fn is_remote(path: &str) -> bool {
 /// (`own_root`, which has a wiki or not) or that root is the session's own.
 /// Both paths are canonical.
 pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf> {
-    use cw_core::hook_briefed::{folder_key, within};
+    use cl_core::hook_briefed::{folder_key, within};
     if within(place, own_root) {
         return None;
     }
@@ -479,7 +479,7 @@ pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf> {
 
 /// A path as people read it: no `\\?\` prefix.
 fn shown(path: &Path) -> String {
-    cw_core::paths::strip_verbatim(path)
+    cl_core::paths::strip_verbatim(path)
         .to_string_lossy()
         .into_owned()
 }
@@ -564,7 +564,7 @@ fn stop_reason(at: Option<&str>, head: &str, count: Count, legacy: bool) -> Stri
 
 /// What the hook at the end of an agent's turn does in the repository at
 /// `root`: order a sync when the wiki is behind `HEAD`, once for each commit.
-/// `seen` is the commit a hook judged last (`cw_core::hook_head`), and
+/// `seen` is the commit a hook judged last (`cl_core::hook_head`), and
 /// `count` how many notes the user lets a session explain.
 ///
 /// A commit made in the session is the moment the wiki falls behind, and

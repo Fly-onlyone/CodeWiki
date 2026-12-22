@@ -388,7 +388,7 @@ fn fixture() -> tempfile::TempDir {
 #[test]
 fn the_view_finds_actions_called_workflows_and_dependabot() {
     let dir = fixture();
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     let view = WorkflowView::new(&facts);
     let paths: Vec<&str> = view.workflows.iter().map(|w| w.path).collect();
     assert_eq!(
@@ -426,7 +426,7 @@ fn a_working_directory_is_where_the_commands_of_a_step_start() {
             "on: push\ndefaults:\n  run:\n    working-directory: web\njobs:\n  top:\n    steps:\n      - run: npm test\n  own:\n    defaults:\n      run:\n        working-directory: crates/core\n    steps:\n      - run: cargo test\n      - run: npm test\n        working-directory: web\n      - run: make\n        working-directory: ${{ github.workspace }}/web\n      - run: cd ../cli && cargo build\n  moved:\n    steps:\n      - run: cd .. && cd crates/cli && make\n        working-directory: web\n",
         )],
     );
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     let metrics = crate::analyze(&facts);
     let repo = Repo::at(dir.path(), &facts, &metrics);
     let view = WorkflowView::new(&facts);
@@ -470,7 +470,7 @@ fn a_working_directory_is_where_the_commands_of_a_step_start() {
 #[test]
 fn a_command_points_at_units_and_files() {
     let dir = fixture();
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
     let metrics = crate::analyze(&facts);
     let repo = Repo::at(dir.path(), &facts, &metrics);
     let view = WorkflowView::new(&facts);

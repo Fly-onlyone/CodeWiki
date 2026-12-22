@@ -4,10 +4,10 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::process::ExitCode;
 
-use cw_core::backend_lock;
-use cw_core::settings::Resolved;
-use cw_core::{Error, Result};
-use cw_server::ServerConfig;
+use cl_core::backend_lock;
+use cl_core::settings::Resolved;
+use cl_core::{Error, Result};
+use cl_server::ServerConfig;
 use serde_json::json;
 
 /// Environment variable carrying a fixed access token (used in Docker).
@@ -59,12 +59,12 @@ fn withdraw(data_dir: &Path) {
 }
 
 /// Take the lock that keeps one backend to the data directory
-/// (`cw_core::backend_lock`), before anything of the backend runs: before it
+/// (`cl_core::backend_lock`), before anything of the backend runs: before it
 /// tidies the settings, before it binds. The backend holds it for as long as
 /// it runs. When another backend holds it, say so and give the status its
 /// client knows ([`backend_lock::HELD_EXIT`]): the client then uses that one.
 pub fn lock() -> std::result::Result<backend_lock::Lock, ExitCode> {
-    let data_dir = cw_core::paths::data_dir();
+    let data_dir = cl_core::paths::data_dir();
     lock_in(&data_dir).map_err(|refused| match refused {
         backend_lock::Refused::Held => {
             let message = format!(
@@ -96,15 +96,15 @@ struct Named {
 impl Named {
     fn from_env(env: impl Fn(&str) -> Option<String>) -> Self {
         Self {
-            token: cw_core::env::var_with("TOKEN", &env),
-            webhook_secret: cw_core::env::var_with("WEBHOOK_SECRET", &env),
+            token: cl_core::env::var_with("TOKEN", &env),
+            webhook_secret: cl_core::env::var_with("WEBHOOK_SECRET", &env),
         }
     }
 }
 
 pub fn run(host: IpAddr, port: u16) -> Result<()> {
-    let data_dir = cw_core::paths::data_dir();
-    let named = Named::from_env(cw_core::settings::process_env);
+    let data_dir = cl_core::paths::data_dir();
+    let named = Named::from_env(cl_core::settings::process_env);
     let token = match named.token {
         Some(token) => token,
         // Listening beyond this machine with a token nobody chose would leave
@@ -122,13 +122,13 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         webhook_secret: named.webhook_secret,
         // Only a client on this machine may change the settings.
         settings_writable: host.is_loopback(),
-        env: cw_core::settings::process_env,
-        host: cw_server::Host::default(),
+        env: cl_core::settings::process_env,
+        host: cl_server::Host::default(),
     };
     // The AI writer CodeLore once called itself is gone. Its settings, an
     // API key among them, leave the file; a variable still set for it gets
     // a line in the log, since whoever set it expects an effect.
-    match cw_core::settings::drop_retired(&data_dir) {
+    match cl_core::settings::drop_retired(&data_dir) {
         Ok(true) => log::info!(
             "removed the settings of the built-in AI writer from settings.json: a coding agent writes the notes now"
         ),
@@ -137,7 +137,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
     }
     // The built-in embedding model is gone too: a saved choice of it moves to
     // `local`, and its downloaded models are deleted.
-    match cw_core::settings::retire_builtin(&data_dir) {
+    match cl_core::settings::retire_builtin(&data_dir) {
         Ok(done) => {
             if done.provider {
                 log::info!("moved the removed built-in embedder to local");
@@ -148,7 +148,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         }
         Err(e) => log::warn!("could not move off the removed built-in embedder: {e}"),
     }
-    for variable in cw_core::settings::retired_in_use(cw_core::settings::process_env) {
+    for variable in cl_core::settings::retired_in_use(cl_core::settings::process_env) {
         log::warn!(
             "{variable} is set, but CodeLore no longer reads it; the variable has no effect"
         );
@@ -156,7 +156,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
     // The settings in effect, so that the first line of the log names the
     // embedder the backend really uses.
     let settings = Resolved::load(&data_dir);
-    cw_wiki::semantic::configure(&settings);
+    cl_wiki::semantic::configure(&settings);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -165,7 +165,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         let shutdown = async {
             let _ = tokio::signal::ctrl_c().await;
         };
-        cw_server::serve(
+        cl_server::serve(
             config,
             SocketAddr::new(host, port),
             |bound| {
@@ -173,7 +173,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
                 log::info!(
                     "codelore backend listening on http://{bound}; data in {}; embedder: {}",
                     data_dir.display(),
-                    cw_wiki::semantic::embedder().map_or("none".into(), |e| e.name())
+                    cl_wiki::semantic::embedder().map_or("none".into(), |e| e.name())
                 );
                 Ok(())
             },
@@ -195,7 +195,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{Named, lock_in, names_process};
-    use cw_core::backend_lock::Refused;
+    use cl_core::backend_lock::Refused;
 
     #[test]
     fn the_token_and_the_webhook_secret_are_read_under_both_names() {

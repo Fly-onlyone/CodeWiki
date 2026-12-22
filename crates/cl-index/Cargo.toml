@@ -1,5 +1,5 @@
 [package]
-name = "cw-index"
+name = "cl-index"
 description = "SQLite index: files, symbols, edges, metrics and full-text search for CodeLore"
 version.workspace = true
 edition.workspace = true
@@ -10,8 +10,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cw-core = { path = "../cw-core" }
-cw-parse = { path = "../cw-parse" }
+cl-core = { path = "../cl-core" }
+cl-parse = { path = "../cl-parse" }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"

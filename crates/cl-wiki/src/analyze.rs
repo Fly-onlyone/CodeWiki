@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use cw_core::EdgeKind;
-use cw_graph::{
+use cl_core::EdgeKind;
+use cl_graph::{
     Graph, LayoutOptions, betweenness, force_layout, louvain, pagerank,
     strongly_connected_components,
 };
-use cw_index::NodeMetrics;
-use cw_parse::RepoFacts;
+use cl_index::NodeMetrics;
+use cl_parse::RepoFacts;
 
 /// Edge kinds that express "depends on" between symbols.
 pub const DEPENDENCY_KINDS: [EdgeKind; 3] =

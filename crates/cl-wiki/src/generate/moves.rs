@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use cw_core::Result;
-use cw_vault::{NoteKind, Origin, VaultMeta, body_hash};
+use cl_core::Result;
+use cl_vault::{NoteKind, Origin, VaultMeta, body_hash};
 
 use super::adopt::{planned_path, read_optional};
 use super::{CARRIED, Moved, Report};
@@ -158,9 +158,9 @@ impl Places {
         let old_path = entry.path.clone();
         self.renames.push((old_path.clone(), new_path.clone()));
         if entry.illustration.is_some() {
-            let pictures = cw_illustrate::file_for(&new_path);
+            let pictures = cl_illustrate::file_for(&new_path);
             self.renames
-                .push((cw_illustrate::file_for(&old_path), pictures.clone()));
+                .push((cl_illustrate::file_for(&old_path), pictures.clone()));
             entry.illustration = Some(pictures);
         }
         self.occupied.insert(new_path.to_lowercase());
@@ -196,7 +196,7 @@ fn file_stem_lower(path: &str) -> String {
 /// segment), or when neither name is free: it then keeps its own, which is
 /// unique.
 fn requalified(own_path: &str, title: &str, dir: &str, names: &HashSet<String>) -> Option<String> {
-    let base = cw_vault::sanitize_name(title);
+    let base = cl_vault::sanitize_name(title);
     let own = file_stem_lower(own_path);
     let qualifier = dir.rsplit('/').next().unwrap_or("");
     let old_qualifier = own
@@ -363,8 +363,8 @@ pub(super) fn carry_moves(
             if new_path != old_path {
                 renames.push((old_path.clone(), new_path.clone()));
                 if entry.illustration.is_some() {
-                    let pictures = cw_illustrate::file_for(&new_path);
-                    renames.push((cw_illustrate::file_for(&old_path), pictures.clone()));
+                    let pictures = cl_illustrate::file_for(&new_path);
+                    renames.push((cl_illustrate::file_for(&old_path), pictures.clone()));
                     entry.illustration = Some(pictures);
                 }
                 occupied.insert(new_path.to_lowercase());

@@ -2,17 +2,17 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_core::Result;
-use cw_vault::VaultMeta;
-use cw_wiki::service;
+use cl_core::Result;
+use cl_vault::VaultMeta;
+use cl_wiki::service;
 
 use super::print_json;
 
 pub(super) fn tests(root: &Path, vault: &Path, json: bool) -> Result<()> {
     let index = service::open_index(root)?;
-    let mut map = cw_wiki::testmap::test_map(root, &index)?;
+    let mut map = cl_wiki::testmap::test_map(root, &index)?;
     if let Ok(meta) = VaultMeta::load(vault) {
-        cw_wiki::suites::name_notes(&meta, &mut map.test_files, &mut []);
+        cl_wiki::suites::name_notes(&meta, &mut map.test_files, &mut []);
     }
     if json {
         return print_json(serde_json::to_string_pretty(&map));
@@ -54,13 +54,13 @@ pub(super) fn impacted_tests(
 ) -> Result<()> {
     let index = service::open_index(root)?;
     let changed = if files.is_empty() {
-        cw_wiki::gitintel::working_tree_changes(root)
+        cl_wiki::gitintel::working_tree_changes(root)
     } else {
         files
     };
-    let mut impact = cw_wiki::testmap::impacted_tests(root, &index, &changed)?;
+    let mut impact = cl_wiki::testmap::impacted_tests(root, &index, &changed)?;
     if let Ok(meta) = VaultMeta::load(vault) {
-        cw_wiki::suites::name_notes(&meta, &mut [], &mut impact.test_files);
+        cl_wiki::suites::name_notes(&meta, &mut [], &mut impact.test_files);
     }
     if json {
         return print_json(serde_json::to_string_pretty(&impact));
@@ -104,26 +104,26 @@ pub(super) fn coverage(
         Some(path) => {
             // A path is relative to where the command runs, not to `--repo`.
             let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
-            Some(cw_wiki::coverage::import(root, &index, Some(&path))?)
+            Some(cl_wiki::coverage::import(root, &index, Some(&path))?)
         }
-        None => match cw_wiki::coverage::import(root, &index, None) {
+        None => match cl_wiki::coverage::import(root, &index, None) {
             Ok(data) => Some(data),
-            Err(cw_core::Error::NotFound(_)) => None,
+            Err(cl_core::Error::NotFound(_)) => None,
             Err(e) => return Err(e),
         },
     };
     let data = match fresh {
         Some(data) => {
-            cw_wiki::coverage::save(&index, &data)?;
+            cl_wiki::coverage::save(&index, &data)?;
             data
         }
-        None => cw_wiki::coverage::load(&index)?.ok_or_else(|| {
-            cw_core::Error::not_found(
+        None => cl_wiki::coverage::load(&index)?.ok_or_else(|| {
+            cl_core::Error::not_found(
                 "no coverage report; pass --report <lcov.info or cobertura.xml>",
             )
         })?,
     };
-    let summary = cw_wiki::coverage::report(&index, &data, limit)?;
+    let summary = cl_wiki::coverage::report(&index, &data, limit)?;
     if json {
         return print_json(serde_json::to_string_pretty(&summary));
     }

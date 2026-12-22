@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cw_core::{Error, Result, sha256_hex};
+use cl_core::{Error, Result, sha256_hex};
 use serde::{Deserialize, Serialize};
 use similar::TextDiff;
 
@@ -142,7 +142,7 @@ impl Held {
         Self {
             by: by.into(),
             reason: reason.into(),
-            at: cw_core::logs::timestamp(std::time::SystemTime::now()),
+            at: cl_core::logs::timestamp(std::time::SystemTime::now()),
         }
     }
 }
@@ -509,7 +509,7 @@ pub fn pictures_text(vault: &Path, id: &str) -> Result<String> {
 /// Extension of the file that holds a proposal's pictures.
 const PICTURES: &str = "openui";
 
-/// File-name-safe form of a note id such as `type:cw_core::Error`.
+/// File-name-safe form of a note id such as `type:cl_core::Error`.
 fn slug(note_id: &str) -> String {
     note_id
         .chars()

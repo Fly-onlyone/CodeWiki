@@ -337,7 +337,7 @@ pub fn no_coverage_page() -> Doc {
         "CodeLore reads line coverage from an LCOV or Cobertura XML report that a test run writes. Save one at one of these places, then open Coverage again:",
     );
     doc.push(Block::List {
-        items: cw_core::COVERAGE_REPORTS
+        items: cl_core::COVERAGE_REPORTS
             .iter()
             .map(|place| vec![code(*place)])
             .collect(),
@@ -944,7 +944,7 @@ mod tests {
         let words = page.words();
         assert!(words.contains("This repository has no coverage report yet."));
         // Every place the backend looks is listed, as the backend names it.
-        for place in cw_core::COVERAGE_REPORTS {
+        for place in cl_core::COVERAGE_REPORTS {
             assert!(words.contains(place), "{place}");
         }
         assert!(words.contains("codelore coverage --report <file>"));

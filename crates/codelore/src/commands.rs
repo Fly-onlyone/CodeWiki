@@ -11,13 +11,13 @@ mod update;
 mod vault;
 mod workspace;
 
-use cw_core::{Result, VAULT_DIR};
+use cl_core::{Result, VAULT_DIR};
 
 use crate::{Cli, Command, serve};
 
 /// Print a result encoded with `serde_json::to_string_pretty`.
 fn print_json(encoded: serde_json::Result<String>) -> Result<()> {
-    let text = encoded.map_err(|e| cw_core::Error::external("encoding the result", e))?;
+    let text = encoded.map_err(|e| cl_core::Error::external("encoding the result", e))?;
     println!("{text}");
     Ok(())
 }
@@ -33,15 +33,15 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
     let root = cli
         .repo
         .canonicalize()
-        .map_err(|e| cw_core::Error::io(&cli.repo, e))?;
+        .map_err(|e| cl_core::Error::io(&cli.repo, e))?;
     let root = root.as_path();
     let vault = root.join(VAULT_DIR);
     let vault = vault.as_path();
     let json = cli.json;
     // The settings the backend keeps apply here too, under the environment:
     // an embedder chosen in the app is the one this program uses.
-    let settings = cw_core::settings::Resolved::load(&cw_core::paths::data_dir());
-    cw_wiki::semantic::configure(&settings);
+    let settings = cl_core::settings::Resolved::load(&cl_core::paths::data_dir());
+    cl_wiki::semantic::configure(&settings);
     match cli.command {
         Command::Init | Command::Update => update::run(root, json),
         Command::Reindex => index::reindex(root),

@@ -5,30 +5,30 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore-app/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore-mcp/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-client/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-core/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-graph/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-illustrate/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-index/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-mermaid/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-parse/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-server/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-server/tests" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-vault/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-wiki/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-wiki/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-client/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-core/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-graph/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-illustrate/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-index/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-mermaid/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-parse/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-server/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-server/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-vault/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-wiki/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-wiki/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/openui-lang/examples" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/openui-lang/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore/tests" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-embed/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-embed/tests" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-update/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-telemetry/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-client/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-embed/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-embed/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-update/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-telemetry/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-client/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore-mcp/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/tests" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-mermaid/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cl-mermaid/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

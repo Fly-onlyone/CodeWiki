@@ -6,7 +6,7 @@ use std::path::Path;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use cw_server::{Host, ServerConfig, router};
+use cl_server::{Host, ServerConfig, router};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -24,7 +24,7 @@ fn no_env(_: &str) -> Option<String> {
 /// holds what the machine's environment names, and the updates of a test
 /// would call that server. Every harness calls this before its router runs.
 fn no_model_server() {
-    cw_wiki::semantic::configure(&cw_core::settings::Resolved::from_parts(
+    cl_wiki::semantic::configure(&cl_core::settings::Resolved::from_parts(
         &Default::default(),
         no_env,
     ));
@@ -146,14 +146,14 @@ impl Harness {
         client: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
-        let client = client.map(|client| (cw_core::CLIENT_HEADER, client));
+        let client = client.map(|client| (cl_core::CLIENT_HEADER, client));
         self.call_named(method, uri, token, client, body).await
     }
 
     /// A call with the token, from an MCP bridge of CodeWiki, which names
     /// itself in the header of the old name.
     async fn call_as_legacy_bridge(&self, uri: &str) -> StatusCode {
-        let client = Some(("x-codewiki-client", cw_core::MCP_CLIENT));
+        let client = Some(("x-codewiki-client", cl_core::MCP_CLIENT));
         self.call_named("GET", uri, Some(TOKEN), client, None)
             .await
             .0

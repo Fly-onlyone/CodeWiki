@@ -36,7 +36,7 @@ Question: can a Rust parser match the reference parser, and can the result be dr
   python spikes/s3-openui/compare.py ref.json rust.json spikes/s3-openui/corpus.txt
   ```
 - Known difference, by design: the reference marks only custom `@Name()` calls with `fn`; the Rust AST records the `@` prefix on every function call. The comparison ignores that flag.
-- The published specification has no formal grammar, no precedence table and no standard component library, so behavior follows the reference implementation and the component set is CodeWiki's own (`crates/cw-illustrate`, 18 components).
+- The published specification has no formal grammar, no precedence table and no standard component library, so behavior follows the reference implementation and the component set is CodeWiki's own (`crates/cl-illustrate`, 18 components).
 - Renderer: `crates/codewiki-app/src/illustration.rs` draws every library component with GPUI elements. Checked by eye on a showcase: card, header, text, stat tiles, badges with tones, divider, steps, tabs, table, bar chart, pie shares, stack and grid all render.
 - Limits: `LineChart` is drawn with bars; `PieChart` is drawn as proportional shares, not a circle; tabs show all panels stacked because illustrations are static. Queries, mutations and actions are rejected with a warning.
 
@@ -44,7 +44,7 @@ Question: can a Rust parser match the reference parser, and can the result be dr
 
 Question: can GPUI draw and pan a 50,000-node graph at 60 fps?
 
-Layout for the graph is computed in the backend (`cw-graph`, ForceAtlas2 with Barnes-Hut) and served by `GET /v1/repos/{id}/graph`. Measured on 2026-11-12 with a release build and `CODEWIKI_GRAPH_STRESS`, redrawing every frame in a 1500x950 window.
+Layout for the graph is computed in the backend (`cl-graph`, ForceAtlas2 with Barnes-Hut) and served by `GET /v1/repos/{id}/graph`. Measured on 2026-11-12 with a release build and `CODEWIKI_GRAPH_STRESS`, redrawing every frame in a 1500x950 window.
 
 | Case | Paint | Frame |
 |---|---|---|

@@ -17,10 +17,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_illustrate::Picture;
-use cw_vault::proposal::{self, ProposalKind};
-use cw_vault::{Explained, NoteEntry, NoteKind, Origin, TESTS_SECTION, VaultMeta, body_hash};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_illustrate::Picture;
+use cl_vault::proposal::{self, ProposalKind};
+use cl_vault::{Explained, NoteEntry, NoteKind, Origin, TESTS_SECTION, VaultMeta, body_hash};
 use serde::{Deserialize, Serialize};
 
 use crate::generate::{CHANGED, GONE, changed_sources, file_hash, hash_holds};
@@ -388,8 +388,8 @@ fn changed_since_sync(root: &Path, entry: &NoteEntry) -> Vec<String> {
 }
 
 fn pictures_of(vault: &Path, entry: &NoteEntry) -> Vec<Picture> {
-    std::fs::read_to_string(vault.join(cw_illustrate::file_for(&entry.path)))
-        .map(|file| cw_illustrate::parse_pictures(&file))
+    std::fs::read_to_string(vault.join(cl_illustrate::file_for(&entry.path)))
+        .map(|file| cl_illustrate::parse_pictures(&file))
         .unwrap_or_default()
 }
 
@@ -411,7 +411,7 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
     }
     let text = note_text(&vault, entry)?
         .ok_or_else(|| Error::not_found(format!("the file of note '{}'", entry.path)))?;
-    let (_, sections) = cw_vault::note::split(&text);
+    let (_, sections) = cl_vault::note::split(&text);
     let by_agent: &[String] = entry
         .explained
         .as_ref()
@@ -427,7 +427,7 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
                 .map(|s| s.body.as_str());
             // Read through `extract`, which leaves the rules' code blocks
             // out of a section that holds both.
-            let own = cw_vault::extract(&text, entry.kind, &[heading.to_string()]);
+            let own = cl_vault::extract(&text, entry.kind, &[heading.to_string()]);
             Yours {
                 heading: heading.to_string(),
                 text: own.first().map(|s| s.body.clone()).unwrap_or_default(),
@@ -490,8 +490,8 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
         sync_first: !changed_since_sync(root, entry).is_empty(),
         limits: Limits {
             section_words: MAX_SECTION_WORDS,
-            pictures: cw_illustrate::limits(),
-            components: cw_illustrate::library().signatures(),
+            pictures: cl_illustrate::limits(),
+            components: cl_illustrate::library().signatures(),
         },
         text,
     })
@@ -663,7 +663,7 @@ fn record(
     pictures_file: &str,
 ) -> Result<()> {
     let vault = root.join(VAULT_DIR);
-    let relative = cw_illustrate::file_for(&entry.path);
+    let relative = cl_illustrate::file_for(&entry.path);
     let full = vault.join(&relative);
     if pictures_file.trim().is_empty() {
         match std::fs::remove_file(&full) {

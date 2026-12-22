@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use cw_core::proposal_review::{self, Mode};
+use cl_core::proposal_review::{self, Mode};
 
 /// The folders the programs of a test keep their data in, in place of the
 /// machine's: a program renames CodeWiki's folders when it starts.
@@ -20,7 +20,7 @@ const NOTE: &str = "obsidian/01-Core/demo/Math Module.md";
 /// Run the binary on the repository `repo` against its own data folder `data`.
 fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    cw_core::env::remove_own_in(
+    cl_core::env::remove_own_in(
         &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
         Path::new(ROOTS),
     )
@@ -137,7 +137,7 @@ fn approve_everything_approves_what_an_update_queues() {
         listed.contains("Approved") && !listed.contains("Pending"),
         "{listed}"
     );
-    let proposals = cw_vault::proposal::list(&r.join("obsidian")).unwrap();
+    let proposals = cl_vault::proposal::list(&r.join("obsidian")).unwrap();
     assert_eq!(
         proposals[0].decided_by.as_deref(),
         Some("approve everything")
@@ -214,10 +214,10 @@ fn approving_a_retire_proposal_deletes_its_notes_except_those_kept() {
     let repo = repository_with_a_retire_proposal(data.path());
     let r = repo.path();
     let vault = r.join("obsidian");
-    let pending: Vec<_> = cw_vault::proposal::list(&vault)
+    let pending: Vec<_> = cl_vault::proposal::list(&vault)
         .unwrap()
         .into_iter()
-        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .filter(|p| p.kind == cl_vault::ProposalKind::Retire)
         .collect();
     assert_eq!(pending.len(), 1, "{pending:?}");
     let id = pending[0].id.clone();
@@ -232,8 +232,8 @@ fn approving_a_retire_proposal_deletes_its_notes_except_those_kept() {
         "the note not kept is deleted"
     );
     assert!(vault.join(TEXT_ONLY).exists(), "the kept note stays");
-    let done = cw_vault::proposal::get(&vault, &id).unwrap();
-    assert_eq!(done.status, cw_vault::ProposalStatus::Approved);
+    let done = cl_vault::proposal::get(&vault, &id).unwrap();
+    assert_eq!(done.status, cl_vault::ProposalStatus::Approved);
 }
 
 #[test]

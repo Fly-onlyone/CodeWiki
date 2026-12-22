@@ -232,19 +232,19 @@ fn overview_of(repo: &str) -> Parameters<RepoParam> {
 }
 
 fn repo_refusal() -> String {
-    cw_core::agents_off::repo_refusal().to_string()
+    cl_core::agents_off::repo_refusal().to_string()
 }
 
 /// A fresh folder holding `data`, `closed` and `open`; `closed` is on the
 /// list.
 fn scene(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-    let root = std::env::temp_dir().join(format!("cw-mcp-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("cl-mcp-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (data, closed, open) = (root.join("data"), root.join("closed"), root.join("open"));
     for dir in [&data, &closed, &open] {
         std::fs::create_dir_all(dir).unwrap();
     }
-    cw_core::agents_off::add(&data, &closed).unwrap();
+    cl_core::agents_off::add(&data, &closed).unwrap();
     (root, data, closed, open)
 }
 
@@ -277,7 +277,7 @@ fn close_it(bridge: &Bridge, repo: Option<&str>) -> String {
 
 /// A fresh folder in no scene, so that no listed folder holds it.
 fn outside(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("cw-mcp-outside-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("cl-mcp-outside-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

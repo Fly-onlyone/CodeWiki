@@ -46,7 +46,7 @@ pub struct Backend {
 
 /// Whether the backend's answer to a request says that the wiki has no note
 /// of the name asked for, or that the note's file is gone: both start with
-/// the same words (`cw_wiki::query`).
+/// the same words (`cl_wiki::query`).
 pub fn is_no_such_note(message: &str) -> bool {
     message.contains("not found: note '")
 }
@@ -249,11 +249,11 @@ pub fn state_text(
 
 /// The tooltip of the tray icon: `CodeLore - <repo> - <state> - MCP: <mcp>`,
 /// at most [`TOOLTIP_UNITS`] long, with `CodeLore Dev` in a development
-/// build ([`cw_core::APP_NAME`]). The repository's name comes first and is
+/// build ([`cl_core::APP_NAME`]). The repository's name comes first and is
 /// what gets shortened when the whole does not fit, so that the state and
 /// the MCP status stay readable.
 pub fn tooltip(repo: Option<&str>, state: &str, mcp: &str) -> String {
-    let app = cw_core::APP_NAME;
+    let app = cl_core::APP_NAME;
     let tail = format!("{state} - MCP: {mcp}");
     let whole = |repo: &str| format!("{app} - {repo} - {tail}");
     let Some(repo) = repo else {
@@ -563,7 +563,7 @@ mod tests {
 
     #[test]
     fn the_tooltip_names_repository_state_and_mcp() {
-        let app = cw_core::APP_NAME;
+        let app = cl_core::APP_NAME;
         assert_eq!(
             tooltip(Some("CodeLore"), "Updating wiki", "active"),
             format!("{app} - CodeLore - Updating wiki - MCP: active")
@@ -579,7 +579,7 @@ mod tests {
         let long = "r".repeat(200);
         let tip = tooltip(Some(&long), "Updating wiki", "idle (last call 12 min ago)");
         assert_eq!(tip.encode_utf16().count(), TOOLTIP_UNITS);
-        let app = cw_core::APP_NAME;
+        let app = cl_core::APP_NAME;
         assert!(tip.starts_with(&format!("{app} - rrrr")));
         assert!(tip.ends_with("… - Updating wiki - MCP: idle (last call 12 min ago)"));
         // One unit over is enough to shorten.

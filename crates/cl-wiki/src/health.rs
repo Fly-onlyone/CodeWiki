@@ -7,11 +7,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{Confidence, Edge, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
-use cw_index::Index;
-use cw_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
-use cw_vault::lifecycle::{self, NoteState};
-use cw_vault::{Gone, Note, VaultMeta};
+use cl_core::{Confidence, Edge, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
+use cl_index::Index;
+use cl_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
+use cl_vault::lifecycle::{self, NoteState};
+use cl_vault::{Gone, Note, VaultMeta};
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::DEPENDENCY_KINDS;
@@ -136,8 +136,8 @@ fn is_go_api(symbol: &Symbol, by_name: &HashMap<&str, &Symbol>) -> bool {
 /// the repository may call. `DllMain` and the other entry points a loader
 /// calls are never dead either.
 fn is_c_api(symbol: &Symbol) -> bool {
-    cw_core::Language::from_path(&symbol.file).is_c_family()
-        && ((symbol.visibility == Visibility::Public && cw_parse::is_c_header(&symbol.file))
+    cl_core::Language::from_path(&symbol.file).is_c_family()
+        && ((symbol.visibility == Visibility::Public && cl_parse::is_c_header(&symbol.file))
             || matches!(
                 symbol.name.as_str(),
                 "wmain" | "WinMain" | "wWinMain" | "DllMain"
@@ -179,7 +179,7 @@ fn shared_method_names(symbols: &[Symbol]) -> HashSet<(&str, &str)> {
     let mut count: HashMap<(&str, &str), usize> = HashMap::new();
     for symbol in symbols.iter().filter(|s| {
         s.kind == SymbolKind::Method
-            && cw_core::Language::from_path(&s.file) == cw_core::Language::Rust
+            && cl_core::Language::from_path(&s.file) == cl_core::Language::Rust
     }) {
         let krate = symbol.qualified.split("::").next().unwrap_or("");
         *count.entry((krate, symbol.name.as_str())).or_default() += 1;
@@ -216,7 +216,7 @@ fn unused_because(symbol: &Symbol, shared_name: bool) -> (Certainty, String) {
                 wiring[0]
             ),
         )
-    } else if cw_core::Language::from_path(&symbol.file) != cw_core::Language::Rust {
+    } else if cl_core::Language::from_path(&symbol.file) != cl_core::Language::Rust {
         // Python, TypeScript, JavaScript, Java, Kotlin, C# and Go reach code through
         // reflection, decorators, frameworks and duck typing that a
         // static index cannot follow.
@@ -405,7 +405,7 @@ fn repo_path(span: &str) -> Option<&str> {
         .then_some(path)
 }
 
-/// Does a backticked span look like a repo path (`src/a.rs`, `crates/cw-core/`)?
+/// Does a backticked span look like a repo path (`src/a.rs`, `crates/cl-core/`)?
 fn looks_like_path(span: &str) -> bool {
     let span = span.trim();
     span.contains('/')
@@ -417,7 +417,7 @@ fn looks_like_path(span: &str) -> bool {
 }
 
 /// Every folder that holds one of `files`, at any depth.
-fn folders_of(files: &[cw_core::FileRecord]) -> HashSet<&str> {
+fn folders_of(files: &[cl_core::FileRecord]) -> HashSet<&str> {
     files
         .iter()
         .flat_map(|f| {
@@ -573,7 +573,7 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
     }
     drift.sort_by(|a, b| a.note.cmp(&b.note).then(a.detail.cmp(&b.detail)));
 
-    let mut sources: Vec<&cw_core::FileRecord> = files
+    let mut sources: Vec<&cl_core::FileRecord> = files
         .iter()
         .filter(|f| f.language.has_symbol_support())
         .filter(|f| {
@@ -1014,11 +1014,11 @@ mod tests {
 
     #[test]
     fn recognises_repo_paths_in_backticks() {
-        for yes in ["src/lib.rs", "crates/cw-core/", "a/b"] {
+        for yes in ["src/lib.rs", "crates/cl-core/", "a/b"] {
             assert!(looks_like_path(yes), "{yes}");
         }
         for no in [
-            "cw_core::hash",
+            "cl_core::hash",
             "fn f(a/b)",
             "https://x/y",
             "/v1/health",
@@ -1034,7 +1034,7 @@ mod tests {
 
     #[test]
     fn reads_a_span_from_the_repository_root() {
-        assert_eq!(repo_path("crates/cw-core/"), Some("crates/cw-core"));
+        assert_eq!(repo_path("crates/cl-core/"), Some("crates/cl-core"));
         assert_eq!(repo_path("./crates/old.rs"), Some("crates/old.rs"));
         assert_eq!(repo_path("./util/text"), Some("util/text"));
         // A file beside the importer, or one a level up, is no path of ours.

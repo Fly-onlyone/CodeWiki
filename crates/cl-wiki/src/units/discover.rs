@@ -3,9 +3,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use cw_core::{Language, Symbol, SymbolKind};
-use cw_parse::cmake::{Cmake, TargetKind, read_cmake};
-use cw_parse::{
+use cl_core::{Language, Symbol, SymbolKind};
+use cl_parse::cmake::{Cmake, TargetKind, read_cmake};
+use cl_parse::{
     JsRepo, MAIN_GUARD_ATTR, PythonRoots, RepoFacts, TEST_ATTR, c_module_map, parse_go_mod,
     parse_go_work, python_project_name, resolve_js_entry,
 };
@@ -736,7 +736,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// The lock file of a unit's packages, where its language has one.
-    fn lock_of(&self, part: &Part, pm: Option<&cw_parse::PmInfo>) -> Option<Manifest> {
+    fn lock_of(&self, part: &Part, pm: Option<&cl_parse::PmInfo>) -> Option<Manifest> {
         let (group, dir) = (part.group, &part.dir);
         let beside = |lock: &str| {
             group

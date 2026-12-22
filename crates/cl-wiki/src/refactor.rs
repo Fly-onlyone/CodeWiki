@@ -9,9 +9,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use cw_core::{Result, Symbol, SymbolKind};
-use cw_graph::{Graph, strongly_connected_components};
-use cw_index::Index;
+use cl_core::{Result, Symbol, SymbolKind};
+use cl_graph::{Graph, strongly_connected_components};
+use cl_index::Index;
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::DEPENDENCY_KINDS;
@@ -452,8 +452,8 @@ fn are_header_and_source(a: &str, b: &str) -> bool {
             .and_then(|f| f.rsplit_once('.'))
             .map(|(s, _)| s.to_string())
     };
-    cw_core::Language::from_path(a).is_c_family()
-        && cw_core::Language::from_path(b).is_c_family()
+    cl_core::Language::from_path(a).is_c_family()
+        && cl_core::Language::from_path(b).is_c_family()
         && stem(a) == stem(b)
 }
 

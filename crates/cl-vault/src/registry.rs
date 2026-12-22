@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use cw_core::{Error, Result};
+use cl_core::{Error, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::note::NoteKind;
@@ -15,7 +15,7 @@ pub struct RegistryEntry {
     /// Stable id; survives renames.
     pub id: String,
     /// Vault-relative path with forward slashes, for example
-    /// `01-Core/cw_core/Hashing.md`.
+    /// `01-Core/cl_core/Hashing.md`.
     pub path: String,
     pub kind: NoteKind,
 }

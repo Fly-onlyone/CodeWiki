@@ -1,5 +1,5 @@
 //! The commands of a JavaScript or TypeScript package, written for its
-//! package manager (`npm`, `pnpm`, `yarn` or `bun`; see `cw_parse::jsbuild`
+//! package manager (`npm`, `pnpm`, `yarn` or `bun`; see `cl_parse::jsbuild`
 //! for how the manager is found).
 //!
 //! Every command runs from the repository root. A package that a workspace
@@ -8,7 +8,7 @@
 //! any other package below the root is entered with `cd <folder> &&`, except
 //! where npm's `--prefix` has always served (the operations note).
 
-use cw_parse::{Manager, PmInfo};
+use cl_parse::{Manager, PmInfo};
 
 /// A name or path as one shell argument: in double quotes when it holds a
 /// character a shell reads as syntax (`@scope/name` starts a splat in

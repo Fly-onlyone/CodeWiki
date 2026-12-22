@@ -30,62 +30,62 @@ fn equal_lists_of_test_files_are_kept_once() {
 #[test]
 fn derives_the_command_that_runs_a_test_file() {
     let crates = [
-        krate("cw-wiki", "crates/cw-wiki", true),
+        krate("cl-wiki", "crates/cl-wiki", true),
         krate("tool", "", false),
     ];
     let files: HashSet<String> = HashSet::from([
-        "crates/cw-wiki/tests/cli/main.rs".into(),
-        "crates/cw-wiki/tests/api.rs".into(),
+        "crates/cl-wiki/tests/cli/main.rs".into(),
+        "crates/cl-wiki/tests/api.rs".into(),
     ]);
     let run = |path: &str, kind| command(&crates, &files, path, kind);
     assert_eq!(
-        run("crates/cw-wiki/tests/health.rs", TestKind::Integration),
-        "cargo test -p cw-wiki --test health"
+        run("crates/cl-wiki/tests/health.rs", TestKind::Integration),
+        "cargo test -p cl-wiki --test health"
     );
     // Helper modules under `tests/` are not test targets.
     assert_eq!(
-        run("crates/cw-wiki/tests/common/mod.rs", TestKind::Integration),
+        run("crates/cl-wiki/tests/common/mod.rs", TestKind::Integration),
         ""
     );
     // A folder with a `main.rs` is one, and its other files are its modules.
     for path in [
-        "crates/cw-wiki/tests/cli/main.rs",
-        "crates/cw-wiki/tests/cli/args.rs",
-        "crates/cw-wiki/tests/cli/deep/flags.rs",
+        "crates/cl-wiki/tests/cli/main.rs",
+        "crates/cl-wiki/tests/cli/args.rs",
+        "crates/cl-wiki/tests/cli/deep/flags.rs",
     ] {
         assert_eq!(
             run(path, TestKind::Integration),
-            "cargo test -p cw-wiki --test cli",
+            "cargo test -p cl-wiki --test cli",
             "{path}"
         );
     }
     // Files under `tests/<stem>/` beside `tests/<stem>.rs` are its modules.
     for path in [
-        "crates/cw-wiki/tests/api/repos.rs",
-        "crates/cw-wiki/tests/api/deep/flags.rs",
+        "crates/cl-wiki/tests/api/repos.rs",
+        "crates/cl-wiki/tests/api/deep/flags.rs",
     ] {
         assert_eq!(
             run(path, TestKind::Integration),
-            "cargo test -p cw-wiki --test api",
+            "cargo test -p cl-wiki --test api",
             "{path}"
         );
     }
     // Unit tests kept apart run as the tests of their module.
     assert_eq!(
-        run("crates/cw-wiki/src/health/tests.rs", TestKind::Unit),
-        "cargo test -p cw-wiki --lib health::tests::"
+        run("crates/cl-wiki/src/health/tests.rs", TestKind::Unit),
+        "cargo test -p cl-wiki --lib health::tests::"
     );
     assert_eq!(
-        run("crates/cw-wiki/src/health/tests/drift.rs", TestKind::Unit),
-        "cargo test -p cw-wiki --lib health::tests::drift::"
+        run("crates/cl-wiki/src/health/tests/drift.rs", TestKind::Unit),
+        "cargo test -p cl-wiki --lib health::tests::drift::"
     );
     assert_eq!(
-        run("crates/cw-wiki/src/health.rs", TestKind::Unit),
-        "cargo test -p cw-wiki --lib health::"
+        run("crates/cl-wiki/src/health.rs", TestKind::Unit),
+        "cargo test -p cl-wiki --lib health::"
     );
     assert_eq!(
-        run("crates/cw-wiki/src/lib.rs", TestKind::Unit),
-        "cargo test -p cw-wiki --lib"
+        run("crates/cl-wiki/src/lib.rs", TestKind::Unit),
+        "cargo test -p cl-wiki --lib"
     );
     assert_eq!(
         run("src/main.rs", TestKind::Unit),
@@ -214,7 +214,7 @@ fn the_files_of_a_go_package_share_one_list_of_direct_tests() {
             );
         }
     }
-    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let facts = cl_parse::scan_repo(dir.path()).unwrap();
 
     // The package rule is no edge: each file would have every test file.
     let gathered = gather(dir.path(), &RepoView::of(&facts));

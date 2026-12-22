@@ -26,8 +26,8 @@
 //! Bun has no filter that runs a program in a workspace package, so there
 //! the test script runs whole too.
 
-use cw_core::Language;
-use cw_parse::Manager;
+use cl_core::Language;
+use cl_parse::Manager;
 use serde_json::Value;
 
 use super::python::words;

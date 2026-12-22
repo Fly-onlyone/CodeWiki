@@ -367,7 +367,7 @@ impl AppView {
     /// to stop, and none while an update is installed, which has stopped it
     /// already and may have started the next version's.
     pub(crate) fn backend_to_stop(&self) -> Option<Backend> {
-        if stops_backend_on_quit(cw_client::uses_remote(), self.update.installing()) {
+        if stops_backend_on_quit(cl_client::uses_remote(), self.update.installing()) {
             self.backend.clone()
         } else {
             None
@@ -486,9 +486,9 @@ pub(crate) fn load_notes(backend: &Backend, id: &str) -> Result<(Value, Value), 
 /// is off: `auto-explain.txt` and `auto-explain-count.txt` in the data
 /// directory, which the app reads itself, as it does the folders kept from
 /// agents.
-pub(crate) fn read_auto_explain() -> Option<cw_core::auto_explain::Count> {
-    let data = cw_core::paths::data_dir();
-    cw_core::auto_explain::load(&data).then(|| cw_core::auto_explain::load_count(&data))
+pub(crate) fn read_auto_explain() -> Option<cl_core::auto_explain::Count> {
+    let data = cl_core::paths::data_dir();
+    cl_core::auto_explain::load(&data).then(|| cl_core::auto_explain::load_count(&data))
 }
 
 pub(crate) fn parse_notes(value: &Value) -> Vec<NoteInfo> {

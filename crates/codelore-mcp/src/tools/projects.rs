@@ -1,6 +1,6 @@
 //! The tools about the project list and the repositories at large.
 
-use cw_client::Backend;
+use cl_client::Backend;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{ErrorData as McpError, tool, tool_router};
@@ -25,10 +25,10 @@ pub(crate) fn close_listed(
     repo: &str,
     cwd: &Path,
 ) -> Result<Value, String> {
-    let refusal = || json!({ "refused": cw_core::agents_off::repo_refusal() });
+    let refusal = || json!({ "refused": cl_core::agents_off::repo_refusal() });
     let arg = guard::repo_arg(repo, cwd);
     if let guard::RepoArg::Path(path) = &arg
-        && cw_core::agents_off::blocking(entries, path).is_some()
+        && cl_core::agents_off::blocking(entries, path).is_some()
     {
         return Ok(refusal());
     }
@@ -65,7 +65,7 @@ pub(crate) fn close_listed(
         };
         return Ok(json!({ "not_listed": shown }));
     };
-    if cw_core::agents_off::blocking(entries, Path::new(field(entry, "path"))).is_some() {
+    if cl_core::agents_off::blocking(entries, Path::new(field(entry, "path"))).is_some() {
         return Ok(refusal());
     }
     let id = field(entry, "id");
@@ -111,7 +111,7 @@ impl Bridge {
         // A path that is no folder cannot be added, and the backend's fallback
         // by name would answer with another listed project of that name.
         if let Some(repo) = p.repo.as_deref().filter(|r| !r.trim().is_empty())
-            && cw_core::agent_projects::open_allowed(&cw_core::paths::data_dir())
+            && cl_core::agent_projects::open_allowed(&cl_core::paths::data_dir())
             && let Ok(cwd) = std::env::current_dir()
             && let guard::RepoArg::Path(path) = guard::repo_arg(repo, &cwd)
             && !path.is_dir()
@@ -143,7 +143,7 @@ impl Bridge {
         &self,
         Parameters(p): Parameters<CloseParam>,
     ) -> Result<CallToolResult, McpError> {
-        if !cw_core::agent_projects::close_allowed(&cw_core::paths::data_dir()) {
+        if !cl_core::agent_projects::close_allowed(&cl_core::paths::data_dir()) {
             return text(CLOSE_OFF);
         }
         let Some(repo) = p.repo.filter(|r| !r.trim().is_empty()) else {

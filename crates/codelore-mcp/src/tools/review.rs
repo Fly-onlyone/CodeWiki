@@ -1,6 +1,6 @@
 //! The tools of the agent that reviews wiki proposals.
 
-use cw_client::encode;
+use cl_client::encode;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{ErrorData as McpError, tool, tool_router};
@@ -191,7 +191,7 @@ impl Bridge {
     ) -> Result<CallToolResult, McpError> {
         // The switch is read at every call, so a change in the app reaches a
         // reviewer that is already running.
-        if cw_core::proposal_review::load() != cw_core::proposal_review::Mode::Auto {
+        if cl_core::proposal_review::load() != cl_core::proposal_review::Mode::Auto {
             return text(REVIEW_OFF);
         }
         // One line each, as the backend keeps them.

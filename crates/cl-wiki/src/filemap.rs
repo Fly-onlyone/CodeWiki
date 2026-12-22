@@ -40,8 +40,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use cw_core::Language;
-use cw_parse::RepoFacts;
+use cl_core::Language;
+use cl_parse::RepoFacts;
 
 use crate::units::slug;
 use crate::words::{count, join_and, path_span, title_case, title_safe};
@@ -837,7 +837,7 @@ pub fn folder_sections(map: &FileMap, folder: &Folder, link: Link) -> Vec<(&'sta
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cw_core::FileRecord;
+    use cl_core::FileRecord;
 
     fn facts(paths: &[(&str, u32)]) -> RepoFacts {
         RepoFacts {

@@ -8,8 +8,8 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use cw_client::DecideResult;
-use cw_core::proposal_review::Mode;
+use cl_client::DecideResult;
+use cl_core::proposal_review::Mode;
 use serde_json::Value;
 
 use crate::doc::Action;

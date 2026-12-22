@@ -130,7 +130,7 @@ impl AppView {
     /// being written.
     pub(crate) fn take_status(
         &mut self,
-        answer: Option<Result<Option<Value>, cw_client::Unanswered>>,
+        answer: Option<Result<Option<Value>, cl_client::Unanswered>>,
         cx: &mut Context<Self>,
     ) {
         let was_busy = self.connection.backend_busy();

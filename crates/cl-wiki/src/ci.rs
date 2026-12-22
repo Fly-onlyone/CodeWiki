@@ -7,8 +7,8 @@
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_index::Index;
+use cl_core::Result;
+use cl_index::Index;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -166,7 +166,7 @@ pub fn check(root: &Path, index: &Index) -> Result<Vec<CheckFinding>> {
             rule: rule.into(),
             level,
             message: drift.detail,
-            file: format!("{}/{}", cw_core::VAULT_DIR, drift.note),
+            file: format!("{}/{}", cl_core::VAULT_DIR, drift.note),
             line: 0,
         });
     }
@@ -266,7 +266,7 @@ pub fn to_sarif(findings: &[CheckFinding]) -> Value {
         "runs": [{
             "tool": { "driver": {
                 "name": "codelore",
-                "version": cw_core::VERSION,
+                "version": cl_core::VERSION,
                 "rules": rules,
             }},
             "results": results,

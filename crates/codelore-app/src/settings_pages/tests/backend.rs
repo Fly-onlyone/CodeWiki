@@ -535,7 +535,7 @@ fn the_backend_page_names_the_backend_and_offers_another() {
 
     fixture.origin = Some(Origin::Saved);
     fixture.url = Some("http://nas:7411".into());
-    fixture.saved = Some(cw_client::Remote {
+    fixture.saved = Some(cl_client::Remote {
         url: "http://nas:7411".into(),
         in_use: true,
         token_hint: "0042".into(),

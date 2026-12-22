@@ -17,7 +17,7 @@ fn the_bridge_has_the_two_review_tools_and_31_in_all() {
 
 #[test]
 fn a_reviewer_may_decide_only_while_auto_review_is_on() {
-    use cw_core::proposal_review::{Mode, save_in};
+    use cl_core::proposal_review::{Mode, save_in};
     for mode in [Mode::Ask, Mode::ApproveAll] {
         let (root, data, closed, open) = scene("review-off");
         save_in(&data, mode).unwrap();
@@ -48,7 +48,7 @@ fn a_reviewer_may_decide_only_while_auto_review_is_on() {
 #[test]
 fn a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer() {
     let (root, data, closed, open) = scene("review-retire");
-    cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+    cl_core::proposal_review::save_in(&data, cl_core::proposal_review::Mode::Auto).unwrap();
     let backend = review_backend(&root, &closed, &open);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let answer = decide_it(&Bridge::default(), "p2", "approve", Some("looks right"));
@@ -64,7 +64,7 @@ fn a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer() {
 #[test]
 fn under_auto_review_a_reviewer_approves_or_holds() {
     let (root, data, closed, open) = scene("review-auto");
-    cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+    cl_core::proposal_review::save_in(&data, cl_core::proposal_review::Mode::Auto).unwrap();
     let backend = review_backend(&root, &closed, &open);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
@@ -107,7 +107,7 @@ fn under_auto_review_a_reviewer_approves_or_holds() {
 #[test]
 fn a_decision_goes_to_the_review_route_on_one_line() {
     let (root, data, closed, open) = scene("review-one-line");
-    cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+    cl_core::proposal_review::save_in(&data, cl_core::proposal_review::Mode::Auto).unwrap();
     let backend = review_backend(&root, &closed, &open);
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();

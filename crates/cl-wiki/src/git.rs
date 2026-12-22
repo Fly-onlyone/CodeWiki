@@ -117,7 +117,7 @@ pub fn changed(root: &Path) -> Option<HashSet<String>> {
 /// tracked, and without a change since their last commit, staged or not.
 /// Empty outside a repository.
 pub fn recoverable(root: &Path) -> HashSet<String> {
-    let vault = cw_core::VAULT_DIR;
+    let vault = cl_core::VAULT_DIR;
     let inside = format!("{vault}/");
     let Some(tracked) = raw(root, &["ls-files", "-z", "--", vault]) else {
         return HashSet::new();
@@ -163,7 +163,7 @@ pub fn head_commit(root: &Path) -> Option<String> {
 
 /// True when the code moved on since the vault was generated at commit
 /// `generated`. Commits that touch only what a sync never reads do not
-/// count (`cw_parse::Unlisted`): the vault itself, since committing the wiki
+/// count (`cl_parse::Unlisted`): the vault itself, since committing the wiki
 /// must not make the wiki look out of date, an editor's folder, and what
 /// `.codeloreignore` names. An agent is ordered to sync a wiki that is
 /// behind, and such a sync would change nothing.
@@ -173,7 +173,7 @@ pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool {
         (Some(at), Some(head)) if at == head => false,
         (Some(at), Some(_)) => match changed_files(root, at) {
             Some(files) => {
-                let unlisted = cw_parse::Unlisted::read(root);
+                let unlisted = cl_parse::Unlisted::read(root);
                 files.iter().any(|file| !unlisted.covers(file))
             }
             // The commit is unknown here (rebased away, shallow clone).

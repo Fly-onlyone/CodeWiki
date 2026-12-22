@@ -1,6 +1,6 @@
-// Modified for CodeWiki: `render_root` puts room above the first block of a
+// Modified for CodeLore: `render_root` puts room above the first block of a
 // scrollable list (`TextViewState::set_top_space`); see NOTICE at the root of
-// the CodeWiki repository.
+// the CodeLore repository.
 
 use gpui::{
     App, IntoElement, ListState, ParentElement as _, Pixels, SharedString, Styled as _, Window,
@@ -264,7 +264,7 @@ impl ParsedDocument {
             .join("\n\n")
     }
 
-    /// Modified for CodeWiki: `top_space` is room above the first block of a
+    /// Modified for CodeLore: `top_space` is room above the first block of a
     /// scrollable list, set by `TextViewState::set_top_space`.
     pub(super) fn render_root(
         &self,
@@ -323,7 +323,7 @@ impl ParsedDocument {
                         window,
                         cx,
                     );
-                    // Modified for CodeWiki: the room above the first block
+                    // Modified for CodeLore: the room above the first block
                     // is part of its item, so the list scrolls into it.
                     if ix == 0 && top_space > px(0.) {
                         div().pt(top_space).child(block).into_any_element()

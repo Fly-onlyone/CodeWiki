@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use cw_core::{Error, Result, SymbolKind, Visibility};
+use cl_core::{Error, Result, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
 use crate::lang::{
@@ -596,7 +596,7 @@ record Point(int x, Label label) {}
         parse_java("src/main/java/com/acme/app/App.java", SOURCE).unwrap()
     }
 
-    fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cw_core::Symbol {
+    fn symbol<'a>(p: &'a ParsedFile, q: &str) -> &'a cl_core::Symbol {
         p.symbols
             .iter()
             .find(|s| s.qualified == q)

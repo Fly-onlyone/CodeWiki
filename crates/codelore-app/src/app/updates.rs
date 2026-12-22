@@ -5,7 +5,7 @@ impl AppView {
     /// one left, then look for a new release if the daily check is due. Only
     /// an installed copy does either.
     pub(crate) fn start_updates(&mut self, cx: &mut Context<Self>) {
-        let Some(install) = cw_update::installed_dir() else {
+        let Some(install) = cl_update::installed_dir() else {
             return;
         };
         let check = update::auto_check() && update::due();
@@ -20,7 +20,7 @@ impl AppView {
                 .spawn({
                     let install = install.clone();
                     async move {
-                        for line in cw_update::recover_and_clean(&install) {
+                        for line in cl_update::recover_and_clean(&install) {
                             log::info!("update: {line}");
                         }
                         // An installation updated from CodeWiki still has
@@ -39,14 +39,14 @@ impl AppView {
             // ending, and Windows does not delete a program that runs. Clean
             // up once more when it has had time to go.
             for _ in 0..CLEANUP_RETRIES {
-                if cw_update::leftovers(&install).is_empty() {
+                if cl_update::leftovers(&install).is_empty() {
                     break;
                 }
                 executor.timer(CLEANUP_PAUSE).await;
                 let install = install.clone();
                 executor
                     .spawn(async move {
-                        for line in cw_update::recover_and_clean(&install) {
+                        for line in cl_update::recover_and_clean(&install) {
                             log::info!("update: {line}");
                         }
                     })
@@ -93,13 +93,13 @@ impl AppView {
         .detach();
     }
 
-    pub(crate) fn show_check(&mut self, found: cw_update::Check, cx: &mut Context<Self>) {
+    pub(crate) fn show_check(&mut self, found: cl_update::Check, cx: &mut Context<Self>) {
         match &found {
-            cw_update::Check::Newer(release) => {
+            cl_update::Check::Newer(release) => {
                 log::info!("update: {} is available", release.version);
             }
-            cw_update::Check::UpToDate => log::info!("update: this is the latest version"),
-            cw_update::Check::Unavailable(why) => log::warn!("update: could not check: {why}"),
+            cl_update::Check::UpToDate => log::info!("update: this is the latest version"),
+            cl_update::Check::Unavailable(why) => log::warn!("update: could not check: {why}"),
         }
         self.update = update::State::from_check(found);
         self.refresh_settings(cx);
@@ -131,7 +131,7 @@ impl AppView {
             cx.notify();
             return;
         }
-        let Some(install) = cw_update::installed_dir() else {
+        let Some(install) = cl_update::installed_dir() else {
             return;
         };
         let version = release.version.clone();
@@ -139,12 +139,12 @@ impl AppView {
         self.update = update::State::Installing(version.clone());
         // An attempt to reach the backend that is under way must not start
         // one from the programs about to be replaced.
-        cw_client::hold_starts(true);
+        cl_client::hold_starts(true);
         self.busy = Some(format!("Updating to {version}"));
         self.error = None;
         self.refresh_settings(cx);
         // A backend named by CODELORE_URL runs elsewhere; it is not ours.
-        let backend = self.backend.clone().filter(|_| !cw_client::uses_remote());
+        let backend = self.backend.clone().filter(|_| !cl_client::uses_remote());
         // The new app opens the same repository; without one, the one used
         // last.
         let args: Vec<std::ffi::OsString> = self
@@ -159,7 +159,7 @@ impl AppView {
             let (outcome, backend_answers) = cx
                 .background_executor()
                 .spawn(async move {
-                    let installed = cw_update::install(&install, &release, || match &backend {
+                    let installed = cl_update::install(&install, &release, || match &backend {
                         Some(backend) if !backend.stop() => Err(
                             "CodeLore's backend is still busy with other work; try again when it finishes"
                                 .to_string(),
@@ -172,7 +172,7 @@ impl AppView {
                             // The new app must become the running one, not
                             // hand over to this one, which is about to end.
                             instance::release();
-                            match cw_update::relaunch(&install, &args) {
+                            match cl_update::relaunch(&install, &args) {
                                 Ok(()) => Ok(true),
                                 Err(e) => {
                                     log::error!("update: {e}");
@@ -209,7 +209,7 @@ impl AppView {
                     Err((release, e)) => {
                         this.update = update::State::Available(release);
                         this.error = Some(format!("The update to {version} failed: {e}."));
-                        cw_client::hold_starts(false);
+                        cl_client::hold_starts(false);
                         // The swap failed after the backend was stopped. The
                         // old programs are back in place: start it again.
                         if this.backend.is_none() {
@@ -238,7 +238,7 @@ impl AppView {
                     Err(message) => {
                         log::warn!("the backend did not start again: {message}");
                         this.connection
-                            .lose(cw_client::uses_remote(), std::time::Instant::now());
+                            .lose(cl_client::uses_remote(), std::time::Instant::now());
                     }
                 }
                 cx.notify();

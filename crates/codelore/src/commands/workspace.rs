@@ -2,13 +2,13 @@
 
 use std::path::Path;
 
-use cw_core::Result;
-use cw_wiki::service;
+use cl_core::Result;
+use cl_wiki::service;
 
 use super::print_json;
 
 pub(super) fn all_contracts(json: bool) -> Result<()> {
-    let all = cw_server::workspace::workspace_contracts(&cw_core::paths::data_dir())?;
+    let all = cl_server::workspace::workspace_contracts(&cl_core::paths::data_dir())?;
     if json {
         return print_json(serde_json::to_string_pretty(&all));
     }
@@ -57,7 +57,7 @@ pub(super) fn all_contracts(json: bool) -> Result<()> {
 
 pub(super) fn contracts(root: &Path, json: bool) -> Result<()> {
     let index = service::open_index(root)?;
-    let found = cw_wiki::contracts::scan(root, &index)?;
+    let found = cl_wiki::contracts::scan(root, &index)?;
     if json {
         return print_json(serde_json::to_string_pretty(&found));
     }
@@ -73,7 +73,7 @@ pub(super) fn contracts(root: &Path, json: bool) -> Result<()> {
 }
 
 pub(super) fn workspace(json: bool) -> Result<()> {
-    let view = cw_server::workspace::workspace(&cw_core::paths::data_dir())?;
+    let view = cl_server::workspace::workspace(&cl_core::paths::data_dir())?;
     if json {
         return print_json(serde_json::to_string_pretty(&view));
     }

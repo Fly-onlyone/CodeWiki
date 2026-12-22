@@ -7,9 +7,9 @@
 use std::path::Path;
 use std::process::Command;
 
-use cw_core::{Error, Result, VAULT_DIR};
-use cw_index::Index;
-use cw_vault::{Note, NoteKind, VaultMeta, sanitize_name};
+use cl_core::{Error, Result, VAULT_DIR};
+use cl_index::Index;
+use cl_vault::{Note, NoteKind, VaultMeta, sanitize_name};
 use serde::{Deserialize, Serialize};
 
 use crate::gitintel::{self, GitIntel};
@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn splits_cited_paths_into_existing_and_missing() {
         let files = vec!["src/core.rs".to_string()];
-        let text = "Uses `src/core.rs` and `src/gone.rs`, not `cw_core::hash` or `a/b`.\n```\n`src/in_code.rs`\n```\n";
+        let text = "Uses `src/core.rs` and `src/gone.rs`, not `cl_core::hash` or `a/b`.\n```\n`src/in_code.rs`\n```\n";
         let (found, missing) = cited_paths(text, &files);
         assert_eq!(found, ["src/core.rs"]);
         assert_eq!(missing, ["src/gone.rs"]);

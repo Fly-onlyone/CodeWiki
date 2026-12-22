@@ -1,5 +1,5 @@
-// Modified for CodeWiki: `LinkHoverStyle` is added (see NOTICE at the root of
-// the CodeWiki repository).
+// Modified for CodeLore: `LinkHoverStyle` is added (see NOTICE at the root of
+// the CodeLore repository).
 
 use std::sync::Arc;
 

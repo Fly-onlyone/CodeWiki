@@ -322,12 +322,12 @@ mod tests {
 
     #[test]
     fn a_folder_matches_where_a_word_of_it_starts() {
-        assert_eq!(word_start("crates/cw-core", "core"), Some(10..14));
-        assert_eq!(word_start("crates/cw-core", "CW"), Some(7..9));
-        assert_eq!(word_start("crates/cw-core", "ore"), None);
+        assert_eq!(word_start("crates/cl-core", "core"), Some(10..14));
+        assert_eq!(word_start("crates/cl-core", "CL"), Some(7..9));
+        assert_eq!(word_start("crates/cl-core", "ore"), None);
         assert_eq!(word_start(r"d:\src\my_app.core", "core"), Some(14..18));
         // With a separator the query matches anywhere.
-        assert_eq!(word_start("crates/cw-core", "s/cw"), Some(5..9));
-        assert_eq!(word_start("crates/cw-core", ""), None);
+        assert_eq!(word_start("crates/cl-core", "s/cl"), Some(5..9));
+        assert_eq!(word_start("crates/cl-core", ""), None);
     }
 }

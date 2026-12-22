@@ -528,8 +528,11 @@ pub(crate) fn title_bar(app: &Entity<AppView>, window: &mut Window, cx: &mut App
         // of such a press to itself. The text selection of the page would
         // begin with the press and never end: the next turn of the wheel
         // then selected the note from its top to the pointer.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| {
+        .on_mouse_down(MouseButton::Left, |_, window, cx| {
             GlobalState::suppress_text_selection(cx);
+            // Nor does it take the keyboard from a field: moving the window
+            // is no reason to stop typing in it.
+            window.prevent_default();
         })
         .child(bar)
         .into_any_element()

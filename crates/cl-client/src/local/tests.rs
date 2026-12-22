@@ -508,11 +508,11 @@ fn quit_stops_every_backend_this_program_started() {
 const QUIT_BUDGET: Duration = Duration::from_millis(150);
 
 /// How late a quit may end in these tests. GPUI gives the quit 200 ms, but a
-/// loaded test machine schedules late (202 ms in a workspace run on
-/// 2026-12-20); what the tests guard against is a quit that waits for the
+/// loaded test machine schedules late (519 ms in all in a workspace run on
+/// 2026-12-22); what the tests guard against is a quit that waits for the
 /// backend's whole answer, `ASK_TIMEOUT` (2 s).
 #[cfg(windows)]
-const QUIT_LATE: Duration = Duration::from_millis(350);
+const QUIT_LATE: Duration = Duration::from_millis(1350);
 
 /// A budget no test machine misses, for the tests of who is asked and who
 /// is ended rather than of the time it takes. Under load a request to a
@@ -533,12 +533,14 @@ fn asked_soon(heard: &Mutex<Vec<String>>) -> bool {
     asked_to_stop(heard)
 }
 
-/// Whether the backend at `index` of `starts` ends within two seconds: a
-/// process ended without a wait for it may take a moment to be gone.
+/// Whether the backend at `index` of `starts` ends long before the stand-in
+/// would by itself (30 s): a process ended without a wait for it takes a
+/// moment to be gone, over two seconds on a loaded machine (three tests at
+/// once in a workspace run on 2026-12-22).
 #[cfg(windows)]
 fn ends_soon(starts: &Mutex<Starts>, index: usize) -> bool {
     let asked = Instant::now();
-    while asked.elapsed() < Duration::from_secs(2) {
+    while asked.elapsed() < Duration::from_secs(15) {
         if !lock(starts).children[index].runs() {
             return true;
         }

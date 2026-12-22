@@ -383,10 +383,11 @@ pub(crate) fn no_env(_: &str) -> Option<String> {
     None
 }
 
-/// An address nothing listens on.
+/// An address nothing listens on: a port below those the system hands out. A
+/// port that was free a moment ago does not do, for the silent backend of a
+/// test beside this one may be given it, and then it is busy, not dead.
 pub(crate) fn dead_address() -> String {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    format!("http://{}", listener.local_addr().unwrap())
+    "http://127.0.0.1:1".to_string()
 }
 
 #[test]

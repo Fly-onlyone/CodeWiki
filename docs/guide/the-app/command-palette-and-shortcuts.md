@@ -70,6 +70,6 @@ Every control can be reached from the keyboard.
 
 | Keys           | Action                                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Tab            | Move the focus to the next control: the sidebar first, then the toolbar and the page. The control that has the focus is highlighted. |
+| Tab            | Move the focus to the next control: the sidebar first, then the toolbar and the page with the links of its note. The control that has the focus is highlighted. |
 | Shift+Tab      | Move the focus back.                                                                                                                 |
 | Enter or Space | Press the control that has the focus.                                                                                                |

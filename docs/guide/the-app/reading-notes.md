@@ -18,7 +18,7 @@ Open a project from [Home](home.md) and you land on its **Wiki map**.
 | **Sidebar** (left)  | Lists the wiki by section: the map, the architecture notes, then a folder for each package. Click a folder to open it, a note to read it. A search icon beside the project's name filters it. **Settings** is at its foot. Ctrl+B hides or shows it. |
 | **Toolbar** (top)   | Home, Back, the search box, and the buttons described below.                                                                                                                                     |
 | **Tabs**            | Each tab holds a page. See [Tabs](reading-notes.md#tabs).                                                                                                                                        |
-| **The note**        | The page you are reading. Links inside it lead to other notes, to symbols and to files. Click a diagram to enlarge it.                                                                           |
+| **The note**        | The page you are reading. Links inside it lead to other notes, to symbols and to files. Tab goes from link to link and Enter follows one. Click a diagram to enlarge it.                                                                           |
 | **Details** (right) | The note's path and state, who explained it, its outline, and the source files it describes. Ctrl+Alt+B hides or shows it.                                                                       |
 
 ## The toolbar
@@ -104,6 +104,8 @@ Press Ctrl+F. A small card appears at the top right of the note and floats over 
 ![The Find card at the top right of a note, with the matches marked and counted](../.gitbook/assets/find-card.png)
 
 Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card.
+
+The note scrolls to the match, also sideways, when it is at the end of a long line of code or in a wide table.
 
 In a narrow pane the card gets smaller. Its field shrinks first. Then the step buttons go, then the counter, until only the field and the close button are left. With more room the counter comes back first, then the step buttons. Enter and Shift+Enter step with or without the buttons. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
 

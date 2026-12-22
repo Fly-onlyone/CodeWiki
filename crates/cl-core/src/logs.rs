@@ -219,7 +219,7 @@ fn line(time: SystemTime, record: &Record) -> String {
 /// Whether a record's `target` is CodeLore's own or GPUI's, by the crate it
 /// names first: a crate of this workspace (`codelore`, `codelore_app`,
 /// `cl_core`, `openui_lang`, …) or one of the UI toolkit (`gpui`,
-/// `gpui_windows`, …).
+/// `gpui_renderer_d3d11`, …).
 fn own(target: &str) -> bool {
     let krate = target.split("::").next().unwrap_or(target);
     krate == "codelore"
@@ -720,7 +720,7 @@ mod tests {
                 "cl_server::api",
                 "openui_lang::parse",
                 "gpui::arena",
-                "gpui_windows::vsync",
+                "gpui_renderer_d3d11::directx_renderer",
             ] {
                 assert!(kept(level, target), "{target}");
             }

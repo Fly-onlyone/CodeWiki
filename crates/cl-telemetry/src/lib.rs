@@ -336,11 +336,15 @@ fn map_record(record: &log::Record<'_>) -> Vec<RecordMapping> {
 /// its trail. A device that hung or was reset (`0x887A0006`, `0x887A0007`)
 /// can mean the app's own drawing stalled the GPU, so that stays a report.
 /// gpui's `log_err` leaves the target of the draw's record empty.
+///
+/// The records are gpui's, whatever crate of it writes them: gpui 0.3 moved
+/// them from `gpui_windows` to `gpui_renderer_d3d11`, and a rule that named
+/// the old crate let every driver update through as a report.
 fn is_recovered_gpu_reset(record: &log::Record<'_>) -> bool {
     if record.level() != log::Level::Error {
         return false;
     }
-    let from_gpui = record.target().starts_with("gpui_windows");
+    let from_gpui = record.target().starts_with("gpui_");
     let message = record.args().to_string();
     (from_gpui
         && message.starts_with("DirectX device lost detected")
@@ -551,7 +555,7 @@ mod tests {
         assert_eq!(
             mapped(
                 error,
-                "gpui_windows::platform",
+                "gpui_renderer_d3d11",
                 "DirectX device lost detected: Error { code: HRESULT(0x887A0005), message: \
                  \"The GPU device instance has been suspended. Use GetDeviceRemovedReason to \
                  determine the appropriate action.\" }"
@@ -561,12 +565,21 @@ mod tests {
         assert_eq!(
             mapped(
                 error,
-                "gpui_windows::events",
+                "gpui_renderer_d3d11::directx_renderer",
                 "Failed to resize renderer, invalidating devices: Failed to resize swap chain"
             ),
             "B"
         );
         assert_eq!(mapped(error, "", "missing render target view"), "B");
+        // The same words from another crate are not gpui's recovery.
+        assert_eq!(
+            mapped(
+                error,
+                "wgpu_core::device",
+                "DirectX device lost detected: Error { code: HRESULT(0x887A0005) }"
+            ),
+            "E"
+        );
     }
 
     #[test]
@@ -574,7 +587,7 @@ mod tests {
         assert_eq!(
             mapped(
                 log::Level::Error,
-                "gpui_windows::platform",
+                "gpui_renderer_d3d11",
                 "DirectX device lost detected: Error { code: HRESULT(0x887A0006) }"
             ),
             "E"

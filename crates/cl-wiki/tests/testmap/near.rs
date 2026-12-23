@@ -64,6 +64,79 @@ fn the_nearest_test_files_are_the_ones_fewest_steps_away() {
     );
 }
 
+#[test]
+fn unit_tests_in_a_file_of_their_own_are_near_when_no_other_test_file_is() {
+    let demo = |manifest: &str, root: &str| {
+        repo(&[
+            ("Cargo.toml", manifest),
+            (
+                root,
+                "mod panel;\nmod store;\npub mod tick;\n\n#[cfg(test)]\nmod tests;\n",
+            ),
+            (
+                "src/store.rs",
+                "pub struct Store {\n    n: u8,\n}\n\nimpl Store {\n    pub fn new() -> Self {\n        Self { n: crate::tick::tick() }\n    }\n}\n\n#[cfg(test)]\nmod tests;\n",
+            ),
+            (
+                "src/store/tests.rs",
+                "use super::*;\n\n#[test]\nfn makes() {\n    Store::new();\n}\n",
+            ),
+            (
+                "src/panel.rs",
+                "use crate::store::Store;\n\npub struct Panel {\n    store: Store,\n}\n\nimpl Panel {\n    pub fn open() -> Self {\n        Self { store: Store::new() }\n    }\n}\n",
+            ),
+            ("src/tick.rs", "pub fn tick() -> u8 {\n    1\n}\n"),
+            (
+                "src/tests.rs",
+                "use crate::panel::Panel;\n\n#[test]\nfn opens() {\n    Panel::open();\n}\n",
+            ),
+            (
+                "tests/tick.rs",
+                "use demo::tick::tick;\n\n#[test]\nfn ticks() {\n    assert_eq!(tick(), 1);\n}\n",
+            ),
+        ])
+    };
+    for (manifest, root) in [
+        ("[package]\nname = \"demo\"\n", "src/lib.rs"),
+        (
+            "[package]\nname = \"demo\"\n\n[lib]\npath = \"src/demo.rs\"\n",
+            "src/demo.rs",
+        ),
+    ] {
+        let (dir, index) = demo(manifest, root);
+        let map = testmap::test_map(dir.path(), &index).unwrap();
+        // The unit tests of the crate root use the panel: a test file, one
+        // step away.
+        let panel = nearest(&map, &["src/panel.rs"]);
+        assert_eq!(panel.files, ["src/tests.rs"], "{root}");
+        assert_eq!((panel.hops, panel.more), (Some(1), 0), "{root}");
+        assert_eq!(
+            panel.commands,
+            ["cargo test -p demo --lib tests::"],
+            "{root}"
+        );
+        // A file's own unit tests are not listed a second time: those of the
+        // root are the nearest others.
+        let store = nearest(&map, &["src/store.rs"]);
+        assert_eq!(store.unit_files, ["src/store/tests.rs"], "{root}");
+        assert_eq!(store.unit_file_tests, 1, "{root}");
+        assert_eq!(store.files, ["src/tests.rs"], "{root}");
+        // A file of `tests/` comes first, also when it is farther away.
+        let tick = nearest(&map, &["src/tick.rs"]);
+        assert_eq!(tick.files, ["tests/tick.rs"], "{root}");
+        // The tests beside the root are its own, whatever its name is.
+        let top = nearest(&map, &[root]);
+        assert_eq!(top.unit_files, ["src/tests.rs"], "{root}");
+        // Over both files the tests of one are the tests of both.
+        let both = nearest(&map, &[root, "src/panel.rs"]);
+        assert_eq!(both.unit_files, ["src/tests.rs"], "{root}");
+        assert!(
+            both.files.is_empty() && both.hops.is_none(),
+            "{root}: {both:?}"
+        );
+    }
+}
+
 /// Twelve test files that import `a` from a barrel, which re-exports three
 /// modules.
 fn barrel_fixture() -> (tempfile::TempDir, Index) {

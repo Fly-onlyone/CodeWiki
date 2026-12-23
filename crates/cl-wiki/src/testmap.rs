@@ -32,7 +32,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::MAX_LISTED;
 use crate::gitintel::dependents_by_file;
-use crate::rustscan::{Scanned, build_script, is_test_path, is_unit_test_file, unit_test_parent};
+use crate::rustscan::{
+    LibRoots, Scanned, build_script, is_test_path, is_unit_test_file, lib_roots, unit_test_parent,
+};
 
 mod c;
 mod csharp;
@@ -108,6 +110,10 @@ pub struct FileTests {
     /// has no nearest test files.
     #[serde(skip)]
     pub(crate) nearest: Option<(u32, Arc<[u32]>)>,
+    /// The same for the files that hold the unit tests of other source files
+    /// apart from them (`src/tests.rs`), and never for its own.
+    #[serde(skip)]
+    pub(crate) nearest_units: Option<(u32, Arc<[u32]>)>,
 }
 
 /// Lists of test file numbers, each kept once however many source files
@@ -124,6 +130,39 @@ impl SharedLists {
         let kept: Arc<[u32]> = Arc::from(list);
         self.0.insert(Arc::clone(&kept));
         kept
+    }
+}
+
+/// The test files fewest steps away from one source file, while the search
+/// goes over them in path order.
+#[derive(Default)]
+struct Nearest {
+    hops: Option<u32>,
+    numbers: Vec<u32>,
+}
+
+impl Nearest {
+    fn clear(&mut self) {
+        self.hops = None;
+        self.numbers.clear();
+    }
+
+    /// Take the test file `number`, `hops` steps away.
+    fn take(&mut self, number: u32, hops: u32) {
+        match self.hops {
+            Some(at) if at < hops => {}
+            Some(at) if at == hops => self.numbers.push(number),
+            _ => {
+                self.hops = Some(hops);
+                self.numbers.clear();
+                self.numbers.push(number);
+            }
+        }
+    }
+
+    /// The step count and the files at it, as [`FileTests`] keeps them.
+    fn kept(&self, lists: &mut SharedLists) -> Option<(u32, Arc<[u32]>)> {
+        self.hops.map(|hops| (hops, lists.of(&self.numbers)))
     }
 }
 
@@ -190,6 +229,10 @@ pub struct TestMap {
     /// Source files that define functions, have no unit tests, and are
     /// reached by no test file.
     pub untested: Vec<String>,
+    /// The library roots a manifest names, for [`TestMap::nearest`], which a
+    /// map read back from JSON is not asked for.
+    #[serde(skip)]
+    pub(crate) lib_roots: LibRoots,
 }
 
 /// What a language's test code is, found in a repository. Built once for a
@@ -437,6 +480,7 @@ struct Facts {
     /// Source file -> the unit-test files of its module kept apart from it
     /// (`src/net/tests.rs` for `src/net.rs`), in path order.
     credits: HashMap<String, Vec<String>>,
+    lib_roots: LibRoots,
 }
 
 fn gather(root: &Path, repo: &RepoView) -> Facts {
@@ -538,8 +582,10 @@ fn gather(root: &Path, repo: &RepoView) -> Facts {
     let mut dependents = dependents_by_file(repo.symbols, repo.edges);
     add_c_pair_dependents(&files, &mut dependents);
     let groups = go_package_groups(&files);
-    let credits = credits_of(&test_files, &sources);
+    let lib_roots = lib_roots(repo.crates);
+    let credits = credits_of(&test_files, &sources, &lib_roots);
     Facts {
+        lib_roots,
         test_files,
         sources,
         dependents,
@@ -550,17 +596,21 @@ fn gather(root: &Path, repo: &RepoView) -> Facts {
 
 /// The file of the module whose unit tests the unit-test file `test` holds
 /// (`src/net.rs` for `src/net/tests.rs`), one of `sources` (sorted).
-fn credited_source(test: &str, sources: &[String]) -> Option<String> {
-    unit_test_parent(test, |f| {
+fn credited_source(test: &str, sources: &[String], roots: &LibRoots) -> Option<String> {
+    unit_test_parent(test, roots, |f| {
         sources.binary_search_by(|s| s.as_str().cmp(f)).is_ok()
     })
 }
 
 /// Source file -> the unit-test files that hold its tests apart from it.
-fn credits_of(test_files: &[TestFile], sources: &[String]) -> HashMap<String, Vec<String>> {
+fn credits_of(
+    test_files: &[TestFile],
+    sources: &[String],
+    roots: &LibRoots,
+) -> HashMap<String, Vec<String>> {
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     for test in test_files.iter().filter(|t| t.kind == TestKind::Unit) {
-        if let Some(source) = credited_source(&test.path, sources) {
+        if let Some(source) = credited_source(&test.path, sources, roots) {
             out.entry(source).or_default().push(test.path.clone());
         }
     }
@@ -776,7 +826,8 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
     let mut lists = SharedLists::default();
     let mut direct_lists = SharedPaths::default();
     let mut direct: Vec<u32> = Vec::new();
-    let mut near: Vec<u32> = Vec::new();
+    let mut near = Nearest::default();
+    let mut near_units = Nearest::default();
     let files: Vec<FileTests> = facts
         .sources
         .iter()
@@ -784,8 +835,9 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
             direct.clear();
             let mut indirect = Vec::new();
             let mut indirect_total = 0;
-            let mut best: Option<u32> = None;
             near.clear();
+            near_units.clear();
+            let credited = facts.credits.get(path);
             // In path order, so each list is too.
             for (file, hops) in reach.reaching(path) {
                 let Some(&(number, test)) = own.get(file) else {
@@ -800,15 +852,11 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
                     }
                 }
                 if test.kind == TestKind::Integration {
-                    match best {
-                        Some(at) if at == hops => near.push(number),
-                        Some(at) if at < hops => {}
-                        _ => {
-                            best = Some(hops);
-                            near.clear();
-                            near.push(number);
-                        }
-                    }
+                    near.take(number, hops);
+                } else if is_unit_test_file(file)
+                    && !credited.is_some_and(|own| own.iter().any(|f| f == file))
+                {
+                    near_units.take(number, hops);
                 }
             }
             // Its own unit tests, and those kept in a file of their own.
@@ -823,7 +871,8 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
                 direct: direct_lists.of(&direct, |n| facts.test_files[n as usize].path.clone()),
                 indirect,
                 indirect_total,
-                nearest: best.map(|hops| (hops, lists.of(&near))),
+                nearest: near.kept(&mut lists),
+                nearest_units: near_units.kept(&mut lists),
             }
         })
         .collect();
@@ -848,6 +897,7 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
         test_files: facts.test_files,
         files,
         untested,
+        lib_roots: facts.lib_roots,
     }
 }
 
@@ -873,7 +923,10 @@ pub struct NearTests {
     pub unit_file_tests: usize,
     /// The test files kept apart from the code (of kind
     /// [`TestKind::Integration`]) fewest steps from any of the files, by
-    /// path, at most 8. Unit tests of other source files are never listed.
+    /// path, at most 8. When none is within [`NEAR_HOPS`], the files that
+    /// hold unit tests of other source files apart from them
+    /// (`src/tests.rs`). Tests written inside another source file are never
+    /// listed.
     pub files: Vec<String>,
     /// Test files at that step count left out of `files`.
     pub more: usize,
@@ -904,7 +957,7 @@ impl TestMap {
         // call, which grows with notes times test files.
         let mut near_files: Vec<usize> = of
             .iter()
-            .flat_map(|f| module_dirs(&f.path))
+            .flat_map(|f| module_dirs(&f.path, &self.lib_roots))
             .flat_map(|dir| {
                 let start = format!("{dir}/tests");
                 let from = self
@@ -925,7 +978,7 @@ impl TestMap {
             .map(|at| &self.test_files[at])
             .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
             .filter(|t| {
-                unit_test_parent(&t.path, is_source)
+                unit_test_parent(&t.path, &self.lib_roots, is_source)
                     .is_some_and(|source| of.iter().any(|f| f.path == source))
             })
             .collect()
@@ -947,26 +1000,15 @@ impl TestMap {
                 Some(&self.files[at])
             })
             .collect();
-        let hops = of
-            .iter()
-            .filter_map(|f| f.nearest.as_ref().map(|(hops, _)| *hops))
-            .min()
-            .filter(|hops| *hops <= NEAR_HOPS);
-        // Files that share a list give it once.
-        let mut lists: Vec<&Arc<[u32]>> = of
-            .iter()
-            .filter_map(|f| f.nearest.as_ref())
-            .filter(|(at, _)| Some(*at) == hops)
-            .map(|(_, near)| near)
-            .collect();
-        lists.sort_unstable_by_key(|list| Arc::as_ptr(list).cast::<u32>());
-        lists.dedup_by(|a, b| Arc::ptr_eq(a, b));
-        let mut near: Vec<u32> = lists
-            .into_iter()
-            .flat_map(|list| list.iter().copied())
-            .collect();
-        near.sort_unstable();
-        near.dedup();
+        // Unit tests kept in a file of their own run with the file they test.
+        let apart = self.apart_of(&of);
+        let (hops, mut near) = match nearest_of(of.iter().map(|f| &f.nearest), &|_| false) {
+            (None, _) => nearest_of(of.iter().map(|f| &f.nearest_units), &|number| {
+                let path = self.test_files.get(number as usize).map(|t| &t.path);
+                apart.iter().any(|t| Some(&t.path) == path)
+            }),
+            found => found,
+        };
         let more = near.len().saturating_sub(MAX_LISTED);
         near.truncate(MAX_LISTED);
         // The numbers are places in `test_files`, so they are in path order.
@@ -981,8 +1023,6 @@ impl TestMap {
                 .ok()
                 .map(|at| &self.test_files[at])
         };
-        // Unit tests kept in a file of their own run with the file they test.
-        let apart = self.apart_of(&of);
         let unit_file_tests: usize = apart.iter().map(|t| t.tests.len()).sum();
         let unit_files: Vec<String> = apart
             .iter()
@@ -1022,15 +1062,48 @@ impl TestMap {
     }
 }
 
+/// The smallest step count of `lists` that is at most [`NEAR_HOPS`], and the
+/// test files at it, in path order and without those `own` names.
+fn nearest_of<'a>(
+    lists: impl Iterator<Item = &'a Option<(u32, Arc<[u32]>)>> + Clone,
+    own: &dyn Fn(u32) -> bool,
+) -> (Option<u32>, Vec<u32>) {
+    let hops = lists
+        .clone()
+        .filter_map(|list| list.as_ref())
+        .filter(|(hops, near)| *hops <= NEAR_HOPS && !near.iter().all(|n| own(*n)))
+        .map(|(hops, _)| *hops)
+        .min();
+    // Files that share a list give it once.
+    let mut at_hops: Vec<&Arc<[u32]>> = lists
+        .filter_map(|list| list.as_ref())
+        .filter(|(at, _)| Some(*at) == hops)
+        .map(|(_, near)| near)
+        .collect();
+    at_hops.sort_unstable_by_key(|list| Arc::as_ptr(list).cast::<u32>());
+    at_hops.dedup_by(|a, b| Arc::ptr_eq(a, b));
+    let mut near: Vec<u32> = at_hops
+        .into_iter()
+        .flat_map(|list| list.iter().copied())
+        .filter(|number| !own(*number))
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    (hops, near)
+}
+
 /// The folders whose unit-test files (`<dir>/tests.rs`, `<dir>/tests/…`)
 /// may test the source file `path` ([`unit_test_parent`]): `src/net` for
-/// `src/net.rs`, `src` for `src/lib.rs` (and `src/lib`).
-fn module_dirs(path: &str) -> impl Iterator<Item = &str> {
+/// `src/net.rs`, `src` for `src/lib.rs` (and `src/lib`) and for the root file
+/// a manifest names.
+fn module_dirs<'a>(path: &'a str, roots: &LibRoots) -> impl Iterator<Item = &'a str> {
     let own = path.strip_suffix(".rs");
     let parent = ["mod.rs", "lib.rs", "main.rs"]
         .into_iter()
         .find_map(|name| path.strip_suffix(name)?.strip_suffix('/'));
-    own.into_iter().chain(parent)
+    let folder = path.rsplit_once('/').map(|(dir, _)| dir);
+    let named = folder.filter(|dir| roots.get(*dir).is_some_and(|root| root == path));
+    own.into_iter().chain(parent.or(named))
 }
 
 /// A test file worth running after a change.

@@ -80,14 +80,37 @@ fn tested_module_dir(path: &str) -> Option<&str> {
 
 /// The file of the module a unit-test file ([`is_unit_test_file`]) tests:
 /// `net.rs` for `net/tests.rs` or `net/tests/proxy.rs`, else `net/mod.rs`,
-/// and the crate root (`lib.rs`, `main.rs`) for `src/tests.rs`. `exists`
-/// says which files there are; `None` when none of them is.
-pub(crate) fn unit_test_parent(path: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
+/// and the crate root for `src/tests.rs`: the one `lib_roots` has for the
+/// folder ([`LibRoots`]), `lib.rs` or `main.rs`. `exists` says which files
+/// there are; `None` when none of them is.
+pub(crate) fn unit_test_parent(
+    path: &str,
+    lib_roots: &LibRoots,
+    exists: impl Fn(&str) -> bool,
+) -> Option<String> {
     let dir = tested_module_dir(path)?;
-    ["{dir}.rs", "{dir}/mod.rs", "{dir}/lib.rs", "{dir}/main.rs"]
+    let named = lib_roots.get(dir).cloned();
+    [format!("{dir}.rs"), format!("{dir}/mod.rs")]
         .into_iter()
-        .map(|pattern| pattern.replace("{dir}", dir))
+        .chain(named)
+        .chain([format!("{dir}/lib.rs"), format!("{dir}/main.rs")])
         .find(|candidate| exists(candidate))
+}
+
+/// The root files of the libraries whose manifest names one, by the folder
+/// they stand in: `crates/tray/src` -> `crates/tray/src/tray.rs`.
+pub(crate) type LibRoots = std::collections::HashMap<String, String>;
+
+/// The [`LibRoots`] of `crates`.
+pub(crate) fn lib_roots(crates: &[cl_parse::CrateInfo]) -> LibRoots {
+    crates
+        .iter()
+        .filter(|c| c.lib_path.is_some())
+        .filter_map(|c| {
+            let root = c.lib_root();
+            Some((root.rsplit_once('/')?.0.to_string(), root))
+        })
+        .collect()
 }
 
 /// The path of the build script of a crate in `dir` (`""` for the
@@ -558,8 +581,14 @@ mod tests {
             "crates/x/src/net.rs",
             "crates/x/src/store/mod.rs",
             "app/src/main.rs",
+            "crates/tray/src/tray_icon.rs",
+            "crates/tray/src/main.rs",
         ];
-        let parent = |path: &str| unit_test_parent(path, |f| files.contains(&f));
+        let named = LibRoots::from([(
+            "crates/tray/src".to_string(),
+            "crates/tray/src/tray_icon.rs".to_string(),
+        )]);
+        let parent = |path: &str| unit_test_parent(path, &named, |f| files.contains(&f));
         for (test, module) in [
             ("crates/x/src/net/tests.rs", "crates/x/src/net.rs"),
             ("crates/x/src/net/tests/proxy.rs", "crates/x/src/net.rs"),
@@ -567,6 +596,8 @@ mod tests {
             ("crates/x/src/tests.rs", "crates/x/src/lib.rs"),
             ("crates/x/src/tests/mod.rs", "crates/x/src/lib.rs"),
             ("app/src/tests.rs", "app/src/main.rs"),
+            // The library's root before the program's.
+            ("crates/tray/src/tests.rs", "crates/tray/src/tray_icon.rs"),
         ] {
             assert_eq!(parent(test).as_deref(), Some(module), "{test}");
         }

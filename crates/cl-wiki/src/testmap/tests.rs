@@ -244,6 +244,8 @@ fn the_files_of_a_go_package_share_one_list_of_direct_tests() {
 #[test]
 fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
     let sources = [
+        "crates/tray/src/main.rs",
+        "crates/tray/src/tray_icon.rs",
         "src/a.rs",
         "src/io/mod.rs",
         "src/lib.rs",
@@ -253,6 +255,7 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
         "tests/src/x.rs",
     ];
     let tests = [
+        "crates/tray/src/tests.rs",
         "src/a/tests.rs",
         "src/b/tests.rs",
         "src/io/tests.rs",
@@ -272,6 +275,7 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
         indirect: Vec::new(),
         indirect_total: 0,
         nearest: None,
+        nearest_units: None,
     };
     let map = TestMap {
         tests_total: tests.len(),
@@ -294,6 +298,10 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
             .collect(),
         files: sources.iter().map(|p| file(p)).collect(),
         untested: Vec::new(),
+        lib_roots: LibRoots::from([(
+            "crates/tray/src".to_string(),
+            "crates/tray/src/tray_icon.rs".to_string(),
+        )]),
     };
     // The pass over every test file that the lookup by path stands for.
     let scan = |of: &[&FileTests]| -> Vec<String> {
@@ -302,7 +310,7 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
             .iter()
             .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
             .filter(|t| {
-                unit_test_parent(&t.path, is_source)
+                unit_test_parent(&t.path, &map.lib_roots, is_source)
                     .is_some_and(|source| of.iter().any(|f| f.path == source))
             })
             .map(|t| t.path.clone())
@@ -319,7 +327,7 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
             assert_eq!(found(&[a, b]), scan(&[a, b]), "{} {}", a.path, b.path);
         }
     }
-    assert!(any >= 5, "{any}");
+    assert!(any >= 6, "{any}");
     let all: Vec<&FileTests> = map.files.iter().collect();
     assert_eq!(found(&all), scan(&all));
 }
@@ -453,6 +461,7 @@ fn go_groups_reach_what_the_old_package_edges_reach() {
         dependents,
         groups,
         credits: HashMap::new(),
+        lib_roots: LibRoots::new(),
     };
     let old_reached = |changed: &[String]| {
         let mut hit: BTreeMap<String, (u32, Vec<String>)> = BTreeMap::new();

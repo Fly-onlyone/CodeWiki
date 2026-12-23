@@ -70,9 +70,11 @@ fn map(mut test_files: Vec<TestFile>, reached: &[(&str, &[&str])]) -> TestMap {
                 indirect: Vec::new(),
                 indirect_total: 0,
                 nearest: None,
+                nearest_units: None,
             })
             .collect(),
         untested: Vec::new(),
+        lib_roots: Default::default(),
     }
 }
 
@@ -680,6 +682,7 @@ fn the_unit_of_each_test_is_the_one_the_inverted_map_of_direct_sources_gives() {
         indirect: Vec::new(),
         indirect_total: 0,
         nearest: None,
+        nearest_units: None,
     };
     let shared = TestMap {
         tests_total: 0,
@@ -711,6 +714,7 @@ fn the_unit_of_each_test_is_the_one_the_inverted_map_of_direct_sources_gives() {
             source("web/u.ts", own(&[])),
         ],
         untested: Vec::new(),
+        lib_roots: Default::default(),
     };
     // Read back, every file has a list of its own.
     let read_back: TestMap =

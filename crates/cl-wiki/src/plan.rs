@@ -151,6 +151,7 @@ impl<'a> Repo<'a> {
                 test_files: Vec::new(),
                 files: Vec::new(),
                 untested: Vec::new(),
+                lib_roots: Default::default(),
             },
         )
     }

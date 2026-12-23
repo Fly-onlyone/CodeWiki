@@ -58,7 +58,7 @@ Each row ends with two round buttons. Rest the pointer on one to read what it do
 
 A linked git worktree is another copy of a repository. A coding agent often makes one for a task. CodeLore answers the agent there like in any folder, but the worktree is not a project on Home. The row of its repository says how many worktrees it has. While you have a worktree open, Home lists it, with the repository it belongs to. When a worktree's folder is removed, CodeLore forgets it and deletes its index.
 
-A wiki that you sync in a worktree is the repository's wiki. Its notes name the repository, not the worktree's folder.
+A wiki that you sync in a worktree is the repository's wiki. Its notes name the repository, not the worktree's folder. A worktree inside the repository's own folder, such as `.claude/worktrees/`, is not read as a second copy when you sync the repository.
 
 ## When a project's folder is not found
 

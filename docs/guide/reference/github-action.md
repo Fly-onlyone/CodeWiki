@@ -50,7 +50,7 @@ Leave `wiki: check` out when the wiki is not committed to the repository, or whe
 
 | Input | Default | What it does |
 | --- | --- | --- |
-| `version` | `latest` | The CodeLore release to use, as in `0.11.0`. Name one to keep runs the same. |
+| `version` | `latest` | The CodeLore release to use, as in `0.11.1`. Name one to keep runs the same. |
 | `repo` | `.` | The repository's root, from the workspace. |
 | `check` | `true` | Runs `codelore check` and writes the report. |
 | `fail-on` | `never` | The lowest level of a finding that fails the job: `note`, `warning`, `error` or `never`. |

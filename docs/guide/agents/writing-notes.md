@@ -86,7 +86,7 @@ In Claude Code with the plugin, run `/codelore:write-notes`:
 /codelore:write-notes                      the first 5 notes that wait
 /codelore:write-notes waiting 12           the first 12
 /codelore:write-notes waiting all          every note that waits, 20 at a time
-/codelore:write-notes 01-Core/cw-parse/    the waiting notes of one folder
+/codelore:write-notes 01-Core/cl-parse/    the waiting notes of one folder
 /codelore:write-notes "Scan Module"        one note
 /codelore:write-notes changed              the notes about the files you changed
 ```
@@ -106,9 +106,11 @@ When a session starts fresh (startup, resume or `/clear`), the briefing tells th
 * **Claude Code** starts the `codelore:note-writer` agent in the background, on Sonnet, when you send your first message. It tells you in one line.
 * **Codex** uses its `write-notes` skill after your first request.
 
-It writes 20 notes per session by default, stale ones first, so it uses your allowance. **Notes per session** sets 5, 10, 20, 50, 100 or Unlimited. One note-writer writes at most 20, so Claude Code starts one for each 20 notes, all at once. Codex lists 20 at a time until it has written them all.
+It writes 20 notes per session by default, stale ones first, so it uses your allowance. **Notes per session** sets 5, 10, 20, 50, 100 or Unlimited. One note-writer writes at most 20, so Claude Code starts one for each 20 notes, at most eight at a time: the next one starts when one finishes. Codex lists 20 at a time until it has written them all.
 
 Several sessions at once get different notes: a listed note is lent to one agent for 30 minutes.
+
+When many agents write at once, each waits for its turn. A call that gets no turn within a minute answers that CodeLore is busy and that nothing was changed, and the agent makes it again.
 
 ### After the code changes
 

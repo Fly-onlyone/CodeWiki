@@ -227,6 +227,53 @@ fn names_imported_from_the_top_of_a_python_package_cost_a_few_steps_each() {
     assert!(assert_same_answers(&python_package(6, 3), &[]) > 20);
 }
 
+/// `count` C# namespaces of five classes each, and a test namespace whose
+/// files use them all, as the tests of a project do.
+fn csharp_namespaces(count: usize) -> World {
+    let mut w = World::default();
+    for n in 0..count {
+        let space = format!("App::N{n}");
+        let file = format!("src/N{n}.cs");
+        w.symbols.push(symbol(&space, SymbolKind::Module, &file));
+        for c in n * 5..(n + 1) * 5 {
+            let class = format!("{space}::C{c}");
+            w.symbols.push(symbol(&class, SymbolKind::Class, &file));
+        }
+        w.glob("App::Tests", &space);
+    }
+    w.symbols
+        .push(symbol("App::Tests", SymbolKind::Module, "tests/T.cs"));
+    w
+}
+
+#[test]
+fn a_csharp_name_is_looked_for_in_the_namespaces_that_have_it() {
+    for count in [FEW_GLOBS + 16, 2 * (FEW_GLOBS + 16)] {
+        let w = csharp_namespaces(count);
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        for n in 0..count {
+            let k = n * 5 + 2;
+            let hit = r.lookup(&[format!("C{k}")], "App::Tests", None);
+            let wanted = format!("App::N{n}::C{k}");
+            assert_eq!(hit.map(|s| s.qualified.as_str()), Some(wanted.as_str()));
+            assert!(
+                r.lookup(&[format!("Missing{n}")], "App::Tests", None)
+                    .is_none()
+            );
+        }
+        // Before, each name was tried in every namespace the tests use.
+        let steps = r.glob_steps.get();
+        assert!(
+            steps <= 2 * count,
+            "{steps} namespaces tried for {count} names"
+        );
+        let mut names: Vec<String> = (0..count * 5).step_by(7).map(|c| format!("C{c}")).collect();
+        names.extend(["N3", "Missing"].map(String::from));
+        answers_in_both_modes(&w, "App::Tests", &names);
+    }
+}
+
 /// Headers that declare the same names at the same and at different
 /// depths from the modules that include them, a chain past the depth the
 /// walk goes, and private names.

@@ -79,10 +79,16 @@ impl<'a> Resolver<'a> {
                     .flatten()
             })
             .or_else(|| {
-                self.globs
-                    .get(module)?
-                    .iter()
-                    .find_map(|g| direct(&g.join("::")))
+                // Only the targets that can have the name: a namespace holds
+                // the `using`s of all its files, and each name tried them all.
+                let globs = self.globs.get(module)?;
+                self.glob_positions(module, &path[0], globs)
+                    .into_iter()
+                    .find_map(|p| {
+                        #[cfg(test)]
+                        self.glob_steps.set(self.glob_steps.get() + 1);
+                        direct(&globs[p].join("::"))
+                    })
             })
     }
 

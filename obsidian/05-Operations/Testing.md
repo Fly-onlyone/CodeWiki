@@ -19,7 +19,7 @@ cargo test --workspace
 
 ```text
 Files with tests: 242
-Tests: 1997
+Tests: 2000
 Source files no test reaches: 22
 .github/scripts/upstream_check.py
 crates/cl-parse/src/c/references.rs

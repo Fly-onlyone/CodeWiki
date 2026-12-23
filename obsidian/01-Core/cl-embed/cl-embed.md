@@ -76,7 +76,7 @@ And 27 more items.
 
 ## Tested by
 
-17 tests inline in the crate's source files.
+18 tests inline in the crate's source files.
 
 - [[Tests of cl-embed]]
 

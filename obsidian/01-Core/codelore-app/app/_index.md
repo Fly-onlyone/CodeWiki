@@ -18,7 +18,7 @@ tags: [moc, core, app]
 - [[Render Module (app)]] — module `codelore_app::app::render` defining 2 items, including `window_title` and `title_bar`.
 - [[Repos Module (app)]] — module `codelore_app::app::repos` defining 10 items, including `startup_command`, `parse_repos`, and `listed`.
 - [[Search Module (app)]] — module `codelore_app::app::search` defining 1 items, including `SUGGESTIONS_MIN_WIDTH`.
-- [[Tabs Module]] — module `codelore_app::app::tabs` defining 3 items, including `focus_leaves_home`, `zone_label`, and `page_title`.
+- [[Tabs Module]] — module `codelore_app::app::tabs` defining 8 items, including `HomeOpening`, `Adrift`, and `focus_leaves_home`.
 - [[Toolbar Module]] — module `codelore_app::app::toolbar` defining 3 items, including `ToolbarFit`, `search_hint`, and `toolbar_fit`.
 
 ## See also

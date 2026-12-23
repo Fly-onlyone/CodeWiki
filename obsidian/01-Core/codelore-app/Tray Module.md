@@ -27,6 +27,7 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 ## Items
 
 - `const ICON_RESOURCE: u16` — the icon in the program's resources (`resources/windows_resource.rs`).
+- `const ICON_NAME: &str` — what Windows calls the icon.
 - `pub const RECENT_ROWS: usize` — how many repositories "Recent repositories" lists.
 - `pub enum Command` — what a row of the menu asks the app to do.
 - `pub struct Snapshot` — what the tray shows of the app, at one moment.

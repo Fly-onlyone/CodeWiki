@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Tabs Module
 
-> Module `codelore_app::app::tabs` defining 3 items, including `focus_leaves_home`, `zone_label`, and `page_title`.
+> Module `codelore_app::app::tabs` defining 8 items, including `HomeOpening`, `Adrift`, and `focus_leaves_home`.
 
 ## What it does
 
@@ -29,6 +29,11 @@ The active tab's page and history live in the view itself. `stash_tab` copies th
 ## Items
 
 - `pub(crate) fn focus_leaves_home(on_home: bool, home_search_focused: bool) -> bool` — whether the focus must go back to the app's view before a frame: Home is not on show and its search field, which only Home draws, still has it.
+- `pub(crate) enum HomeOpening` — home on its way to be ready to type in: its search field takes the focus.
+- `pub(crate) const FRAMES_ADRIFT: u8` — for how many frames what has the focus may stay undrawn. A field takes the focus in the frame that opens it and is drawn a frame or two later: the page is laid out first and drawn by a view of its own, and the sidebar's filter slides in from nothing.
+- `pub(crate) const FRAMES_LEFT: u8` — the same for what was drawn until now: one more frame, for a page that is drawn again. A shortcut pressed right after Enter on a link got lost in a longer one.
+- `pub(crate) enum Adrift` — what becomes of a focus that was on nothing drawn.
+- `pub(crate) fn focus_adrift(held: bool, drawn: bool, frames: u8) -> Adrift` — judge a focus that was on nothing drawn, `frames` before it is given up: whether it is still where it was (`held`) and whether that is drawn now.
 - `pub(crate) fn page_title(page: &Page) -> String` — short name for a tab.
 - `pub(crate) fn zone_label(zone: &str) -> String` — `01-Core` -> `Core`.
 
@@ -38,8 +43,8 @@ The active tab's page and history live in the view itself. `stash_tab` copies th
 
 ## Used by
 
-- [[codelore-app]] — from `palette_matches`, `sidebar_list`, `start_frame`, `tab_bar`
-- [[App Module]] — from `the_keys_come_back_to_the_app_once_home_is_left`
+- [[codelore-app]] — from `AppView`, `focus_lost`, `follow_adrift_focus`, `palette_matches`
+- [[App Module]] — from `a_focus_on_nothing_drawn_waits_for_its_field_before_the_app_takes_it`, `homes_field_takes_the_keys_also_when_it_comes_after_the_page`, `the_keys_come_back_to_the_app_once_home_is_left`
 
 ## Tested by
 

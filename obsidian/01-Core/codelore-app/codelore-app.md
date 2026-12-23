@@ -134,7 +134,7 @@ And 35 more items.
 
 ## Tested by
 
-536 tests inline in the crate's source files.
+538 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codelore-app

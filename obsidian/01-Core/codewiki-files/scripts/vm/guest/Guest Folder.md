@@ -27,8 +27,8 @@ The `mcp-*.ps1` scripts act as a coding agent that talks to the `codelore-mcp` b
 - `scripts/vm/guest/mcp-proposals.ps1` — PowerShell, 116 lines
 - `scripts/vm/guest/mcp-flood.ps1` — PowerShell, 111 lines
 - `scripts/vm/guest/mcp-brief.ps1` — PowerShell, 106 lines
+- `scripts/vm/guest/suspend.ps1` — PowerShell, 106 lines
 - `scripts/vm/guest/embed-server.ps1` — PowerShell, 104 lines
-- `scripts/vm/guest/mcp-write.ps1` — PowerShell, 102 lines
 
 ## How it works
 
@@ -56,7 +56,7 @@ Each `mcp-*.ps1` starts the bridge, speaks JSON-RPC and prints facts as text lin
 
 Folder `scripts/vm/guest`, inside [[Vm Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 18 source files with 2239 lines in 1 folder: 18 in PowerShell.
+Holds 18 source files with 2249 lines in 1 folder: 18 in PowerShell.
 
 Files:
 
@@ -74,7 +74,7 @@ Files:
 - `sampler.ps1` — PowerShell, 56 lines
 - `scan-race.ps1` — PowerShell, 178 lines
 - `serve-logged.ps1` — PowerShell, 19 lines
-- `suspend.ps1` — PowerShell, 96 lines
+- `suspend.ps1` — PowerShell, 106 lines
 - `update-server.ps1` — PowerShell, 72 lines
 - `update-windows.ps1` — PowerShell, 48 lines
 - `writer-load.ps1` — PowerShell, 216 lines

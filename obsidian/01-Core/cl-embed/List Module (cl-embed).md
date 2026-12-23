@@ -51,7 +51,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-4 tests inline in `crates/cl-embed/src/list.rs`.
+5 tests inline in `crates/cl-embed/src/list.rs`.
 
 - [[Tests of cl-embed]] — `crates/cl-embed/tests/wire.rs`
 

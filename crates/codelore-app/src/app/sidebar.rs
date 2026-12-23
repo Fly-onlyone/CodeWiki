@@ -155,6 +155,12 @@ impl AppView {
             .is_focused(window)
     }
 
+    /// Whether the palette is open and was opened from the sidebar's filter.
+    pub(crate) fn palette_came_from_filter(&self, cx: &App) -> bool {
+        let filter = self.sidebar_filter.read(cx).focus_handle(cx);
+        self.palette_open && self.palette_return.as_ref() == Some(&filter)
+    }
+
     /// Escape in the sidebar's filter: one press empties it, which gives the
     /// tree back as it was, hides the field and leaves it.
     pub(crate) fn filter_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {

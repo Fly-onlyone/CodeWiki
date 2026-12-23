@@ -95,8 +95,13 @@ impl AppView {
                 InputEvent::PressEnter { .. } => this.open_filtered(cx),
                 // The focus went elsewhere, by a key or a view that takes it.
                 // A switch to another window is no leaving: the field still
-                // has the focus when the window comes back.
-                InputEvent::Blur if window.is_window_active() => this.fold_filter(window, cx),
+                // has the focus when the window comes back. Nor is the
+                // palette, which gives the focus back when it closes.
+                InputEvent::Blur
+                    if window.is_window_active() && !this.palette_came_from_filter(cx) =>
+                {
+                    this.fold_filter(window, cx);
+                }
                 _ => {}
             },
         );

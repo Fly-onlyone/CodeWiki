@@ -143,9 +143,14 @@ impl AppView {
         cx: &mut Context<Self>,
     ) {
         if self.palette_open {
-            // What was chosen decides where the keyboard goes.
+            // What was chosen decides where the keyboard goes, and the
+            // sidebar's filter is left.
+            let from_filter = self.palette_came_from_filter(cx);
             self.palette_return = None;
             self.toggle_palette(window, cx);
+            if from_filter {
+                self.fold_filter(window, cx);
+            }
         }
         match command {
             Command::Home => self.open_home(cx),

@@ -241,6 +241,8 @@ impl AppView {
     fn note_not_found(&mut self, asked: &str, message: String, cx: &mut Context<Self>) {
         log::warn!("Opening note: {message}");
         self.error = Some(message);
+        // Or the next note the user opens would open in the editor.
+        self.pending_edit = None;
         // A name typed or linked says nothing about the list.
         if !self.notes.iter().any(|note| note.path == asked) {
             return;

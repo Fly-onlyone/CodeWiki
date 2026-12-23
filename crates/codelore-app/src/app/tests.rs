@@ -333,3 +333,14 @@ fn open_recent_lists_as_many_as_the_tray() {
     assert_eq!(rows.len(), tray::RECENT_ROWS);
     assert_eq!(rows[0].0, "r1");
 }
+
+#[test]
+fn the_editor_waits_for_the_note_it_was_asked_on() {
+    use super::editing::edit_is_due;
+    // An open app shows another note while the one asked for loads.
+    assert!(!edit_is_due(Some(7), 7, true));
+    assert!(edit_is_due(Some(7), 8, true));
+    // The start page, or the page of an error, is no note.
+    assert!(!edit_is_due(Some(7), 8, false));
+    assert!(!edit_is_due(None, 8, true));
+}

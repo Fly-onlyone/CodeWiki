@@ -315,7 +315,7 @@ impl AppView {
             return;
         }
         if let Some(note) = first.strip_prefix("edit:") {
-            self.pending_edit = true;
+            self.pending_edit = Some(self.page_serial);
             self.open_note(note.to_string(), false, cx);
             return;
         }

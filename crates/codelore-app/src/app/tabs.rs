@@ -17,7 +17,7 @@ impl AppView {
         let holds = ready::Holds {
             busy: self.busy.is_some(),
             command: self.pending_command.is_some(),
-            edit: self.pending_edit,
+            edit: self.pending_edit.is_some(),
             palette: self.pending_palette.is_some(),
             settling: self.start_settling,
         };

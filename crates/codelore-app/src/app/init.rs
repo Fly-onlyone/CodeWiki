@@ -286,7 +286,7 @@ impl AppView {
             palette_selected: 0,
             pending_palette: None,
             pending_command: None,
-            pending_edit: false,
+            pending_edit: None,
             start_settling: false,
             requested_view: startup::launch().view.clone(),
             asked: Some(ready::label(

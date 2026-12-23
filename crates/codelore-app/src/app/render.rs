@@ -283,8 +283,9 @@ impl AppView {
                 .update(cx, |input, cx| input.set_value(query, window, cx));
             self.start_settling = true;
         }
-        if self.pending_edit && matches!(self.page, Page::Note { .. }) {
-            self.pending_edit = false;
+        let on_note = matches!(self.page, Page::Note { .. });
+        if editing::edit_is_due(self.pending_edit, self.page_serial, on_note) {
+            self.pending_edit = None;
             self.start_edit(window, cx);
             self.start_settling = true;
         }

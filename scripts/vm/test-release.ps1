@@ -4927,9 +4927,13 @@ Test-Case "HS3" "Ctrl+K from Home's search field" "right after a start from the 
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
     $closed = Shot "palette-from-home-search-closed"
     $again = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $closed)
+    # The field has the keyboard back: typing filters the list again, with no click.
+    Send-Text "hs-"; Wait-ScreenSettled -TimeoutSec 3
+    $typed = Shot "home-search-after-palette"
+    $filtered = Get-ImageChange (Join-Path $shots $closed) (Join-Path $shots $typed)
     Add-Result -Id "HS3" -Title "Ctrl+K from Home's search field" -Expect "the palette opens over Home with no click first; Escape closes it" `
-        -Status $(if ($change -ge 0.03 -and $again -lt $change / 2) { "pass" } else { "fail" }) -Shots @($search, $before, $after, $closed) `
-        -Observed "Home started from the Start menu with several projects opened before, no click; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window, Escape left $([math]::Round($again * 100, 1)) percent changed from the start; read the screenshots: the palette's box over Home, and the search field with its focus before it"
+        -Status $(if ($change -ge 0.03 -and $again -lt $change / 2 -and $filtered -ge 0.005) { "pass" } else { "fail" }) -Shots @($search, $before, $after, $closed, $typed) `
+        -Observed "Home started from the Start menu with several projects opened before, no click; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window, Escape left $([math]::Round($again * 100, 1)) percent changed from the start; 'hs-' typed then changed $([math]::Round($filtered * 100, 1)) percent; read the screenshots: the palette's box over Home, and the search field with its focus before it"
     Stop-GuestApp
     Complete-HsCase "HS3"
 }

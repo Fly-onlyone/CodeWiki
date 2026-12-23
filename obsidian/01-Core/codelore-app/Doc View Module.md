@@ -101,18 +101,18 @@ What they leave unprotected: all drawing. No test draws a block, a link, a selec
 
 ## Gotchas
 
-- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set`, `DocPage::show` and `set_search` use it.
-- `PageSlot::set`, `DocPage::show` and `set_search` are cheap each frame: they act only when something changed.
+- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set`, `DocPage::show` and `set_search` use it, and act only when something changed.
 - A stat tile has no shadow on purpose. Give it one and it paints over the tile before it.
 - The page ids include a serial, so state kept for one page does not leak into the next.
 - `LinkedLine` is used only when a line has a link. Its highlight index points into the highlight list, so keep link and highlight pushes in step.
-- A strip off screen is not re-measured on a zoom change unless `remeasure` is called, which `render` does.
+- The list keeps measured heights, so `render` calls `remeasure` after a zoom change.
 - `DocPage` has no `Controls`. A `Field` draws nothing there, a `Secret` has no input, and a `Select` shows only its chosen label. Pages with those controls must go through `column`.
 - `SelectFocusScope` must sit directly around the select: GPUI keys the focus handle by the whole path of element ids, so an element with an id between them hides it.
 - Typeahead runs the action of every choice it finds, one per key. Keep the block's `typeahead` flag off for a setting sent to the backend.
 - `Block::Search` draws nothing without a `SearchSlot`. `column` never has one.
 - Escape on an empty search field passes on, since the app returns true only when it did something.
 - A code block's id is a hash of its text, so two blocks with the same text on one page share their scroll position.
+- Keep the lines of a code block restricted to sideways scroll, or the wheel's up and down slides the block sideways. A diff also turns ligatures off, so a removed line that starts with `>` keeps its minus.
 
 ## See also
 

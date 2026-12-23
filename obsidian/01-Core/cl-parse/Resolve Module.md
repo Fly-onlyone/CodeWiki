@@ -106,7 +106,7 @@ The resolve tests promise that every speed-up leaves the answer unchanged. They 
 - A segment with a colon, or one ambiguous path, never hides an answer.
 - With no room for names, a barrel tests each target and the answers stay the same.
 
-The tests in `crates/cl-parse/src/resolve/tests/growth.rs` and the large cases of `tests.rs` count work at growing sizes, so the cost stays near the size of the repository, not its square: barrels of 20,000 modules, umbrella headers, Python package imports, and a method name every class declares.
+The tests in `crates/cl-parse/src/resolve/tests/growth.rs` and the large cases of `tests.rs` count work at growing sizes, so the cost stays near the size of the repository, not its square: barrels of 20,000 modules, umbrella headers, Python package imports, a C# test namespace that uses many namespaces, and a method name every class declares.
 
 One test compares the full and indexed search on this repository; it runs only with `--ignored`.
 
@@ -114,7 +114,7 @@ Unprotected: no test names the `COMMON_*_METHODS` lists, and the work counts are
 
 ## Gotchas
 
-- Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. A call on an unknown receiver with a listed name is almost never a repository method, so only a private method of the caller's own module can match.
+- Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. For a listed name on an unknown receiver, only a private Rust method of the caller's own module can match; C and C++ callers get no match.
 - `TOOLCHAIN_CRATES` keeps `std`, `core`, `alloc`, `proc_macro` and `test` out of the outside-package report.
 - `MAX_REEXPORT_DEPTH` caps how far a chain of re-exports is followed, and `GLOB_HOPS` uses the same limit for globs. A longer chain is not followed, and the name stays unresolved.
 - The glob index must give the same answer as visiting every target. When a new import or glob form is added, `leads_anywhere` and `is_unknown` must call the target open, or the index would hide a real match.

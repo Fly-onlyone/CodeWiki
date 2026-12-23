@@ -82,11 +82,11 @@ cargo test -p codelore --test plugins
 
 ## What the tests protect
 
-The tests in this module promise that a client never starts a backend beside a live one. A start waits for a backend this program is starting, however slow; a held lock means adopt, not start; a silent backend counts as busy while its process or lock lives and as gone after; two starts waiting for a dying backend replace it once. No backend starts while starts are held (an update). A hung backend is stopped first, asked with its token and ended by its `Child`. One this program did not start is not replaced unless its process is certain. A backend never inherits the old-name mark.
+The tests in `crates/cl-client/src/local/tests.rs` promise that a client never starts a backend beside a live one. A start waits for a backend this program is starting, however slow. A held lock means adopt, not start, even when the port refuses. A silent backend counts as busy while its process or lock lives and as gone after. Two starts waiting for a dying backend replace it once. No backend starts while starts are held (an update). A hung backend is asked to stop with its token first. One this program started is ended by its `Child`. One left by another program is ended only when its process id is certain, and otherwise the replacement is refused. A backend never inherits the old-name mark.
 
-The quit path is held in two ways. Tests of who is asked and who is ended use a roomy budget of a second, so a loaded machine cannot drop the request: a backend that listened is asked with its token and left to finish, one that never listened or never answers is ended, and one another program started is only asked. Two tests then check the time: a quit with a silent backend ends within its budget plus a small lateness, never waiting for the backend's whole answer.
+The quit path is held in two ways. Tests of who is asked and who is ended use a roomy budget of a second, so a loaded machine cannot drop the request: a backend that listened is asked with its token and left to finish, one that never listened or never answers is ended, and one another program started is only asked. The tests of time allow a large lateness for a loaded machine, but never the two seconds of waiting for the backend's whole answer.
 
-Most of these tests run on Windows only and use `ping` as a stand-in process. They do not test the real backend or the real start of the program. The plugin tests listed with this note do not exercise this code directly.
+Many of these tests run on Windows only and use `ping` or `cmd` as a stand-in process. They do not test the real backend or the real start of the program. The plugin tests listed with this note do not exercise this code.
 
 ## Gotchas
 
@@ -96,7 +96,7 @@ Most of these tests run on Windows only and use `ping` as a stand-in process. Th
 - Without the console flags, the backend started by the console-less app gets a visible terminal and waits for it. Keep them.
 - The `STARTS` lock recovers from poisoning instead of panicking.
 - Quit gets 200 ms from GPUI, and the ask to a backend another program started is capped at 120 ms. On a loaded machine that ask can be dropped, so the app may leave such a backend running.
-- The quit tests need slack: a test of the time allows some lateness, and a test of who is asked uses a large budget. Do not tighten them.
+- The quit tests need slack: a test of the time allows 1.35 seconds of lateness, a test of who is asked uses a budget of a second, and a test waits up to 15 seconds for an ended process to be gone. Do not tighten them.
 
 ## See also
 

@@ -19,14 +19,14 @@ tags: [core, cl-client]
 `connect` picks a backend in a fixed order.
 
 1. `named` first. `CODELORE_URL` (or the legacy name) wins, and needs the token variable too. Otherwise a backend saved in settings is used when marked in use, after its token is read ([[Remote Module]]) and `/v1/health` answers.
-2. Else `running_in` reads `backend.json` in the data directory and checks health. If that backend reports an older version than this program (`is_older`), `stop` replaces it. A newer or unreadable version is kept.
-3. Else a local backend is started, `codelore serve`, and the client waits up to 30 seconds for `backend.json` to name one that answers. A process-wide `STARTS` lock allows one start at a time; the rules for waiting on another caller's start are in [[Local Module]].
+2. Else the backend that `backend.json` in the data directory names is probed. One that answers is used; if it is older than this program (`is_older`), `stop` tries to replace it. A newer or unreadable version is kept. A busy one is used too.
+3. Else `codelore serve` is started, and the client waits up to 30 seconds for `backend.json` to name a backend that answers. A process-wide `STARTS` lock allows one start at a time ([[Local Module]]).
 
 `find` is the same lookup but never starts anything and returns `Ok(None)` when nothing runs.
 
-`health` tells three things apart: a version, `Refused` (nothing listens) and `Silent` (no answer in time). On this machine the connect step is bounded to one second. `poll_status` uses that: a local backend that did not refuse and whose process has not ended is `busy`, not gone.
+`health` tells three things apart: a version, `Refused` (nothing listens) and `Silent` (no answer in time). On this machine the connect step is bounded to one second. `poll_status` also says whether a local backend that did not answer is busy: nothing refused the request and its process has not ended.
 
-Requests go through `get`, `put`, `post` and `delete`. Each adds the bearer header through `authorized`, and a client that called `with_client` also sends the client header. Each is wrapped in `noted`, which writes one Debug line: method, route without query, and status. An error answer becomes the backend's own `error` text, or `backend returned <status>`. `repo_id` registers a path, and when that fails on a remote backend it matches known repositories by id or folder name.
+Requests go through `get`, `put`, `post` and `delete`. Each adds the bearer header through `authorized`, and a client that called `with_client` also sends the client header. Each is wrapped in `noted`, which writes one Debug line: method, route without query, and status. An error answer becomes the backend's own `error` text, or `backend returned <status>`. A request that fails because the backend is refused, reset or timed out gives one plain sentence from `request_failure`. `repo_id` registers a path, and when that fails it matches known repositories by id or folder name.
 
 ## Items
 
@@ -92,20 +92,21 @@ cargo test -p cl-client --test log_secrets
 
 The tests in `crates/cl-client/src/tests.rs` run `Backend` against small fake backends on local sockets. They hold these promises:
 
-- The environment names the backend first, under the new `CODELORE_` names, with the legacy `CODEWIKI_` names as a fallback that the new ones win over. An address without its token is an error, never a fall back. A saved backend is used and never replaced by a local one.
-- `find` uses a running backend and starts none. Only an older backend is replaced.
-- `stop` asks with the token and waits until the backend is gone. Asking a dead backend fails at once.
+- The environment names the backend first, under the new `CODELORE_` names, with the legacy `CODEWIKI_` names as a fallback that the new ones win over. An address without its token is an error, never a fall back. A saved backend is used and never replaced by a local one (Windows only).
+- `find` uses a running backend and starts none. Only an older version counts as one to replace.
+- `stop` asks with the token and waits until the backend is gone. Asking a dead backend to stop fails at once.
 - Only a client that names itself sends the client header, and a backend without the status route has no status.
 - A backend without the decide or review route says so by its status, and one that has the route keeps its own reason. Batch results keep their order.
 - `get_optional` takes a 404 as nothing there.
 - A loopback address is told from another machine by its text.
 - A check finds a dead address and a wrong token.
-- Start rules: a start waits for the backend this program is starting, one that ends unanswered is replaced once, and no backend starts while starts are held.
 - A logged route has no query. A missing backend program and a backend that does not answer are told in plain words.
+
+The tests of [[Local Module]] hold the start rules and the busy or gone answer of `presence` and `poll_status`.
 
 The `log_secrets` test has its own program. It sends a search and a write with the log at Trace and asserts that the log holds the client's own request lines but never the token, the query, the body, an authorization header, or a line from the HTTP client libraries.
 
-Unprotected: a real `codelore serve`, the 30 second wait, the 600 second timeout, the busy-or-gone decision of `poll_status`, and the name fallback of `repo_id`.
+Unprotected: a real `codelore serve`, the 30 second wait, the 600 second timeout, and the name fallback of `repo_id`.
 
 ## Gotchas
 

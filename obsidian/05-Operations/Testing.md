@@ -44,18 +44,16 @@ crates/legacy-names/src/bin/codewiki-mcp.rs
 and 2 more
 ```
 
-The repository has these kinds of tests.
-
-- Tests inside the code: Rust unit tests next to the functions they check. They run on every commit with the workspace command above.
-- Tests in a crate's own `tests` folder: they use the crate's public surface, often through a real process, a real socket or a temporary git repository. Each has a suite note above.
-- `scripts/test-gpui-base.ps1` runs the unit tests of the vendored `gpui-base`, which is outside the workspace, so CI never builds them. For one run it copies the workspace lock file beside it, adds two dev-dependencies and stubs one helper that gpui 0.3 lacks, then puts every file back, also after a failure.
-- `scripts/vm/test-release.ps1`, a release test in a clean Windows guest. It restores a checkpoint, installs the packaged release, uses the app, uninstalls it, and keeps screenshots, a recording and a results file under `report`. `-Only` and `-Skip` choose cases.
-- `scripts/vm/guest/mcp-tool.ps1` runs inside the guest: it starts the MCP bridge over stdio and calls one tool.
-- Rename cases RB1 to RB5: an install of CodeWiki 0.10 updated by its own updater, the setup program run over it, and the old variables that must still work.
-- Cases for past bugs: VM1 has 12 bridges submit notes while `git status` loops. SC1 to SC4 measure an update's time and memory. BK1 to BK5 cover the backend of one data folder.
-- `-PreviousPackage` runs only the cases written for the previous release's bugs (SC4, BK1, BK2) against that release's package.
-- `scripts/sync-scale.ps1`, the scale sweep, run by hand before a release. It generates repositories of many shapes at growing sizes and fails when time, memory or a logged stage grows more than 2.8 times for a doubling of the size.
-- Manual checks of the running app, before a release.
+- Most tests sit inside the code. Larger suites are in each crate's `tests` folder and have their own notes.
+- `scripts/test-gpui-base.ps1` runs the tests of the vendored `gpui-base`, which is outside the workspace. It adds what they need for the run and restores the files after.
+- `scripts/vm/test-release.ps1` is the release test. It restores a clean guest, installs, uses and uninstalls the package, and keeps screenshots, a recording and results under `report`. `-Only` and `-Skip` pick cases.
+- `scripts/vm/guest/mcp-tool.ps1` calls one MCP tool through the bridge for the cases.
+- The RB cases cover the rename from CodeWiki.
+- Some cases exist for past bugs: many bridges submitting notes while git reads them, many note writers at once, a worktree inside the repository, scans racing with deletes, growth of time and memory, and a backend that stops answering.
+- `-PreviousPackage` runs only the cases written for the previous release's bugs. They differ for a CodeWiki package and a CodeLore one.
+- `-PreviousZip` adds the case where the previous CodeLore release updates itself to the new one.
+- `scripts/sync-scale.ps1` checks how a sync grows with repository size.
+- Some checks are manual.
 
 ## Depends on
 
@@ -72,17 +70,14 @@ The repository has these kinds of tests.
 
 ## Gotchas
 
-- The list of files no test reaches comes from the dependency graph. A file in it has no test that can reach it through imports. It is not a measured coverage figure.
-- A test the index cannot follow, such as a script or a process another test starts, may run a listed file anyway.
-- A file not in the list has a test that reaches it. That says nothing about how well the test checks it.
-- The release script needs Hyper-V, a prepared virtual machine with its checkpoint, and a built package. The workspace command does not run it.
-- Most release script cases build on the ones before them. A selection with `-Only` brings the cases the script lists as needs, and always gets the error-line check (ER9). With `-Hardened` it also gets S1.
-- The no-graphics-card list (`$NoGpuCases`, kept by hand at the top of the script) holds the cases that draw or move. A case outside it is not run in that pass, so add a new case by hand. Several 0.11.0 cases (RB1 to RB5, BK2 to BK5, WS1) are for the full pass.
-- RB1, RB2 and RB4 need the old CodeWiki zip and setup program (`-OldZip`, `-OldSetup`), and are skipped without them.
-- SC1 only records its time while `-ScanBudgetSeconds` is 0. SC4 has a limit from the start.
-- A failed VM1 that starts with RIG FAULT is a fault of the script or guest, not of the release.
-- The `gpui-base` run needs about 6 GB with `-Keep`.
-- The scale sweep needs a release build and a quiet machine. It points the data folders at its own scratch folder, so it never touches the user's installed copy.
+- `-Only` also runs the case that judges error reports at the end.
+- `-Hardened` turns Windows protection up before anything is installed.
+- Without a graphics card only a hand-kept subset of cases runs. Several newer cases, such as the rename, update and writer load ones, belong to the full pass.
+- Some rename cases need the old package (`-OldZip` or `-OldSetup`).
+- A time budget of zero only records the number.
+- `RIG FAULT` means the test rig failed, not the app.
+- With `-Keep`, the `gpui-base` test build takes about 6 GB.
+- Run the scale sweep on a quiet machine, or other work will add to the times.
 
 ## See also
 

@@ -17,17 +17,17 @@ The library every CodeLore client uses to reach the backend: the desktop app and
 
 ## How it works
 
-The crate answers one question: which backend does this client use? The order is: `CODELORE_URL` (with `CODELORE_TOKEN`; the legacy `CODEWIKI_` names still work), then the backend saved in settings, then the one on this machine named by `backend.json`, and last a new `codelore serve` it spawns itself. `env_remote`, `saved_remote` and `uses_remote` report the first two, so the app knows a backend is not its own to stop.
+The crate answers one question: which backend does this client use? The order is: `CODELORE_URL` (with `CODELORE_TOKEN`; the legacy `CODEWIKI_` names still work), then the backend saved in settings, then the one on this machine named by `backend.json`, and last a new `codelore serve` it spawns itself. A busy local backend is used, not replaced. `env_remote`, `saved_remote` and `uses_remote` report the first two, so the app knows a backend is not its own to stop.
 
 `check_remote` tests an address and token before saving: `/v1/health` must answer, then a call to `/v1/repos` proves the token. It saves nothing. `save_remote`, `use_local` and `forget_remote` pass through to [[Remote Module]].
 
-`health` says what an address answers: a version, refused (nothing listens) or silent. `is_older` compares versions with semver, so `connect` can replace an older local backend left from before an update.
+`health` says what an address answers: a version, refused or silent. `is_older` compares versions with semver, so `connect` can replace an older local backend left from before an update.
 
-Starting is serialized by a process-wide lock and a lock file that keeps one backend to a data folder ([[Local Module]]). `hold_starts` lets the app block new backends during an update. If the program cannot be spawned, `start_failure` turns the error into one plain sentence and logs the system's words.
+Starting is serialized by a process-wide lock and a lock file that keeps one backend to a data folder ([[Local Module]]). `hold_starts` lets the app block new backends during an update. If the program cannot be spawned, `start_failure` turns the error into one plain sentence and logs the system's words. A refused, reset or timed out request also gets one plain sentence.
 
 `status` asks `GET /v1/status` with a three-second limit. `poll_status` also says whether an unanswering backend is busy or gone. `shutdown` waits only 100 ms to connect, because the app asks as it quits and GPUI waits 200 ms. `with_client` makes every request name the client.
 
-Every request is noted by `noted` at Debug level: method, route and status. `route` drops the query string first, so a search text never reaches the log. `decide_proposals` approves or rejects several proposals in one request, and `review_proposal` carries a reviewing agent's decision.
+Requests made with `get`, `put`, `post` and `delete` are noted at Debug level by `noted`: method, route and status. `route` drops the query string first, so a search text never reaches the log. `decide_proposals` approves or rejects several proposals in one request, and `review_proposal` carries a reviewing agent's decision.
 
 ## Items
 
@@ -96,17 +96,17 @@ cargo test -p cl-client
 
 ## What the tests protect
 
-The crate's tests are in `crates/cl-client/src/tests.rs` and in the remote module, plus one end to end test in its own program (see [[Tests of cl-client]]). They use fake backends on local sockets and temporary data folders, so they need no real backend. Together they hold these promises:
+The crate's tests are in `crates/cl-client/src/tests.rs`, `crates/cl-client/src/local/tests.rs`, the remote and Win32 modules, plus one end to end test in its own program (see [[Tests of cl-client]]). They use fake backends on local sockets, stand-in processes and temporary data folders, so they need no real backend. Together they hold these promises:
 
 - Which backend a client uses: the environment first, under the `CODELORE_` names with the legacy `CODEWIKI_` names as a fallback, then the saved backend, then the local one named by `backend.json`. A named backend that fails is never replaced by a local one, and `find` starts nothing.
-- Only an older local backend is replaced, and starts are serialized.
-- `stop` waits for the backend to go, and a dead backend fails at once.
-- A check finds a dead address and a wrong token. Query values are encoded. `is_loopback_url` tells loopback hosts from look-alikes by text alone. Batch decisions keep their order, and an old backend without the decide or review route says so.
-- A missing backend program is reported as "missing, reinstall" with the file name only.
-- Saved remote settings keep the token encrypted.
+- No second backend starts beside a live or busy one, and a hung one is stopped before another starts.
+- `stop` waits for the backend to go, and a dead backend fails at once. A quit asks the backends it started and ends those that do not agree.
+- Only a process of the named program is ended by its id.
+- A check finds a dead address and a wrong token. Query values are encoded. Loopback hosts are told from look-alikes by text alone. Batch decisions keep their order, and an old backend without the decide or review route says so.
+- A missing backend program and a backend that does not answer are told in plain words.
 - A request leaves no token, query or body in the log at any level.
 
-What they leave unprotected: spawning the real `codelore serve`, the missing console window on Windows, request timeouts, the Win32 process end, and the pass-through functions `save_remote`, `use_local` and `forget_remote` beyond what the remote module's own tests cover. The saved-backend tests are compiled on Windows only.
+What they leave unprotected: spawning the real `codelore serve`, the missing console window on Windows, request timeouts, and the public functions `save_remote`, `use_local` and `forget_remote`. Several tests run on Windows only.
 
 ## Gotchas
 

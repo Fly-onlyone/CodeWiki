@@ -74,12 +74,12 @@ On quit, the app handler releases the instance slot, flushes the error reports, 
 
 ## Gotchas
 
-- The order inside `init_app` matters. The fonts come before any theme, and zoom comes after the themes because it reads their sizes.
+- The order inside `init_app` matters. The fonts come before any theme, and zoom comes after the themes because it takes their sizes as the sizes at 100%.
 - A second launch ends in step 4 without opening a window. Everything after it runs in the first app only.
 - The app does not link the engine crates. Everything else it needs comes from the backend over HTTP, except its own update (`cl-update`).
 - A start for the tray (`--tray`) builds the window but does not show it or take the focus.
 - The quit budget is 150 ms because GPUI gives every quit handler 200 ms together. A backend this app started that does not agree to stop in time is ended; one another program started is only asked, and a slow machine may drop that request.
-- Closing the window never closes it: it hides it while a tray icon exists, so unsaved edits stay.
+- While a tray icon exists, closing the window only hides it, so unsaved edits stay. Without a tray icon, closing ends the app, unless unsaved edits keep the window open.
 
 ## See also
 

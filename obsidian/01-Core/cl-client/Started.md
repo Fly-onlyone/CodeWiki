@@ -49,7 +49,7 @@ cargo test -p codelore --test plugins
 
 ## What the tests protect
 
-The tests of the local module use `Started` throughout. They check that a start waits for the backend this program is starting, and that its `published` pair is filled once the backend names its process. They also check the quit: a backend that listened is asked to stop with its token and left to finish, and one that never listened or never answers is ended. These tests give the quit a large budget, so that a loaded machine cannot make them fail on timing; separate tests check the time itself. Nothing tests `runs` alone, or a child whose status cannot be read.
+The tests of the local module use `Started` throughout. They check that a start waits for the backend this program is starting, and that its `published` pair is filled once the backend names its process. They also check the quit: a backend that listened is asked to stop with its token and left to finish, and one that never listened or never answers is ended. The tests of who is asked and who is ended give the quit a budget of a second, so that a loaded machine cannot make them fail on timing; other tests check the time itself with a wide margin. Nothing tests `runs` alone, or a child whose status cannot be read.
 
 ## Gotchas
 

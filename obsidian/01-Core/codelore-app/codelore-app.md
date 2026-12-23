@@ -19,13 +19,13 @@ It stays in the tray when its window closes, and it can start with Windows. An i
 
 ## How it works
 
-`main` runs the start in a fixed order. It renames old CodeWiki data folders, sets the motion speed, starts logging and error reports, and takes the single-instance slot. A second launch hands its request to the first and ends. Then GPUI runs, `init_app` sets up the shared parts (the `mui` host, motion, backdrop, fonts, themes, zoom and key bindings), and `open_main_window` opens the window.
+`main` runs the start in a fixed order. It renames old CodeWiki data folders, sets the motion speed, starts logging and error reports, and takes the single-instance slot. A second launch hands its request to the first and ends. Then GPUI runs, `init_app` sets up the shared parts (the `mui` host, motion, backdrop, fonts, themes, zoom, key bindings), and `open_main_window` opens the window. Started with `--tray`, as Windows starts it at sign-in, the window is made but not shown.
 
-`AppView` is the one view of the window. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Things that happen outside GPUI, such as a second launch, a tray click or a click on a notification, are sent as `Event` through a channel and carried out by one task, so none runs while GPUI is in the middle of a frame.
+`AppView` is the one view of the window. A shell draws it, with the backdrop, title bar and generated page. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Things that happen outside GPUI, such as a second launch, a tray click or a notification click, are sent as `Event` through a channel and carried out by one task, so none runs while GPUI is in the middle of a frame.
 
-The app asks the backend for its status every few seconds, for the tray and for the list of waiting notes. The same loop feeds the connection supervisor, which decides when to try a lost backend again, and shows a banner while the backend is lost or busy.
+The app asks the backend for its status every few seconds, for the tray and the list of waiting notes. The same loop feeds the connection supervisor, which decides when to try a lost backend again, and shows a banner while the backend is lost or busy.
 
-Closing the window only hides it while a tray icon exists. Quitting asks the backend to stop within a short budget, unless it is a remote one or an update is installing. Several small modules own one concern each: `zoom` scales design units, `glass` fits the see-through surfaces to the theme's contrast, `efficiency` puts the process in efficiency mode while nobody uses it, and `motion` holds animations still.
+Closing the window only hides it while a tray icon exists. Without one, closing ends the app, unless unsaved edits keep it open. Quitting asks the backend to stop within a short budget, unless it is a remote one or an update is installing. Several small modules own one concern each: `zoom` scales design units, `glass` fits the see-through surfaces to the theme's contrast, `efficiency` puts the process in efficiency mode while nobody uses it, and `motion` holds animations still.
 
 ## Items
 

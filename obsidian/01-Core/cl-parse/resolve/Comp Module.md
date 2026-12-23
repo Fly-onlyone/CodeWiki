@@ -58,13 +58,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-This file has no tests of its own. The tests of the glob index sit in `crates/cl-parse/src/resolve/tests.rs`, and they reach `Comp` and `GlobIndex` through the resolver. They build worlds of barrels, chains of barrels, diamonds, cycles (also in the middle of a chain), aliases, folder modules and opaque Go, Kotlin and C# namespaces. Each time they compare the indexed lookup with a mode that visits every glob target, and the answers must be the same. They also hold the depth limit (a chain of single globs resolves to depth six and no further), a segment with a colon, one ambiguous path that leaves an unrelated barrel indexed, the case with no room for names (the `TooMany` and open fallbacks, where a barrel tests each target and nothing is stored), and the cost: a target that many modules glob is stored once, and a chain of globs costs a little for each link.
+This file has no tests of its own. The tests of the glob index sit in `crates/cl-parse/src/resolve/tests.rs` and reach `Comp` and `GlobIndex` through the resolver. They build barrels, chains of barrels, diamonds, cycles (also in the middle of a chain), aliases, folder modules and opaque Go, Kotlin and C# namespaces. Each time they compare the indexed lookup with a mode that visits every glob target, and the answers must be the same. They also hold the depth limit (a chain of single globs resolves to depth six and no further), a segment with a colon, one ambiguous path that leaves an unrelated barrel indexed, the case with no room for names (a barrel then tests each target and nothing is stored), and the cost: a target that many modules glob is stored once, and a chain of globs costs a little for each link.
 
-A test in `crates/cl-parse/src/resolve/tests/growth.rs` builds a Python package whose `__init__` globs its own subpackages, and requires that a name imported from the top tries only a few glob targets. The other growth tests there are about C includes and bare names, and do not reach this file.
+Two tests in `crates/cl-parse/src/resolve/tests/growth.rs` reach this code too. A Python package that globs its own subpackages must try only a few glob targets for a name imported from the top. A C# test namespace that uses many namespaces must try only a few for each name. The other growth tests are about C includes and bare names.
 
-One test, `the_indexed_scan_of_this_repository_matches_the_full_one`, scans the repository's own `crates` folder and compares the indexed edges with the full ones. It is ignored by default; run it with `--ignored`.
+One ignored test scans the repository's own `crates` folder and compares the indexed edges with the full ones; run it with `--ignored`.
 
-The listed `cl-wiki` tests scan small fixtures end to end and check the wiki. They use no glob barrels of this kind, so they only run the resolver past this code.
+The listed `cl-wiki` tests scan small fixtures with no glob barrels of this kind, so they only run the resolver past this code.
 
 Unprotected: no test builds a very long chain to prove that the custom `Drop` of `Comp` avoids a stack overflow, and `Comp::provides` and `Comp::closure` are checked only through full lookups.
 

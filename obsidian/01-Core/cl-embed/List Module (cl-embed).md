@@ -16,7 +16,7 @@ This module asks an embedding server which models it offers, so the Settings pag
 
 ## How it works
 
-`list_models` reads the chosen provider from the settings lookup. `local` and `none` have no list and give `None`. Ollama has its own path: `list_ollama` fetches the tag list, then asks `/api/show` for each model to learn whether it embeds. Every other server goes through `listed_by`, which picks the URL and parser for its [[Server]]: OpenAI at `/models`, LM Studio at `/api/v0/models`, and Lemonade, llama.cpp and mistral.rs at `/v1/models`. `fetch` makes the GET with a 10 second timeout and turns an HTTP refusal into an error that names the server. `arrange` then removes models marked as not embedding and sorts known embedders before unknown ones, each group by id.
+`list_models` reads the chosen provider from the settings lookup. No provider, `local` and `none` have no list and give `None`. An unknown name is an error. Ollama has its own path: `list_ollama` fetches the tag list, then asks `/api/show` for each model to learn whether it embeds. Every other server goes through `listed_by`, which picks the URL and parser for its [[Server]]: OpenAI at `/models`, LM Studio at `/api/v0/models`, and Lemonade, llama.cpp and mistral.rs at `/v1/models`. OpenAI without a key is not set up, so it gives `None` and sends nothing. `fetch` makes the GET with a 10 second timeout and turns an HTTP refusal into an error that names the server. `arrange` then removes models marked as not embedding and sorts known embedders before unknown ones, each group by id.
 
 ## Items
 
@@ -62,16 +62,17 @@ cargo test -p cl-embed --test wire
 
 ## What the tests protect
 
-The inline tests promise that each server's documented list shape is read correctly and that the result is what a pick list needs. LM Studio models are told apart by `type` and their loaded state is kept. OpenAI models are kept only when the id says embed. Lemonade models are read from `labels`, and a model with no labels stays in the list as unknown. `arrange` puts known embedders first, then unknown ones, each by id, and drops models known not to embed.
+The inline tests promise that each server's documented list shape is read correctly and that the result is what a pick list needs. LM Studio models are told apart by `type` and their loaded state is kept. OpenAI models are kept only when the id says embed. Lemonade models are read from `labels`, and a model with no labels stays in the list as unknown. `arrange` puts known embedders first, then unknown ones, each by id, and drops models known not to embed. OpenAI without a key gives no list and sends no request.
 
-`crates/cl-embed/tests/wire.rs` runs `list_models` over real HTTP against a stand-in server and pins the request side. Ollama is asked for `/api/tags` and then `/api/show` once per model. A model whose details fail is still listed, with its embedding value unknown. LM Studio is asked at `/api/v0/models` with its token as a bearer header. `local` and `none` give no list. A server that does not answer gives an error that names it.
+`crates/cl-embed/tests/wire.rs` runs `list_models` over real HTTP against a stand-in server and pins the request side. Ollama is asked for `/api/tags` and then `/api/show` once per model. A model whose details fail is still listed, with its embedding value unknown. LM Studio is asked at `/api/v0/models` with its token as a bearer header. `local` and `none` give no list. A server that does not answer gives an error that names it. The llama.cpp and mistral.rs list path is reached through the embedder tests, which check that the chosen model is listed.
 
-What they leave unprotected: the paths of llama.cpp, mistral.rs, Lemonade and OpenAI are reached only through the embedder tests, not through a list call. Nothing checks the 10 second limit, a server that changes its format and so gives an empty list, or an unknown provider name. The fixtures follow the documentation, not a run against a real server.
+What they leave unprotected: the list request of Lemonade and of OpenAI with a key, the 10 second limit, a server that changes its format and so gives an empty list, and an unknown provider name. The fixtures follow the documentation, not a run against a real server.
 
 ## Gotchas
 
 - `embedding` is a three-way value. `Some(false)` is removed; `None` (the server does not say) is kept but sorted last. llama.cpp and mistral.rs say nothing, so all their models are unknown.
 - OpenAI is judged by the id containing "embed". A model with another name would be hidden.
+- OpenAI without a key returns `None`, not an error, because the settings already say the provider is not set up.
 - Ollama is asked once per model, so a server with many models makes many calls. One that fails to answer only leaves that model unknown.
 - Parsers follow each server's documentation. A server that changes its format gives an empty list, not an error.
 - The 10 second limit exists because a person is watching the page.

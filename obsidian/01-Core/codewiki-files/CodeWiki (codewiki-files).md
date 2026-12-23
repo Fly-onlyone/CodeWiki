@@ -12,7 +12,7 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 13822 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 13827 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 2059 lines
 - `scripts/sync-scale.ps1` — PowerShell, 899 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
@@ -20,45 +20,44 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## How it works
 
-Three paths matter.
-
 ### Release notes
 
-`release-notes.ps1` writes the Markdown of a GitHub Release from the conventional commit subjects since the previous release tag. Feat goes under New, fix and perf under Fixes, the rest in a folded list. It adds the highlights from `docs/releases`, install steps and a checksum command. From 0.11.0 it says the CodeWiki-named zip is a copy for updates from CodeWiki 0.10.x only.
+`release-notes.ps1` writes the Markdown of a GitHub Release from conventional commits since the release before. `feat` goes under New, `fix` and `perf` under Fixes, the rest into a folded list. Highlights come from `docs/releases`. From 0.11.0 it also names the CodeWiki zip, a copy kept only for updates from 0.10.x.
 
 ### The VM test
 
-`test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases that install, use and uninstall the release, also over an install of CodeWiki 0.10.x. It saves screenshots, a recording and `results.json` under a report folder. `-Only` and `-Skip` pick cases, and a case brings the cases it builds on. `-NoGpuSubset` runs the list for a guest without a graphics card, and `-PreviousPackage` runs a 0.10.x package through the few cases written for its bugs.
+`test-release.ps1` restores a checkpoint, copies in the zip and setup program, and runs numbered cases. It keeps screenshots, a recording and `results.json`. `-Only` and `-Skip` pick cases.
 
-SC2 and SC3 run `guest/scan-race.ps1`: a sync reads a repository while its last files are deleted or replaced by folders, and must end with exit 0. SC1 and SC4 measure the time and peak memory of `codelore update`.
+- `-PreviousPackage` runs cases for the last release's bugs. Which cases depends on whether the package has the old CodeWiki name or the CodeLore name.
+- `-PreviousZip` lets the previous CodeLore release update itself to the package under test.
+- Other cases cover scans racing with deletes, time and memory, many note writers at once, and a worktree inside the repository.
 
-`Vm.ps1` drives the guest: PowerShell Direct, a scheduled task for desktop programs, and the Hyper-V WMI provider for screenshots and input. It can also read the focused window, change the guest's display scaling, and close a Firewall prompt that would cover later cases. `guest/agent.ps1` runs the scripts the host sends.
+`Vm.ps1` drives the guest through PowerShell Direct, a helper process (`guest/agent.ps1`) or a scheduled task, and Hyper-V for screenshots and input.
 
 ### The scale sweep
 
-`sync-scale.ps1` runs on the host with a release build. It generates 19 shapes of repository at growing sizes and runs the main commands on each. It fails when a measure grows more than 2.8 times for a doubling of the size, or a command fails.
+`sync-scale.ps1` generates 19 shapes of repository at growing sizes. It fails when a time, a memory peak or a logged sync stage grows more than 2.8 times per doubling, or a command fails.
 
 ## Items
 
-Holds 40 source files with 20743 lines in 4 folders: 38 in PowerShell and 2 in Batch.
+Holds 40 source files with 20748 lines in 4 folders: 38 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 40 source files, 20743 lines
+- [[Scripts Folder]] — 40 source files, 20748 lines
 
 ## Gotchas
 
-- The guest scripts run under Windows PowerShell 5.1. The host scripts need PowerShell 7 and the Hyper-V module.
-- The agent takes a request by renaming its json file, and the host may cancel the same way, so only one side wins. A script that never started is run again the old way. A script that started is never run twice.
-- Only a script that ends by timeout has its child processes killed. One that ends by itself leaves its children alone, because an uninstaller returns at once while a copy of it goes on deleting.
-- There is no fixed sleep in a case. It waits for a condition with a deadline. `-Pace` multiplies every wait.
-- `$NoGpuCases` is written by hand in `scripts/vm/test-release.ps1`. Add a new drawing case to it. A case that needs earlier state must be listed in `$CaseNeeds`, or an `-Only` list runs it without that state.
-- A display scaling set for a case takes effect only after a restart of the guest, and must be put back.
-- VM1 says RIG FAULT when the rig broke, not the release.
-- `-Plugin` copies only the host's Claude token into the guest and takes it back before the run ends.
-- `harden.ps1` only turns protection up and adds no exclusion, so what Windows stops is the finding.
-- The rig keeps some CodeWiki names on purpose (the `CODEWIKI_*` variables, the CodeWiki-named zip, the old install folder), because the upgrade from 0.10.x is under test.
-- `sync-scale.ps1` needs a release build, judges user processor time, and runs on a quiet machine. It points `CODELORE_DATA_DIR`, `APPDATA` and `LOCALAPPDATA` into its work folder and clears the `CODEWIKI_*` twins. It reads log lines by their wording, so a reworded line makes a stage vanish.
+- The guest runs Windows PowerShell 5.1; the host needs PowerShell 7 and the Hyper-V module.
+- The agent takes a request by renaming its file, so only one side wins. A started script is never run twice.
+- Only a script that timed out has its child processes killed.
+- Waits poll for a state instead of sleeping a fixed time. `-Pace` stretches the deliberate pauses.
+- The lists of cases that need no graphics card, and of what each case needs, are kept by hand.
+- A display scaling change needs a restart and is put back.
+- `-Plugin` copies only the Claude access token and takes it back.
+- `harden.ps1` only turns protection up and adds no exclusion.
+- The rig keeps some CodeWiki names on purpose.
+- The sweep needs a release build and a quiet machine. It points the data and settings folders into its own work folder, so an installed app is not touched. It reads stage times from log lines by their wording.
 
 ## See also
 

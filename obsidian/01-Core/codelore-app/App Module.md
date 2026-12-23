@@ -49,13 +49,13 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests check the window's measures that do not need a screen: the layout rules hold at every zoom, the find card gives up its parts in a fixed order to stay inside its page, and the toolbar drops labels before it runs past its edge. They also hold the search hint short enough never to be cut, the zoom key parsing, the first window staying inside the free part of the screen (also on a small screen at 150 percent), how the repository list splits present from missing, and how a linked worktree is recognised.
+The tests check the window's measures that need no screen: the layout rules hold at every zoom, the find card gives up its parts in a fixed order to stay inside its page and counts its icon buttons at their real size, and the toolbar drops labels before it runs past its edge. They hold the search hint short enough never to be cut, the zoom key parsing, the first window inside the free part of the screen (also on a small screen at 150 percent), how the repository list splits present from missing, and how a linked worktree is recognised.
 
-Other cases check that a start argument ending in a colon names a view, and that a mistyped view is not tried as a note while a drive letter, a note name or a path still is. Closing stops only a local backend and not during an update; a backend named by `CODELORE_URL` is left alone. The title names the repository except on Home. The Open Recent list is newest first, leaves out the open project and has as many rows as the tray.
+A start argument ending in a colon names a view, and a mistyped view is not tried as a note while a drive letter, a note name or a path still is. Closing stops only a local backend and not during an update; a backend named by `CODELORE_URL` is left alone. The title names the repository except on Home. The Open Recent list is newest first, leaves out the open project and has as many rows as the tray.
 
-Two promises concern focus and runs: the keys return to the app once the user leaves Home with the field focused, and when several background runs overlap, an older run never replaces a page the user asked for later, and the busy line clears only when the last run ends.
+Focus rules are checked as pure functions. The keys return to the app once the user leaves Home with its field focused. Home's field takes the keys when Home opens, unless the palette or a menu took them meanwhile. A focus on something not drawn waits a few frames before the app takes it. For background runs, an older run never replaces a page the user asked for later, and the busy line clears only when the last run ends.
 
-Nothing here draws a window or runs a GPUI event loop. The methods of `AppView` that touch focus, menus, tabs or the page are not covered by these tests; the guest test script covers them.
+Nothing here draws a window or runs a GPUI event loop. The methods of `AppView` that handle menus, tabs or the page are not covered.
 
 ## Gotchas
 

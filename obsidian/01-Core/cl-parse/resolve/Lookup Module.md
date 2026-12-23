@@ -16,13 +16,13 @@ This module answers one question for the resolver: what does the name written at
 
 ## How it works
 
-`lookup` first sends C and C++ modules to `lookup_c` (see [[C Module (resolve)]]). Otherwise it makes an absolute path with `absolutize`. A path that starts with `crate`, `self`, `super` or `Self` is resolved at once with `resolve_abs`. A C# module goes to `lookup_csharp`, where each candidate is one direct symbol lookup (alias, namespace, enclosing namespace, `using`). For other languages it builds candidates in order: the import target of the first segment, the path under the current module, and the path as a crate name. The first that resolves wins. If none does, the globs of the module are tried, but only at the positions `glob_positions` suggests.
+`lookup` first sends C and C++ modules to `lookup_c` (see [[C Module (resolve)]]). Otherwise it makes an absolute path with `absolutize`. A path that starts with `crate`, `self`, `super` or `Self` is resolved at once with `resolve_abs`. A C# module goes to `lookup_csharp`, which tries direct symbol lookups: the alias, the current namespace, a crate name, then the `using`s and enclosing namespaces that `glob_positions` says can hold the name. Other languages build candidates in order: the import target of the first segment, the path under the current module, and the path as a crate name. The first that resolves wins. If none does, the globs of the module are tried, again only at the positions `glob_positions` suggests.
 
 `lookup_from` calls `lookup`, then walks outward from `from` toward the module. It skips class bodies, because a bare name inside a method never means a sibling member. C# classes are the exception, for partial types, but a constructor never matches.
 
-`by_bare_name` is the fallback by name. Rust goes to `rust_bare_name`, and C and C++ go to `c_bare_name` in the C module. Other languages use `scan_bare_name`, with the answer cached per name, language, crate and `private_here`, since it does not depend on the caller's module.
+`by_bare_name` is the fallback by name. Rust goes to `rust_bare_name`, and C and C++ go to `c_bare_name`. Other languages use `scan_bare_name`, with the answer cached per name, language, crate and `private_here`, since it does not depend on the caller's module.
 
-`rust_bare_name` builds a `BareIndex` once for each name, grouping the symbols that `accept` takes: all, by crate and by declaring module. A call reads only the group of its own module and the groups for the crate and for all. A name that only one method has is taken (medium confidence) if the caller can see it. Next, one method in the caller's crate is taken (low). Last, one in the caller's own module is taken (low). With `private_here`, only a private method of the caller's module counts. `scan_bare_name` stays as the plain reference with the same rules, which the tests compare both grouped lookups with.
+`rust_bare_name` builds a `BareIndex` once for each name, grouping the symbols that `accept` takes: all, by crate and by declaring module. A call reads only the group of its own module and the groups for the crate and for all. A name that only one method has is taken (medium confidence) if the caller can see it. Next, one method in the caller's crate is taken (low). Last, one in the caller's own module is taken (low). With `private_here`, only a private method of the caller's module counts. `scan_bare_name` stays as the plain reference with the same rules.
 
 ## Items
 
@@ -58,15 +58,15 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/resolve/tests.rs` hold the promise that the grouped bare-name lookup gives exactly the answer of the plain scan. One test compares `scan_bare_name` and `by_bare_name`, the second ask coming from the cache, across seven languages, twelve modules (some with extra colons), nine names and both values of `private_here`. The cases include private, public and crate-wide methods, a crate the caller cannot reach, a function that `accept` rejects, and a symbol in an integration test. A test in `crates/cl-parse/src/resolve/tests/growth.rs` does the same for C and C++ callers, with walks kept and with almost no room for them.
+The tests in `crates/cl-parse/src/resolve/tests.rs` hold the promise that the grouped bare-name lookup gives exactly the answer of the plain scan. One test compares `scan_bare_name` and `by_bare_name`, the second ask coming from the cache, across seven languages, several modules (some with extra colons), many names and both values of `private_here`. The cases include private, public and crate-wide methods, a crate the caller cannot reach, a function that `accept` rejects, and a symbol in an integration test. A test in `crates/cl-parse/src/resolve/tests/growth.rs` does the same for C and C++ callers, with walks kept and with almost no room for them.
 
-Other tests count symbols looked at: a TypeScript method name that every class declares is scanned once, and a Rust or C++ one costs about the caller's own module per call, not every symbol.
+Other tests count work: a TypeScript method name that every class declares is scanned once, and a Rust or C++ one costs about the caller's own module per call, not every symbol. A C# test counts the namespaces tried for each name and checks that the index gives the same answers as trying all of them.
 
-Many tests there also run `lookup`, `lookup_from` and `resolve_abs` with every glob visited and with the index, and require equal answers. That covers the glob fallback of `lookup`.
+Many tests also run `lookup`, `lookup_from` and `resolve_abs` with every glob visited and with the index, and require equal answers. That covers the glob fallback of `lookup`.
 
 The `cl-wiki` integration tests run the resolver end to end and say little about this module in particular.
 
-Unprotected: the exact confidence for each tie, the walk outward in `lookup_from` beyond the equal-answers check, and `lookup_csharp`, which only an opaque namespace test touches. The work counts are upper bounds, so a slow but within-limit regression passes.
+Unprotected: the exact confidence for each tie, and the walk outward in `lookup_from` beyond the equal-answers check. The work counts are upper bounds, so a slow but within-limit regression passes.
 
 ## Gotchas
 

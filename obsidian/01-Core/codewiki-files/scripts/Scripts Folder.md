@@ -44,12 +44,12 @@ The `scripts` folder holds the tools that build, ship and clear away CodeLore on
 
 Folder `scripts`, in [[CodeWiki (codewiki-files)]].
 
-Holds 40 source files with 20743 lines in 4 folders: 38 in PowerShell and 2 in Batch.
+Holds 40 source files with 20748 lines in 4 folders: 38 in PowerShell and 2 in Batch.
 
 Folders below:
 
 - [[Icon Folder]] — 6 source files, 234 lines
-- [[Vm Folder]] — 25 source files, 18721 lines
+- [[Vm Folder]] — 25 source files, 18726 lines
 
 Files:
 

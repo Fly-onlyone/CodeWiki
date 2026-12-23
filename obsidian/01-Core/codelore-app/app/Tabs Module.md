@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-This file keeps the app's pages and tabs. It sets which page is shown, remembers back history, switches between tabs, and draws the tab strip under the toolbar. It also logs once per page that the page was drawn with its data, which tests and scripts read as a ready signal.
+This file keeps the app's pages and tabs. It sets which page is shown, remembers back history, switches between tabs, and draws the tab strip under the toolbar. It also takes the keyboard focus back when what had it is no longer on screen, and logs once per page that the page was drawn with its data, which tests and scripts read as a ready signal.
 
 ## Source
 
@@ -16,15 +16,15 @@ This file keeps the app's pages and tabs. It sets which page is shown, remembers
 
 ## How it works
 
-The active tab's page and history live in the view itself. `stash_tab` copies them into the tab, and `load_tab` copies the next tab's page back and calls `show_page`. `activate_tab` and `push_tab` both stash first and refuse when `can_leave` says an edit is unsaved. `new_tab` does nothing when tabs are turned off in the settings. `close_tabs` asks [[Tab Ops Module]] (`tab_ops::plan`) what remains. Closing every tab leaves one, on the wiki map.
+The active tab's page and history live in the view itself. `stash_tab` copies them into the tab, and `load_tab` copies the next tab's page back and calls `show_page`. `activate_tab` and `push_tab` both refuse when `can_leave` says an edit is unsaved. `new_tab` does nothing when tabs are turned off; a blank page opens Home in the new tab. `show_in_new_tab` switches to the tab that already shows the note instead of adding one. `close_tabs` asks [[Tab Ops Module]] (`tab_ops::plan`) what remains; closing every tab leaves one, on the wiki map. `next_tab` (Ctrl+Tab) and `prev_tab` (Ctrl+Shift+Tab) ask `tab_ops::step` for the neighbour and pass it to `activate_tab`.
 
-`next_tab` (Ctrl+Tab) and `prev_tab` (Ctrl+Shift+Tab) ask `tab_ops::step` for the neighbour, going round at the ends, and pass it to `activate_tab`, so they obey the same unsaved-edit check as a click on a tab.
+`set_page` swaps the page. It does nothing while a late run result is applied (`hold_page`, see [[Connect Module]]), or when `can_leave` says no. When asked it pushes the old page on a history capped at 50, skipping message and notice pages. `show_page` then resets what belongs to the page, such as the error, outline glide, details scroll, diagram viewer, fence nonce, Home's search and the recent menu. It reads the auto explain switch or who decides proposals for the pages that show them, opens the note's folder in the sidebar and calls `prepare_page`.
 
-`set_page` swaps the page. It does nothing while a late run result is applied (`hold_page`, see [[Connect Module]]), and it refuses when `can_leave` says no. When asked it pushes the old page on a history capped at 50, skipping message and notice pages. `show_page` then resets what belongs to the page: the error, the outline glide, the details scroll, the open diagram, a new fence nonce, Home's search, and the open menu. It reads the files some pages show (the auto explain switch, who decides proposals), drops a settings choice that waits for a second click, and opens the note's folder in the sidebar. Then it calls `prepare_page`.
+When the focus is lost, `focus_lost` waits some frames for a field still to be drawn; `follow_adrift_focus` looks again before each frame and `focus_adrift` decides.
 
 `tab_bar` draws the strip. Each tab has a `key` that stays with it when others close. A click selects, a secondary click opens the tab's menu, and the close button has `tab_stop(false)`, since the strip is one tab stop. A plus button opens a new tab.
 
-`announce_page` logs once per page when it is drawn with its data. `page_title` names a tab by its note's file name without `.md`, passed through `note_label`. `zone_label` drops a leading two-digit number from a folder name.
+`announce_page` logs once per page, and waits while work or a start argument is about to change it.
 
 ## Items
 
@@ -52,13 +52,13 @@ No test file reaches this code within three steps.
 
 ## Gotchas
 
-- Every `set_page` bumps `page_serial`, which keys the page-in animation and scroll state. A call that changes the page without going through `show_page` leaves stale state.
+- Every `show_page` bumps `page_serial`, which tells pages apart for the ready log. A change of page that skips `show_page` leaves stale state.
 - The fence nonce changes on each `show_page`. Anything holding the old one will see the app's fences as plain code.
 - `tab_page` must be used for any tab but the active one, because the active page is in the view, not in the tab.
+- A focus on something not drawn takes no shortcut until the app takes it back. A field that was never drawn gets `FRAMES_ADRIFT` frames, one that left with its page only `FRAMES_LEFT`.
 - The tab strip's close buttons show only when more than one tab exists.
-- Tabs are found by their `key`, not by their place, in the tab bar: a new tab takes the next key, and a key is never reused in a run.
+- Tabs are found by their `key`, not by their place, in the tab bar.
 - A message or notice page is never pushed on the back history, and its tab is titled `CodeLore`.
-- No test file reaches this code.
 
 ## See also
 

@@ -16,15 +16,17 @@ This file draws every frame of the app's window. It lays out the body (sidebar, 
 
 ## How it works
 
-`render` runs once per frame in this order. `start_frame` picks the diagram palette from the theme and redraws diagram pages when the palette or scale changed. It returns focus to the app when a layer closed, or when Home was left with its search field still focused, and carries out start arguments such as a palette query, an edit or a command. `sync_frame` then lets the views read what they need: the settings, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was.
+`render` runs once per frame. `start_frame` comes first. It picks the diagram palette from the theme and prepares the page again when the palette or diagram scale changed. It settles the focus, so that a closed layer or a left Home search field does not keep the keys. It lets Home's search take the focus once it is drawn. It also carries out start arguments.
 
-`sync_frame` also decides `details_make_way`: on the review page, when the details pane would leave the open proposal too little room, the details step aside, though the user's choice to show them is kept. From that it works out `pane_width`, the centre pane's width.
+`sync_frame` then lets the views read what they need: settings fields, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was. It also decides `details_make_way`: on the review page, when the details pane would leave the open proposal too little room, the details step aside, though the user's choice to show them is kept. From that it works out `pane_width`.
 
-The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. The settings select list, the context menu, the search suggestions and the toasts are drawn when they are open. `body` builds the layout. `fills_window` is true for Home, settings and the early messages: they have no sidebar, toolbar or tabs, but keep the busy bar and the reconnect banner. Other pages get a sidebar and details pane that slide, with the toolbar, busy line, tabs, banner and page between them.
+The palette, theme menu, recent menu and diagram viewer each use a `Presence`, so they stay drawn while they fade out.
 
-The root gets the app's `shortcuts`. `root_keys` handles Escape, Up and Down for whichever layer is on top. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
+`body` builds the layout. `fills_window` is true for Home, settings and the messages shown before the notes loaded: no sidebar, toolbar, tabs or details, only the busy bar and reconnect banner. Home has the way into settings at its foot. Other pages get sliding side panes, with the toolbar, busy line, tab strip (only when tabs are on), banner and page between them.
 
-`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip.
+The root gets the app's `shortcuts`, and `root_keys` handles Escape, Up and Down. `finish_frame` scrolls to a note to reveal and clears the shell's slots this frame did not use.
+
+`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and, after a zoom change, a zoom chip.
 
 ## Items
 
@@ -51,12 +53,11 @@ No test file reaches this code within three steps.
 ## Gotchas
 
 - The title bar must not be part of the cached view: its buttons stop answering there. The shell draws it.
-- A press on the title bar suppresses text selection. Windows keeps the release of a window-drag press, so the page's selection would otherwise never end.
+- A press on the title bar suppresses text selection and takes no keyboard focus. Windows keeps the release of a window-drag press, so the page's selection would otherwise never end.
 - Notifies made while a frame is built ask for no frame. `start_frame` calls `notify_after_draw` when a start argument ran, or nothing would move until the next input.
 - A pane keeps its width inside a frame that narrows, so its text does not wrap anew while it slides; a hidden pane at rest is not built.
 - The details pane can be hidden by the layout while `details_open` stays true, so `details_shown` is the truth about what is on screen.
 - The logo's ring is drawn only when the theme is not dark.
-- The tests only cover `window_title`: the repository name appears except on Home.
 
 ## See also
 

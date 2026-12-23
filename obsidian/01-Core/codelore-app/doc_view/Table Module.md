@@ -16,17 +16,18 @@ This file draws the tables of a generated page (health, coverage, hotspots and t
 
 ## How it works
 
-`draw_table` measures the columns, draws the head and each row, and wraps them in one card. `measured_floors` measures words in the fonts the table uses, and caches the widths by font, weight, zoom and text, because a hover redraws the table every frame.
+`draw_table` measures the columns and draws the head and rows as one card. `measured_floors` measures words in the table's fonts and caches the widths, because a hover redraws every frame.
 
-`column_floors` sets each column's least width from two numbers that `column_needs` gives. The first, what never breaks: the longest word of the head or of the text, the longest part of a path (paths break only after a `/`), the longest word of a code span, a chip, and a share cell's bar and label. The second, what a column would like: also a whole code span such as a command, and a few words of running text (up to `TEXT_FLOOR_CHARS`, none for a numeric column). Path and code are capped at `PATH_PART_CAP` characters.
+`column_floors` sets each column's least width from two numbers of `column_needs`:
 
-If the wished floors fit the room, they are used. If not, `give_way` brings them down toward the never-break floors, each column by the same share. If even those are too wide, they are kept, and `scrolls_sideways` says the table is wider than its room.
+- Never break: the longest word of the head or text, the longest path part (a path breaks only after `/`), the longest word of a code span, a chip, a share bar with its label.
+- Wished: also a whole code span and, for running text, a few words up to `TEXT_FLOOR_CHARS`. Numeric columns wish for nothing more.
 
-A table that scrolls is drawn by `sideways`, in a frame that takes only a sideways turn of the wheel. `sideways_scroll` hands every strip of one table the same scroll handle, so the head and all rows move together.
+Path and code are capped at `PATH_PART_CAP`. If the wished widths fit the room, they are used. Otherwise `give_way` brings every column toward its never-break width by the same share. A table that is still too wide keeps those widths and `scrolls_sideways`.
 
-`table_cell` gives each column a flex share by weight, never under its floor. `table_row` slides in the first few rows and shows a hover bar and tint. `draw_cell` draws a line, a chip, or a share bar.
+`sideways` draws a frame that takes only a sideways wheel turn, or Shift with the wheel. `sideways_bar` is always visible, so a cut column never looks like the whole table. `sideways_scroll` shares one handle across the strips.
 
-`draw_row` draws a list row as a button with its aside icon buttons. A press on an aside does not open the row. `row_keys` names each row by its action, adding a count for a second row with the same action.
+`table_cell` shares the room by weight and never goes under the floor. `table_row` slides in the first rows and adds the hover bar and tint. `draw_cell` draws a line, a chip or a share bar. `draw_row` is a list button with icon buttons aside; a press there does not open the row. `row_keys` names rows by their action, with a count for repeats.
 
 ## Items
 
@@ -72,13 +73,12 @@ No test file reaches this code within three steps.
 
 ## Gotchas
 
-- Rows are keyed by what they do, not by place. GPUI keeps element state, a tooltip included, under the id. With place keys, a removed row's tooltip "Remove from list" stayed behind on the row that took its place.
-- Each floor has a pixel to spare, because a sum of character advances can come out a hair short of the shaped text.
-- The head wraps as text, not as a flex item. A flex item is as wide as its text unwrapped and ran over the column before it.
-- A text floor is a count of characters turned into a width with the width of a digit, so it is an estimate for proportional text. A numeric column has no text floor on purpose.
-- Giving way below the never-break floors is not allowed. It once broke a path inside its name, a head inside a word, and let a chip run over the next column. The table scrolls instead.
-- The scroll handles of wide tables sit in a thread-local map keyed by page serial and table path. It is emptied when it holds over 256, so a table shown again may start at its left edge.
-- The index finds no test file that reaches this code, although the floors have tests in the doc view's own test file.
+- Rows are keyed by action, not by place. A key by place left a tooltip such as "Remove from list" behind on another row.
+- Each floor has one pixel to spare.
+- The head wraps as text, not as a flex item.
+- The text floor is a character count times the width of a digit. A numeric column has none.
+- No column gives way below its never-break floor, or a path, a head word or a chip would break.
+- The scroll handles live in a thread-local map keyed by page serial and table path. It is emptied when it holds more than 256.
 
 ## See also
 

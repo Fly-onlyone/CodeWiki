@@ -58,7 +58,7 @@ cargo test -p codelore --test plugins
 
 ## What the tests protect
 
-The tests of the local module drive `Starts` through `start_in`. They hold: no second backend beside one that runs or is starting, however long it takes; a backend that ended unanswered is replaced once, even when two starts wait for it; a held lock means adopt, not start; the stale file is removed before a new start; no start while starts are held; a backend that finds the lock held hands over to the holder. They do not test `prune` on its own or many children at once.
+The tests of the local module drive `Starts` through `start_in`, `connect_local` and `replace_in`. They hold: no second backend beside one that runs or is starting, however long it takes; a backend that ended unanswered is replaced once, even when two starts wait for it; a held lock means adopt, not start; the stale file is removed before a new start; no start while starts are held; a backend that finds the lock held hands over to the holder; a hung child of this program is ended before its replacement starts. They do not test `prune` on its own or many children at once.
 
 ## Gotchas
 

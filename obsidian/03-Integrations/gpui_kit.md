@@ -45,16 +45,17 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The version is pinned with `=` in the app's manifest. Upgrade on purpose, and check that the published `gpui-mui` crate works with the new kit version first. The lock file holds `gpui-kit` 1.1.0 from crates.io and `gpui-mui` 0.3.1, and `gpui-base` 1.1.0 as the local copy: it has no registry source. A weekly workflow opens an issue when crates.io has a newer kit, because Dependabot ignores it.
+- The version is pinned with `=`. Upgrade on purpose, after checking that the published `gpui-mui` works with the new kit. `gpui-base` in the lock file is the local copy, with no registry source. A weekly workflow opens an issue for a newer kit, because Dependabot ignores it.
 - The workspace needs Rust 1.100 for GPUI 0.3.0, which calls `str::trim_prefix`.
-- The kit's release colors a hovered link but does not underline it. `LinkHoverStyle` in the patched `gpui-base` adds the underline. The outline calls, `set_reveal_inset` and `set_top_space` are the patch's too. After a kit upgrade, copy the new release and patch it again.
-- `set_top_space` is drawn only by a scrollable text view, and the app asks for a redraw after it changes (`doc_view::notify_after_draw`).
+- The kit colors a hovered link but does not underline it. `LinkHoverStyle` in the patched `gpui-base` adds the underline. The outline calls, `set_reveal_inset` and `set_top_space` are the patch's too. After a kit upgrade, copy the new release and patch it again.
+- `set_top_space` is drawn only by a scrollable text view, and the app asks for a redraw after it changes.
 - A notify made while a frame is drawn asks for no frame. Use `doc_view::notify_after_draw` there.
-- A font family the text system does not list falls back to the system font silently. `fonts::register` warns only in debug builds.
-- The toolkit paints the theme background over the whole window, which hides the backdrop. The app clears the root's background in a `window.defer` inside the window's build closure.
-- The toolkit cannot blur content. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme.
-- A card has a wide shadow. A stat tile calls `shadow_none`, or its shadow would lie over the tile before it.
-- The kit's own components draw a few Lucide icons. They load only because the asset chain ends in the kit's assets.
+- An area that scrolls only sideways needs `restrict_scroll_to_axis`, or the up and down wheel slides it too.
+- A font family the text system does not list falls back silently. `fonts::register` warns only in debug builds.
+- The toolkit paints the theme background over the whole window, which hides the backdrop. The app clears the root's background in a `window.defer`.
+- The toolkit cannot blur content. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast in each theme.
+- A card has a wide shadow. A stat tile calls `shadow_none`, or it would cover the tile before it.
+- The kit's components draw a few Lucide icons, which load only because the asset chain ends in the kit's assets.
 
 ## See also
 

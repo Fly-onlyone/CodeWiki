@@ -188,7 +188,7 @@ $ErrorActionPreference = "Stop"
 # agents' switches (SW1), the motion of the page, the panes, the rows, the glide and the toast
 # (MT1 to MT5), the find card (FB1) and the sidebar's filter (SF1), each with the setup of the
 # ids above it. The cases of 0.9.0 that
-# draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1), the tray menu (TR8) and the diagram
+# draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1, WF1), the tray menu (TR8) and the diagram
 # dialog's motion (MT6, inside DV1) are for the full pass.
 # 0.9.1 adds what it draws: the settings rows (SS1), the notes about tests and CI (TN1, CN1), the diagram
 # after a zoom or a theme change (PF1), the search by title (PF2), To explain, the Tests page and a code
@@ -231,6 +231,7 @@ $CaseNeeds = @{
     "LK3" = @("C1", "C5", "D2", "E1", "E3")
     "FB2" = @("C1", "C5", "D2", "E1", "E3")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
+    "WF1" = @("C1", "C5")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
     # in a list without it); W2 restores what W1 minimized, W4 unmaximizes what W3 maximized.
@@ -249,7 +250,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -258,6 +259,7 @@ $PreviousNeeds = @{
     "MW1" = @("C1", "C5")
     "WK2" = @("C1", "C5")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
+    "WF1" = @("C1", "C5")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -6821,6 +6823,77 @@ $global:LASTEXITCODE = 0
     Add-Result -Id "DT1" -Title "The security scan and the unreached files after the 0.9.0 fixes" -Expect "no finding for display.rs, one for real.rs, build.rs not unreached, spare.rs unreached" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Output $out `
         -Observed "command-injection findings: $($injection.Count) in all; for the file with its own Command (Command::new(format!(`"go build {x}`")) and Command::new(format!(`"{x} build`"))): $($ownCommand.Count); for std::process::Command::new(format!(`"{prog} x`")): $($real.Count); files no test reaches: $($unreached.Count), build.rs among them: $($buildScript.Count), the spare file with code and no test among them: $($spare.Count)"
+}
+
+# ---------------------------------------------------------------- WF1, the facts of the notes of a Rust workspace (0.11.2)
+# 0.11.1 wrote wrong facts into the notes of a workspace whose manifests name the library's root file:
+# every file of src/ was a "crate root", unit tests in a file of their own were not found, a call of
+# another library's method made a user of the type that has a method of the same name, and a trait
+# imported as `_` was used by every inferred type. No window and no git.
+Test-Case "WF1" "The facts of the notes of a Rust workspace" "one crate root in each crate note, the one the manifest names; Rows is tested by src/tests.rs and used by Owner, not by Flag; Flag depends on neither Rows nor the unnamed trait" {
+    $dir = "$guestHome\repos\wf1\facts"
+    try {
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script ((@'
+$ErrorActionPreference = 'Continue'
+$plain = New-Object System.Text.UTF8Encoding $false
+function Write-Text($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text, $plain) }
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Write-Text "$dir\Cargo.toml" "[workspace]`nmembers = [`"crates/*`"]`n"
+# Each manifest names its library's root file.
+Write-Text "$dir\crates\store\Cargo.toml" "[package]`nname = `"store`"`n`n[lib]`npath = `"src/store.rs`"`n"
+Write-Text "$dir\crates\store\src\store.rs" "//! Keeps rows.`npub mod rows;`n`n#[cfg(test)]`nmod tests;`n"
+Write-Text "$dir\crates\store\src\rows.rs" "//! The rows.`n`n/// Rows of a table.`npub struct Rows { count: u32 }`n`nimpl Rows {`n    /// Read the rows again.`n    pub fn reload(&mut self) { self.count += 1; }`n    /// How many there are.`n    pub fn count(&self) -> u32 { self.count }`n    /// Drop them.`n    pub fn forget(&mut self) { self.count = 0; }`n}`n"
+Write-Text "$dir\crates\store\src\tests.rs" "use crate::rows::Rows;`n`n#[test]`nfn forgets() {`n    let mut rows: Rows = todo!();`n    rows.forget();`n}`n"
+Write-Text "$dir\crates\panel\Cargo.toml" "[package]`nname = `"panel`"`n`n[lib]`npath = `"src/panel.rs`"`n`n[dependencies]`nstore = { path = `"../store`" }`nsignals = `"1`"`n"
+Write-Text "$dir\crates\panel\src\panel.rs" "//! Shows rows.`npub mod flag;`npub mod owner;`npub mod shout;`n"
+Write-Text "$dir\crates\panel\src\shout.rs" "//! Loud text.`n`n/// Says it loud.`npub trait Shout {`n    /// The loud text.`n    fn shout(&self) -> String;`n}`n"
+# A method of another library that has the name of Rows::reload, and a trait imported without a name.
+Write-Text "$dir\crates\panel\src\flag.rs" "//! A flag.`n`nuse crate::shout::Shout as _;`n`n/// Watches a signal of another library.`npub struct Flag { signal: signals::Signal }`n`nimpl Flag {`n    /// Look at the signal.`n    pub fn check(&mut self) { self.signal.reload(); }`n    /// The names in it.`n    pub fn names(&self) -> usize { self.signal.names().collect::<Vec<_>>().len() }`n    /// Unset it.`n    pub fn lower(&mut self) { self.signal.down(); }`n}`n"
+Write-Text "$dir\crates\panel\src\owner.rs" "//! The owner of rows.`n`nuse store::rows::Rows;`n`n/// Owns rows.`npub struct Owner { rows: Rows }`n`nimpl Owner {`n    /// Read again.`n    pub fn refresh(&mut self) { self.rows.reload(); }`n    /// Clear them.`n    pub fn clear_all(&mut self) { self.rows.forget(); }`n    /// How many.`n    pub fn total(&self) -> u32 { self.rows.count() }`n}`n"
+Set-Location $dir
+& '{{EXE}}' init 2>&1 | Out-Null
+"init=$LASTEXITCODE"
+& '{{EXE}}' update 2>&1 | Out-Null
+"update=$LASTEXITCODE"
+foreach ($name in 'store', 'Rows', 'Flag', 'panel') {
+    $note = Get-ChildItem "$dir\obsidian\01-Core" -Recurse -Filter "$name.md" | Select-Object -First 1
+    if (-not $note) { "note ${name}: missing"; continue }
+    $heading = ''
+    foreach ($line in [IO.File]::ReadAllLines($note.FullName)) {
+        if ($line -match '^## (.+)$') { $heading = $Matches[1]; continue }
+        if ($line -and $heading -in 'Source', 'Tested by', 'Used by', 'Depends on', 'Modules') { "note ${name} | $heading | $line" }
+    }
+}
+Set-Location $env:TEMP
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe"))
+        $out = $run.Output
+        $lines = @($out -split "`r?`n")
+        $part = { param($note, $heading) @($lines | Where-Object { $_.StartsWith("note $note | $heading | ") } | ForEach-Object { $_.Substring("note $note | $heading | ".Length) }) }
+        if ($out -notmatch "(?m)^update=" -or -not (& $part "Rows" "Source")) { throw "the guest did not tell what the notes hold: $out $($run.Stderr)" }
+        $problems = @()
+        if ($out -notmatch "(?m)^init=0" -or $out -notmatch "(?m)^update=0") { $problems += "init or update did not exit 0" }
+        foreach ($crate in @(@{ Name = "store"; Root = "crates/store/src/store.rs" }, @{ Name = "panel"; Root = "crates/panel/src/panel.rs" })) {
+            $roots = @(& $part $crate.Name "Source" | Where-Object { $_ -match "crate root" })
+            if ($roots.Count -ne 1 -or -not $roots[0].Contains($crate.Root)) { $problems += "$($crate.Name) names $($roots.Count) crate roots" }
+        }
+        $tested = (& $part "Rows" "Tested by") -join " "
+        if (-not $tested.Contains("crates/store/src/tests.rs")) { $problems += "Rows is not tested by src/tests.rs: $tested" }
+        $users = (& $part "Rows" "Used by") -join " "
+        if (-not $users.Contains("[[Owner]]")) { $problems += "Owner is no user of Rows" }
+        if ($users.Contains("[[Flag]]")) { $problems += "Flag is a user of Rows, by the name of a method alone" }
+        $needs = (& $part "Flag" "Depends on") -join " "
+        if ($needs -match "Rows|Shout") { $problems += "Flag depends on: $needs" }
+        $previousNote = if ($PreviousPackage) {
+            "PREVIOUS PACKAGE, a failure is expected: $(if ($problems) { 'the wrong facts are in the notes' } else { 'the facts are right, so this case does not catch the bugs on this package' }). "
+        } else { "" }
+        Add-Result -Id "WF1" -Title "The facts of the notes of a Rust workspace" -Expect "one crate root in each crate note; Rows tested by src/tests.rs, used by Owner and not by Flag; Flag depends on neither Rows nor Shout" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Output $out `
+            -Observed "$previousNote$(if ($problems) { $problems -join '; ' } else { "every fact is right; Rows tested by: $tested; used by: $users" })"
+    } finally {
+        Invoke-GuestScript -Script "Remove-Item -LiteralPath '$guestHome\repos\wf1' -Recurse -Force -ErrorAction SilentlyContinue" | Out-Null
+    }
 }
 
 

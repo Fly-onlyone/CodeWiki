@@ -26,9 +26,9 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId,
-    FocusHandle, Font, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, InteractiveText,
-    IntoElement, ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Render,
-    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    FocusHandle, Font, FontFeatures, FontWeight, HighlightStyle, Hsla, InteractiveElement as _,
+    InteractiveText, IntoElement, ListAlignment, ListOffset, ListState, ParentElement as _, Pixels,
+    Render, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledText, Window, div, font, img, list, relative,
 };
 
@@ -1035,6 +1035,11 @@ fn code_block(language: &str, text: &str, window: &mut Window, cx: &mut App) -> 
         .min_w_full()
         .p(px(surfaces::CARD_PADDING))
         .font_family(theme.mono_font_family.clone())
+        // The font draws "->" as one arrow: the minus of a removed line that
+        // begins with ">" was gone.
+        .when(diff, |lines| {
+            lines.font_features(FontFeatures::disable_ligatures())
+        })
         .text_size(px(13.))
         .line_height(px(20.))
         .children(text.lines().map(|line| {

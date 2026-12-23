@@ -14,7 +14,7 @@ clap = { version = "4.6.7", features = ["derive"] }
 cl-client = { path = "../cl-client" }
 cl-core = { path = "../cl-core" }
 cl-index = { path = "../cl-index" }
-cl-server = { version = "0.11.1", path = "../cl-server" }
+cl-server = { version = "0.11.2", path = "../cl-server" }
 cl-telemetry = { path = "../cl-telemetry" }
 cl-vault = { path = "../cl-vault" }
 cl-wiki = { path = "../cl-wiki" }

@@ -887,7 +887,11 @@ fn decide(
             id: id.clone(),
             ok: true,
             note_path: done["note_path"].as_str().map(str::to_string),
-            error: None,
+            // Notes of a retire proposal that are still there.
+            error: done["stayed"].as_array().map(|notes| {
+                let notes: Vec<&str> = notes.iter().filter_map(|note| note.as_str()).collect();
+                notes.join(", ")
+            }),
         },
         Err(error) => DecideResult {
             id: id.clone(),

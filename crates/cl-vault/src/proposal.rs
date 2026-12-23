@@ -112,6 +112,10 @@ pub struct Proposal {
     /// proposal is about no single note: `note_path` is empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub retire: Vec<Retired>,
+    /// The notes of an approved retire proposal that were not deleted,
+    /// because they changed since or git does not hold them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stayed: Vec<String>,
     /// Who decided it, when that was not a person in the app or on the
     /// command line: `auto review (claude-sonnet-5-5)`, or
     /// `approve everything`. Empty for a person's decision and for a
@@ -263,6 +267,7 @@ fn create_as(
             ProposalKind::Agent => format!("{}-agent-{short}", slug(note_id)),
         },
         retire: Vec::new(),
+        stayed: Vec::new(),
         decided_by: None,
         held,
         kind,
@@ -376,6 +381,7 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
         model: None,
         pictures: false,
         retire: notes,
+        stayed: Vec::new(),
         decided_by: None,
         held: None,
     };
@@ -397,6 +403,7 @@ pub fn close_retire(
     vault: &Path,
     id: &str,
     status: ProposalStatus,
+    stayed: Vec<String>,
     by: Option<&str>,
 ) -> Result<Proposal> {
     let mut proposal = get(vault, id)?;
@@ -409,6 +416,7 @@ pub fn close_retire(
         return Err(Error::invalid(format!("proposal {id} is not pending")));
     }
     proposal.status = status;
+    proposal.stayed = stayed;
     proposal.decided_by = by.map(str::to_string);
     write_json(vault, &proposal)?;
     Ok(proposal)
@@ -754,15 +762,40 @@ mod tests {
         let made = create_retire(dir.path(), vec![retired("01-Core/Note.md")])
             .unwrap()
             .unwrap();
-        let done = close_retire(dir.path(), &made.id, ProposalStatus::Rejected, None).unwrap();
+        let done = close_retire(
+            dir.path(),
+            &made.id,
+            ProposalStatus::Rejected,
+            Vec::new(),
+            None,
+        )
+        .unwrap();
         assert_eq!(done.status, ProposalStatus::Rejected);
-        assert!(close_retire(dir.path(), &made.id, ProposalStatus::Approved, None).is_err());
+        assert!(
+            close_retire(
+                dir.path(),
+                &made.id,
+                ProposalStatus::Approved,
+                Vec::new(),
+                None
+            )
+            .is_err()
+        );
         // A decided one is never replaced or removed by a later sync.
         assert_eq!(create_retire(dir.path(), Vec::new()).unwrap(), None);
         assert_eq!(list(dir.path()).unwrap().len(), 1);
         // Only a retire proposal is closed this way.
         let other = queue(dir.path(), "inputhash0001");
-        assert!(close_retire(dir.path(), &other.id, ProposalStatus::Approved, None).is_err());
+        assert!(
+            close_retire(
+                dir.path(),
+                &other.id,
+                ProposalStatus::Approved,
+                Vec::new(),
+                None
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -1080,6 +1113,7 @@ mod tests {
             dir.path(),
             &made.id,
             ProposalStatus::Approved,
+            Vec::new(),
             Some("approve everything"),
         )
         .unwrap();

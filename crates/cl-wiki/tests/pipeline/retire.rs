@@ -372,6 +372,41 @@ fn a_hand_written_note_follows_a_file_that_moved() {
     assert!(run(r).repathed.is_empty());
 }
 
+/// Git may be out of reach when the user decides: it was installed while
+/// CodeLore ran, or the notes are no longer committed as they are. Nothing
+/// is deleted then, and the proposal is not taken for decided.
+#[test]
+fn an_approval_that_deletes_nothing_says_so_and_waits_on() {
+    let dir = hand_written();
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    retire_legacy(r);
+    commit_all(r, "retire legacy");
+    run(r);
+    let id = retire_proposals(&vault)[0].id.clone();
+    fs::rename(r.join(".git"), r.join("no-git")).unwrap();
+
+    let error = cl_wiki::explanations::approve(r, &id)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("no note was deleted") && error.contains(OLD_SERVICE),
+        "{error}"
+    );
+    assert!(vault.join(OLD_SERVICE).exists() && vault.join(TEXT_ONLY).exists());
+    let waits = &retire_proposals(&vault)[0];
+    assert_eq!(
+        (waits.id.as_str(), waits.status),
+        (id.as_str(), ProposalStatus::Pending)
+    );
+
+    // With git back the same click deletes them.
+    fs::rename(r.join("no-git"), r.join(".git")).unwrap();
+    let done = cl_wiki::explanations::approve(r, &id).unwrap();
+    assert!(done.stayed.is_empty());
+    assert!(!vault.join(OLD_SERVICE).exists() && !vault.join(TEXT_ONLY).exists());
+}
+
 #[test]
 fn approving_a_retire_proposal_deletes_all_but_the_notes_left_out() {
     let dir = hand_written();
@@ -569,7 +604,8 @@ fn a_note_changed_after_the_proposal_is_not_deleted_by_it() {
     let edited = read(&vault, OLD_SERVICE) + "\nKeep this thought.\n";
     write(&vault, OLD_SERVICE, &edited);
 
-    cl_wiki::explanations::approve(r, &id).unwrap();
+    let done = cl_wiki::explanations::approve(r, &id).unwrap();
+    assert_eq!(done.stayed, [OLD_SERVICE]);
     assert_eq!(read(&vault, OLD_SERVICE), edited);
     assert!(!vault.join(TEXT_ONLY).exists());
     // It is still a note about nothing, but git does not hold it now.

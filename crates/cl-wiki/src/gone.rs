@@ -584,7 +584,9 @@ fn pending_retire(vault: &Path, id: &str) -> Result<Proposal> {
 ///
 /// A note is deleted only if it is still the note the proposal saw, still
 /// marked as waiting for this decision, and held by git as it is. One that
-/// fails any of these stays and is judged again by the next sync.
+/// fails any of these stays, is named in [`Proposal::stayed`], and is judged
+/// again by the next sync. When that is every note, nothing was decided: the
+/// proposal waits on, and the error says why.
 ///
 /// `by` names who decided when it was not a person.
 pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -> Result<Proposal> {
@@ -594,6 +596,8 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -
     let mut meta = VaultMeta::load_for_change(&vault)?;
     let git = Git::new(root);
     let mut left: Vec<Left> = Vec::new();
+    let mut history = 0;
+    let (mut changed, mut not_held) = (Vec::new(), Vec::new());
     for note in &pending.retire {
         let Some(entry) = meta.notes.get_mut(&note.note_id) else {
             continue;
@@ -603,13 +607,19 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -
         }
         if keep.contains(&note.path) {
             entry.gone = Some(Gone::History);
+            history += 1;
             continue;
         }
         let full = vault.join(&entry.path);
         let Ok(text) = std::fs::read_to_string(&full) else {
             continue;
         };
-        if body_hash(&text) != note.base_hash || !git.holds(entry) {
+        if body_hash(&text) != note.base_hash {
+            changed.push(entry.path.clone());
+            continue;
+        }
+        if !git.holds(entry) {
+            not_held.push(entry.path.clone());
             continue;
         }
         std::fs::remove_file(&full).map_err(|e| Error::io(&full, e))?;
@@ -620,10 +630,37 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -
         });
         meta.notes.remove(&note.note_id);
     }
+    if left.is_empty() && history == 0 && !(changed.is_empty() && not_held.is_empty()) {
+        return Err(Error::invalid(nothing_deleted(&changed, &not_held)));
+    }
     after_removal(&vault, &mut meta, &git, &left)?;
     remove_empty_folders(&vault)?;
     meta.save(&vault)?;
-    proposal::close_retire(&vault, id, ProposalStatus::Approved, by)
+    changed.append(&mut not_held);
+    proposal::close_retire(&vault, id, ProposalStatus::Approved, changed, by)
+}
+
+/// Why an approval deleted nothing: the notes `changed` since the proposal,
+/// and the ones git does `not_held`.
+fn nothing_deleted(changed: &[String], not_held: &[String]) -> String {
+    let named = |paths: &[String]| {
+        let paths: Vec<String> = paths.iter().map(|path| format!("`{path}`")).collect();
+        paths.join(", ")
+    };
+    let mut why = vec!["no note was deleted".to_string()];
+    if !changed.is_empty() {
+        why.push(format!(
+            "changed since the proposal was made: {}",
+            named(changed)
+        ));
+    }
+    if !not_held.is_empty() {
+        why.push(format!(
+            "git cannot bring back as they are now: {}. Commit the wiki, or restart CodeLore if git was installed while it ran",
+            named(not_held)
+        ));
+    }
+    why.join("; ")
 }
 
 /// Reject the retire proposal `id`: every note it names stays, as history,
@@ -641,7 +678,7 @@ pub(crate) fn keep_all(root: &Path, id: &str, by: Option<&str>) -> Result<Propos
         }
     }
     meta.save(&vault)?;
-    proposal::close_retire(&vault, id, ProposalStatus::Rejected, by)
+    proposal::close_retire(&vault, id, ProposalStatus::Rejected, Vec::new(), by)
 }
 
 #[cfg(test)]

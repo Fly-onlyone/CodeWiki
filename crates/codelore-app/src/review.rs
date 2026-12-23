@@ -421,6 +421,9 @@ pub fn decided_notices(approve: bool, results: &[DecideResult], items: &[Item]) 
     let mut notices = Vec::new();
     let title = match (done.as_slice(), approve) {
         ([], _) => None,
+        ([one], true) if retires(one) && one.error.is_some() => {
+            Some("Some notes about code that is gone stay".into())
+        }
         ([one], true) if retires(one) => Some("Retired the notes about code that is gone".into()),
         ([one], false) if retires(one) => Some("Kept the notes as history".into()),
         ([one], true) => Some(format!("Written to {}", name(one))),
@@ -436,9 +439,20 @@ pub fn decided_notices(approve: bool, results: &[DecideResult], items: &[Item]) 
             }
             _ => None,
         };
+        let stayed = match done.as_slice() {
+            [one] => one.error.as_deref().filter(|_| retires(one)),
+            _ => None,
+        };
+        let tone = match stayed {
+            Some(_) => Tone::Warning,
+            None => Tone::Success,
+        };
         notices.push(Notice {
             action: open,
-            ..notice(DECIDED_KEY, Tone::Success, title)
+            body: stayed.map(|notes| {
+                format!("They changed since the proposal, or git cannot bring them back: {notes}.")
+            }),
+            ..notice(DECIDED_KEY, tone, title)
         });
     }
     if !failed.is_empty() {

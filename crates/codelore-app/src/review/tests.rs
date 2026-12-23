@@ -197,6 +197,17 @@ fn a_decided_retire_proposal_is_told_in_its_own_words() {
         "Retired the notes about code that is gone"
     );
     assert_eq!(approved[0].action, None, "there is no one note to open");
+    // A note its owner changed meanwhile is still there, and is named.
+    let mut partly = done.clone();
+    partly[0].error = Some("06-Notes/Old Service.md".into());
+    let partly = decided_notices(true, &partly, &items);
+    assert_eq!(partly[0].title, "Some notes about code that is gone stay");
+    assert!(
+        partly[0]
+            .body
+            .as_ref()
+            .is_some_and(|body| body.contains("06-Notes/Old Service.md"))
+    );
     let rejected = decided_notices(false, &done, &items);
     assert_eq!(rejected[0].title, "Kept the notes as history");
     // No page of a note is forgotten for it.

@@ -4,10 +4,18 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 
+/// What every git command that reads the working tree starts with. `git
+/// status` writes the index when it can refresh it, and takes the lock of the
+/// index for that: a commit the user or an agent makes at that moment fails,
+/// and a CodeLore that ends meanwhile leaves the lock behind, which stops
+/// every later commit. A program that only reads must not take it.
+pub(crate) const READ_ONLY: &str = "--no-optional-locks";
+
 /// Standard output of a git command as it was printed. `None` when git is
 /// missing, `root` is no repository or the command fails.
 fn raw(root: &Path, args: &[&str]) -> Option<String> {
     let output = Command::new("git")
+        .arg(READ_ONLY)
         .arg("-C")
         .arg(root)
         // Print a path with other letters than ASCII as it is, not escaped.

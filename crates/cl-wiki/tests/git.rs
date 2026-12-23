@@ -188,3 +188,37 @@ fn only_a_change_a_sync_would_read_puts_the_wiki_behind() {
     ));
     assert!(wiki_git::vault_is_behind(r, None));
 }
+
+/// CodeLore reads a repository while its owner and their agents commit in
+/// it. `git status` refreshes the index when it can, and takes the lock of
+/// the index for that: a commit at that moment fails with "index.lock: File
+/// exists", and a program that ends meanwhile leaves the lock behind.
+#[test]
+fn reading_the_changes_never_takes_the_lock_of_the_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    write(root, "a.rs", "fn a() {}\n");
+    write(root, "obsidian/A.md", "# A\n");
+    commit(root, "first");
+    // The same text with another time: a refresh would write the index.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    for file in ["a.rs", "obsidian/A.md"] {
+        let file = fs::File::options()
+            .write(true)
+            .open(root.join(file))
+            .unwrap();
+        file.set_modified(later).unwrap();
+    }
+    let index = || fs::read(root.join(".git/index")).unwrap();
+    let before = index();
+
+    assert!(wiki_git::changed(root).unwrap().is_empty());
+    assert!(wiki_git::recoverable(root).contains("A.md"));
+    assert!(cl_wiki::gitintel::working_tree_changes(root).is_empty());
+    assert!(index() == before, "the index was written");
+
+    // What the test rests on: git does write it when it may.
+    git(root, &["status"]);
+    assert!(index() != before, "git had nothing to refresh");
+}

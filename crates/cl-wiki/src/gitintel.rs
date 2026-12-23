@@ -483,6 +483,7 @@ pub struct ChangeRisk {
 /// Paths changed in the working tree relative to `HEAD`, including untracked files.
 pub fn working_tree_changes(root: &Path) -> Vec<String> {
     let output = Command::new("git")
+        .arg(crate::git::READ_ONLY)
         .arg("-C")
         .arg(root)
         .args(["status", "--porcelain", "--untracked-files=all"])

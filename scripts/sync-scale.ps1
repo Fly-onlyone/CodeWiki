@@ -190,7 +190,9 @@ function New-TsMonorepo([string]$Dir, [int]$N) {
     }
 }
 
-function New-RustWorkspace([string]$Dir, [int]$N) {
+# With -UnitFiles each manifest names its library's root file, every fourth
+# module has its tests in a file of its own, and there is no tests/ folder.
+function New-RustWorkspace([string]$Dir, [int]$N, [switch]$UnitFiles) {
     $perCrate = 100
     $crates = [int][math]::Ceiling($N / $perCrate)
     Write-Source "$Dir\Cargo.toml" "[workspace]`nresolver = `"2`"`nmembers = [`"crates/*`"]`n"
@@ -199,6 +201,7 @@ function New-RustWorkspace([string]$Dir, [int]$N) {
         $crate = "$Dir\crates\$name"
         $manifest = "[package]`nname = `"$name`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`n"
         if ($c -ge 1) { $manifest += ("c{0:d3} = {{ path = `"../c{0:d3}`" }}`n" -f ($c - 1)) }
+        if ($UnitFiles) { $manifest += "`n[lib]`npath = `"src/$name.rs`"`n" }
         Write-Source "$crate\Cargo.toml" $manifest
         $lib = [System.Text.StringBuilder]::new()
         for ($j = 0; $j -lt $perCrate; $j++) {
@@ -207,7 +210,8 @@ function New-RustWorkspace([string]$Dir, [int]$N) {
         for ($j = 0; $j -lt $perCrate; $j++) {
             [void]$lib.Append(("pub use m{0:d3}::*;`n" -f $j))
         }
-        Write-Source "$crate\src\lib.rs" $lib.ToString()
+        $rootFile = if ($UnitFiles) { "$name.rs" } else { "lib.rs" }
+        Write-Source "$crate\src\$rootFile" $lib.ToString()
         for ($j = 0; $j -lt $perCrate; $j++) {
             $uses = ""
             $total = "self.value + $j"
@@ -221,14 +225,23 @@ function New-RustWorkspace([string]$Dir, [int]$N) {
                 $uses = ("use c{0:d3}::f{0}x0;`n`n" -f ($c - 1))
                 $total = "self.value + f$($c - 1)x0(self.value)"
             }
+            $tests = "    use super::*;`n`n    #[test]`n    fn adds() {`n        assert!(f${c}x$j(1) > 0);`n    }`n"
+            if (-not $UnitFiles) {
+                $testModule = "#[cfg(test)]`nmod tests {`n$tests}`n"
+            } elseif ($j % 4 -eq 0) {
+                $testModule = "#[cfg(test)]`nmod tests;`n"
+                Write-Source ("$crate\src\m{0:d3}\tests.rs" -f $j) ($tests -replace '(?m)^    ', '')
+            } else {
+                $testModule = ""
+            }
             Write-Source ("$crate\src\m{0:d3}.rs" -f $j) (
                 "${uses}pub struct S${c}x$j {`n    pub value: u32,`n}`n`n" +
                 "impl S${c}x$j {`n    pub fn new(value: u32) -> Self {`n        Self { value }`n    }`n`n" +
                 "    pub fn total(&self) -> u32 {`n        $total`n    }`n}`n`n" +
                 "pub fn f${c}x$j(x: u32) -> u32 {`n    $call`n}`n`n" +
-                "#[cfg(test)]`nmod tests {`n    use super::*;`n`n    #[test]`n    fn adds() {`n        assert!(f${c}x$j(1) > 0);`n    }`n}`n")
+                $testModule)
         }
-        for ($t = 0; $t -lt 10; $t++) {
+        for ($t = 0; -not $UnitFiles -and $t -lt 10; $t++) {
             $k = $t * 10
             Write-Source ("$crate\tests\it_{0:d2}.rs" -f $t) "use ${name}::f${c}x$k;`n`n#[test]`nfn calls() {`n    assert!(f${c}x$k(1) > 0);`n}`n"
         }
@@ -509,6 +522,7 @@ $shapes = [ordered]@{
     "ts-dense"   = @{ About = "TypeScript: files of 150 functions that call each other (the size counts functions)"; Build = { param($d, $n) New-TsDense $d $n } }
     "ts-monorepo" = @{ About = "TypeScript: packages of 10 files and a test, each package imports the one before it"; Build = { param($d, $n) New-TsMonorepo $d $n } }
     "rust"       = @{ About = "Rust workspace: crates of 100 modules re-exported with pub use, a test module in each file, 10 files in tests/ per crate"; Build = { param($d, $n) New-RustWorkspace $d $n } }
+    "rust-unit-files" = @{ About = "Rust workspace: the same crates with a root file the manifest names, and tests in files beside every fourth module instead of tests/"; Build = { param($d, $n) New-RustWorkspace $d $n -UnitFiles } }
     "python"     = @{ About = "Python: packages of 50 modules, each __init__ re-exports its modules, pytest files import from the top package"; Build = { param($d, $n) New-PythonPackage $d $n } }
     "go-pkgs"    = @{ About = "Go: packages of 40 files, a _test.go file for every fourth"; Build = { param($d, $n) New-Go $d $n 40 } }
     "go-flat"    = @{ About = "Go: one package that holds every file and every test"; Build = { param($d, $n) New-Go $d $n 1000000 } }

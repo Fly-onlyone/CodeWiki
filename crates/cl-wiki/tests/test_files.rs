@@ -137,7 +137,10 @@ fn unit_tests_apart_credit_their_module_and_run_with_it() {
     );
 
     let near = map.nearest(&["crates/net/src/store/mod.rs".to_string()]);
-    assert_eq!(near.inline_tests, 1);
+    // The one test of the module is not in its file, but in one beside it.
+    assert_eq!(near.inline_tests, 0);
+    assert_eq!(near.unit_files, ["crates/net/src/store/tests/keep.rs"]);
+    assert_eq!(near.unit_file_tests, 1);
     assert!(near.reached);
     assert!(
         near.commands

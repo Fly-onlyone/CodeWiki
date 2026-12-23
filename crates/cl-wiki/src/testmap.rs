@@ -866,6 +866,11 @@ pub const NEAR_HOPS: u32 = 3;
 pub struct NearTests {
     /// Tests written inside the files themselves.
     pub inline_tests: usize,
+    /// The files that hold unit tests of the files apart from them
+    /// (`src/net/tests.rs` for `src/net.rs`), by path.
+    pub unit_files: Vec<String>,
+    /// The tests in `unit_files`.
+    pub unit_file_tests: usize,
     /// The test files kept apart from the code (of kind
     /// [`TestKind::Integration`]) fewest steps from any of the files, by
     /// path, at most 8. Unit tests of other source files are never listed.
@@ -978,6 +983,12 @@ impl TestMap {
         };
         // Unit tests kept in a file of their own run with the file they test.
         let apart = self.apart_of(&of);
+        let unit_file_tests: usize = apart.iter().map(|t| t.tests.len()).sum();
+        let unit_files: Vec<String> = apart
+            .iter()
+            .filter(|t| !t.tests.is_empty())
+            .map(|t| t.path.clone())
+            .collect();
         let runs: Vec<ImpactedTestFile> = of
             .iter()
             .filter_map(|f| Some(ImpactedTestFile::of(test_file(&f.path)?, 0, Vec::new())))
@@ -992,7 +1003,14 @@ impl TestMap {
             )
             .collect();
         NearTests {
-            inline_tests: of.iter().map(|f| f.unit_tests).sum(),
+            // The map credits a file with the tests kept apart from it too.
+            inline_tests: of
+                .iter()
+                .map(|f| f.unit_tests)
+                .sum::<usize>()
+                .saturating_sub(unit_file_tests),
+            unit_files,
+            unit_file_tests,
             files: near.iter().map(|test| test.path.clone()).collect(),
             more,
             hops,

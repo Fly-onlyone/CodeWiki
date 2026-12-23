@@ -250,6 +250,57 @@ const BOOK_MODULE: &str = "01-Core/engine/Book Module.md";
 
 const LEDGER: &str = "01-Core/engine/Ledger Module.md";
 
+/// The first paragraph of the `Tested by` section of `note`.
+fn own_tests_of(note: &str) -> &str {
+    let section = section(note, cl_vault::TESTED_BY_SECTION);
+    section.split("\n\n").next().unwrap_or("")
+}
+
+#[test]
+fn a_code_note_names_the_file_its_tests_are_in() {
+    let dir = tested_fixture();
+    let r = dir.path();
+    // The tests of `pricing` stand in a module of their own beside it, one of
+    // them a folder deeper; `book` has some of each kind.
+    let declare = |file: &str| {
+        let text = read(r, file);
+        write(r, file, &format!("{text}\n#[cfg(test)]\nmod tests;\n"));
+    };
+    declare("crates/engine/src/pricing.rs");
+    write(
+        r,
+        "crates/engine/src/pricing/tests.rs",
+        "mod ticks;\n\n#[test]\nfn a() {}\n\n#[test]\nfn b() {}\n",
+    );
+    write(
+        r,
+        "crates/engine/src/pricing/tests/ticks.rs",
+        "#[test]\nfn c() {}\n",
+    );
+    let book = read(r, "crates/engine/src/book.rs");
+    write(
+        r,
+        "crates/engine/src/book.rs",
+        &format!("{book}\n#[cfg(test)]\n#[path = \"book/tests.rs\"]\nmod more;\n"),
+    );
+    write(r, "crates/engine/src/book/tests.rs", "#[test]\nfn d() {}\n");
+    run_settled(r);
+    let vault = r.join("obsidian");
+    let own = |note: &str| own_tests_of(&read(&vault, note)).to_string();
+    assert_eq!(
+        own("01-Core/engine/Pricing Module.md"),
+        "3 tests in `crates/engine/src/pricing/tests.rs` and `crates/engine/src/pricing/tests/ticks.rs`."
+    );
+    assert_eq!(
+        own(BOOK_MODULE),
+        "1 test inline in `crates/engine/src/book.rs`, and 1 in `crates/engine/src/book/tests.rs`."
+    );
+    assert_eq!(
+        own("01-Core/engine/engine.md"),
+        "1 test inline in the crate's source files, and 4 in test files beside them."
+    );
+}
+
 #[test]
 fn a_code_note_lists_the_tests_that_reach_it() {
     let dir = tested_fixture();

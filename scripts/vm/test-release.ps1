@@ -8701,6 +8701,14 @@ $global:LASTEXITCODE = 0
         $run.Output -match "hand note Old Service: True" -and $run.Output -match "hand note Text Only: True" -and $run.Output -match "hand note Glossary: True" -and $waits
     # The Review page, as RV2 reaches it: the app opens on it, and the page's own button decides.
     Stop-GuestApp
+    # A backend from before Git's installation cannot call git, and deletes no note then (0.11.2: the
+    # selected run without the plugin cases, which install it earlier). It starts again with the PATH
+    # of now, as it does when the user restarts CodeLore.
+    Stop-GuestBackend
+    $serve = "`$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + `$env:Path; & '$guestTarget\codelore.exe' serve"
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -WorkingDirectory $dir -Arguments "--headless", "powershell.exe", "-NoProfile", "-EncodedCommand",
+        [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($serve)) | Out-Null
+    Wait-NewBackend -Not 0 -TimeoutSec 60 | Out-Null
     Start-GuestApp -Arguments $dir, "review:"
     Wait-AppPage -TimeoutSec 20
     Hold-For 1.5 -Reason "the page's entrance animation"

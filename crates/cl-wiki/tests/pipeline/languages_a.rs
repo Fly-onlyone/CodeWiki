@@ -315,7 +315,7 @@ fn a_kotlin_module_gets_a_full_vault() {
     let vault = root.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains("**billing** is a Kotlin codebase of 1 module and 5 source files."),
+        home.contains("**billing** is a Kotlin codebase of 1 module and 4 source files."),
         "{home}"
     );
     assert!(

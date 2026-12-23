@@ -662,8 +662,14 @@ impl<'a> Resolver<'a> {
         };
         this.see_c_modules(symbols, files);
         this.see_enclosing_namespaces();
-        for (_, parsed) in files {
+        for (file, parsed) in files {
+            let rust = Language::from_path(file) == Language::Rust;
             for u in &parsed.uses {
+                // `use fmt::Write as _` gives the trait no name: `_` is the
+                // type to infer. In other languages it is a name.
+                if rust && u.alias == "_" {
+                    continue;
+                }
                 let Some(mut abs) = this.absolutize(&u.path, &u.scope, None) else {
                     continue;
                 };

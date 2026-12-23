@@ -724,3 +724,34 @@ fn a_worktree_that_is_the_only_copy_of_its_code_stays_listed() {
     link(&b.join("main"), "inner", &b.join(".bare/worktrees/task"));
     assert_eq!(list_files(&b.join("main")).unwrap(), ["lib.rs"]);
 }
+
+/// `use … as _` brings a trait into scope and gives it no name. The `_` of
+/// an inferred type is not that trait.
+#[test]
+fn a_trait_imported_without_a_name_is_not_what_an_inferred_type_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "pub mod ext;\npub mod list;\n");
+    write(
+        r,
+        "src/ext.rs",
+        "pub trait Shout {\n    fn shout(&self) -> String;\n}\n",
+    );
+    write(
+        r,
+        "src/list.rs",
+        "use crate::ext::Shout as _;\n\npub fn all(names: &[&str]) -> usize {\n    names.iter().collect::<Vec<_>>().len()\n}\n",
+    );
+    let facts = scan_repo(r).unwrap();
+    let to_trait: Vec<_> = facts
+        .edges
+        .iter()
+        .filter(|e| e.dst == "demo::ext::Shout")
+        .collect();
+    assert!(to_trait.is_empty(), "{to_trait:?}");
+    // The import itself still joins the two files.
+    assert!(facts.edges.iter().any(|e| {
+        e.kind == EdgeKind::Imports && e.src == "file:src/list.rs" && e.dst == "file:src/ext.rs"
+    }));
+}

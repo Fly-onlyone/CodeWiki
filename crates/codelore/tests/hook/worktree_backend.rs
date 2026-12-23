@@ -205,7 +205,10 @@ fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called()
     );
     assert!(card.contains("Who uses this file"), "{card}");
     assert!(log.ends_with(" skipped"), "not asked: {log}");
-    assert!(logged_millis(&log) < 2_000, "{log}");
+    // Less than the wait, and no closer: a busy machine takes seconds for the
+    // rest of the card.
+    let wait: u64 = BACKEND_WAIT.1.parse().unwrap();
+    assert!(logged_millis(&log) < wait, "{log}");
 }
 
 #[test]

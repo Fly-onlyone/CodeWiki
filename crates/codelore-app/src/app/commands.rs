@@ -6,12 +6,16 @@ impl AppView {
         self.palette_open = !self.palette_open;
         self.palette_selected = 0;
         if self.palette_open {
+            self.palette_return = window.focused(cx);
             self.palette_input.update(cx, |input, cx| {
                 input.set_value("", window, cx);
                 input.focus(window, cx);
             });
         } else {
-            window.focus(&self.focus, cx);
+            // Back to the field or the link it was opened from.
+            let from = self.palette_return.take();
+            let from = from.filter(|held| held.is_rendered(window));
+            window.focus(from.as_ref().unwrap_or(&self.focus), cx);
         }
         cx.notify();
     }
@@ -139,6 +143,8 @@ impl AppView {
         cx: &mut Context<Self>,
     ) {
         if self.palette_open {
+            // What was chosen decides where the keyboard goes.
+            self.palette_return = None;
             self.toggle_palette(window, cx);
         }
         match command {

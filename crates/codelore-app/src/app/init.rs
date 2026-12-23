@@ -305,6 +305,7 @@ impl AppView {
             auto_explain: read_auto_explain(),
             focus: cx.focus_handle(),
             focus_adrift: None,
+            palette_return: None,
             focus_drawn: None,
             theme_menu_open: false,
             theme_menu_highlight: 0,

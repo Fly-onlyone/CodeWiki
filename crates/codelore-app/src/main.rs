@@ -553,6 +553,9 @@ struct AppView {
     /// What has the focus and was not drawn in the last frame, and for how
     /// many more frames it may stay so (`tabs::focus_adrift`).
     focus_adrift: Option<(FocusHandle, u8)>,
+    /// What had the focus when the palette opened, which gets it back when
+    /// the palette closes with nothing chosen.
+    palette_return: Option<FocusHandle>,
     /// What had the focus and was drawn, as last seen before a frame.
     focus_drawn: Option<FocusHandle>,
     theme_menu_open: bool,

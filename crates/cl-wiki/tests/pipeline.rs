@@ -602,6 +602,8 @@ mod js_python_units;
 mod languages_a;
 #[path = "pipeline/languages_b.rs"]
 mod languages_b;
+#[path = "pipeline/links.rs"]
+mod links;
 #[path = "pipeline/moves_and_gone.rs"]
 mod moves_and_gone;
 #[path = "pipeline/retire.rs"]

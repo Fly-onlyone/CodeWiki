@@ -10,7 +10,7 @@ use cl_core::{Language, Symbol, SymbolKind, Visibility};
 use cl_vault::{NoteKind, Registry, TESTED_BY_SECTION};
 
 use crate::MAX_LISTED;
-use crate::analyze::DEPENDENCY_KINDS;
+use crate::analyze::{DEPENDENCY_KINDS, Joined};
 use crate::commands;
 use crate::doctext::{clean_inline, doc_body, ensure_period, first_sentence};
 use crate::filemap;
@@ -92,11 +92,12 @@ impl<'a> RenderCtx<'a> {
     ) -> Self {
         let mut depends_on: NoteDeps = HashMap::new();
         let mut used_by: NoteDeps = HashMap::new();
+        let joined = Joined::of(&repo.symbols, &repo.facts.edges);
         for e in repo
             .facts
             .edges
             .iter()
-            .filter(|e| DEPENDENCY_KINDS.contains(&e.kind))
+            .filter(|e| DEPENDENCY_KINDS.contains(&e.kind) && joined.holds(e))
         {
             let (Some(from), Some(to)) = (plan.owner.get(&e.src), plan.owner.get(&e.dst)) else {
                 continue;

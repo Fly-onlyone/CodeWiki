@@ -6040,6 +6040,11 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         # focus (its placeholder still in it, the whole tree below).
         $typedChange = Get-ImageChange (& $path $opened) (& $path $filtered) -Region $region
         $filters = $typedChange -ge 0.02
+        # The palette, opened and closed with Esc: the field stays and has the keyboard back.
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+        $kept = Shot "filter-after-palette"; $taken += $kept
+        $keeps = (Get-ImageChange (& $path $filtered) (& $path $kept) -Region $region) -lt 0.01
         # Another window takes the focus (a click on the empty taskbar, as RV3 does it): the field stays.
         $window = Get-GuestWindowInfo "codelore-app"
         Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
@@ -6087,10 +6092,10 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         }
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "filter-row-clicked"
-        $ok = $filters -and $stays -and $isFolded -and $byIcon -and $opened
+        $ok = $filters -and $keeps -and $stays -and $isFolded -and $byIcon -and $opened
         Add-Result -Id "SF1" -Title "The sidebar's filter" -Expect "the field filters the tree, stays when the focus goes to the taskbar, folds on a click on the page, comes back by a click on the lit icon, a click on a filtered row opens a note" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); typed 'agents' after the palette's Filter notes: the sidebar changed $([math]::Round($typedChange * 100, 1)) percent from the empty field, $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened one of the filtered notes: $opened (the app's log: '$line'); read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
+            -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); after Ctrl+K and Esc the field was as before: $keeps; typed 'agents' after the palette's Filter notes: the sidebar changed $([math]::Round($typedChange * 100, 1)) percent from the empty field, $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened one of the filtered notes: $opened (the app's log: '$line'); read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
     } finally {
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null

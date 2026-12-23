@@ -493,7 +493,7 @@ struct AppView {
     /// loaded: the page's serial when it was asked, which every page that
     /// loads later counts up. An app that was already open shows another note
     /// until then.
-    pending_edit: Option<u64>,
+    pending_edit: Option<usize>,
     /// A start argument was carried out while the last frame was built. Its
     /// result is on screen only once the frame after it is drawn: a notify
     /// made while drawing asks for no frame, so one is asked for by hand.

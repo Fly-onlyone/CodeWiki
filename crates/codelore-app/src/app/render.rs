@@ -284,7 +284,7 @@ impl AppView {
             self.start_settling = true;
         }
         let on_note = matches!(self.page, Page::Note { .. });
-        if editing::edit_is_due(self.pending_edit, self.page_serial, on_note) {
+        if super::editing::edit_is_due(self.pending_edit, self.page_serial, on_note) {
             self.pending_edit = None;
             self.start_edit(window, cx);
             self.start_settling = true;

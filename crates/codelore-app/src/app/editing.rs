@@ -3,7 +3,7 @@ use crate::*;
 /// Whether the editor a start argument `asked` for (at that page's serial)
 /// opens on the page of `serial`: on a note, and not on the one that was open
 /// before. An editor opened there was closed again by the note that arrived.
-pub(crate) fn edit_is_due(asked: Option<u64>, serial: u64, on_note: bool) -> bool {
+pub(crate) fn edit_is_due(asked: Option<usize>, serial: usize, on_note: bool) -> bool {
     on_note && asked.is_some_and(|at| at != serial)
 }
 

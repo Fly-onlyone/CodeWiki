@@ -31,7 +31,7 @@ pub(crate) use sources::{CHANGED, GONE, changed_sources, file_hash, hash_holds};
 
 use adopt::adopt_existing;
 use notes::{Links, Pass};
-use sync::{Run, covered_files, pinned_ids};
+use sync::{Run, TypesIn, covered_files, pinned_ids};
 
 /// Bump when rendering changes in a way that should refresh every note.
 /// 4: the notes name the product CodeLore, no longer CodeWiki.
@@ -368,7 +368,8 @@ pub fn generate_with(
     };
     adopt_existing(&vault, &mut meta, facts, &mut report)?;
     let covered = covered_files(&meta);
-    let pinned = pinned_ids(&meta);
+    let types = TypesIn::of(facts);
+    let pinned = pinned_ids(&meta, &types);
 
     let mut repo = Repo::at(root, facts, metrics);
     let Plan {
@@ -386,7 +387,7 @@ pub fn generate_with(
         commit,
         retire: Vec::new(),
     };
-    let renames = run.carry(&mut meta, &notes)?;
+    let renames = run.carry(&mut meta, &notes, &types)?;
     run.describe_packages(&mut repo, &notes, packages)?;
     sync::freeze_names(&mut meta, &notes);
     run.judge_hand_notes(&mut meta, &notes)?;

@@ -5,11 +5,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use cl_core::{Error, Result};
+use cl_parse::RepoFacts;
 use cl_vault::lint::{Mode, Severity, link_resolution_rate, lint};
 use cl_vault::{Gone, NoteKind, Origin, Registry, RegistryEntry, VaultMeta, body_hash, proposal};
 
 use super::adopt::{planned_path, read_optional};
-use super::moves::{carry_moves, follow_units, requalify_names};
+use super::moves::{carry_moves, follow_units, movable, requalify_names};
 use super::{KeptGone, Report, TEMPLATE_VERSION, lint_breakdown, write_note, write_readme};
 use crate::gone::{self, Verdict};
 use crate::manifests::{self, PackageInfo};
@@ -43,13 +44,52 @@ pub(super) fn covered_files(meta: &VaultMeta) -> HashMap<String, String> {
     covered
 }
 
-/// A note an agent explained keeps its place while its subject exists.
-pub(super) fn pinned_ids(meta: &VaultMeta) -> HashSet<String> {
-    meta.notes
+/// The types each file declares: their qualified names, by the file and the
+/// plain name.
+pub(super) struct TypesIn<'a>(HashMap<&'a str, HashMap<&'a str, Vec<&'a str>>>);
+
+impl<'a> TypesIn<'a> {
+    pub(super) fn of(facts: &'a RepoFacts) -> Self {
+        let mut types: HashMap<&str, HashMap<&str, Vec<&str>>> = HashMap::new();
+        for symbol in facts.symbols.iter().filter(|s| s.kind.is_type()) {
+            types
+                .entry(symbol.file.as_str())
+                .or_default()
+                .entry(symbol.name.as_str())
+                .or_default()
+                .push(symbol.qualified.as_str());
+        }
+        Self(types)
+    }
+
+    /// The qualified names of the types called `name` in `file`.
+    pub(super) fn named(&self, file: &str, name: &str) -> &[&'a str] {
+        self.0
+            .get(file)
+            .and_then(|names| names.get(name))
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
+/// A note an agent explained keeps its place while its subject exists. A
+/// type that is in its file under another qualified name (its library's root
+/// file is another one now) still exists: its new id is pinned as well.
+pub(super) fn pinned_ids(meta: &VaultMeta, types: &TypesIn) -> HashSet<String> {
+    let mut pinned = HashSet::new();
+    for entry in meta
+        .notes
         .values()
         .filter(|e| e.origin == Origin::Generated && e.explained.is_some())
-        .map(|e| e.id.clone())
-        .collect()
+    {
+        pinned.insert(entry.id.clone());
+        if let (Some((kind @ ("type" | "pattern"), name)), Some(source)) =
+            (movable(&entry.id), entry.sources.first())
+            && let [qualified] = types.named(&source.path, name)
+        {
+            pinned.insert(format!("{kind}:{qualified}"));
+        }
+    }
+    pinned
 }
 
 /// Freeze names. Existing notes keep their paths; a planned note that
@@ -203,8 +243,10 @@ impl Run<'_> {
         &mut self,
         meta: &mut VaultMeta,
         notes: &[Planned],
+        types: &TypesIn,
     ) -> Result<Vec<(String, String)>> {
-        let mut renames = carry_moves(&self.vault, meta, notes, &self.git, &mut self.report)?;
+        let mut renames =
+            carry_moves(&self.vault, meta, notes, types, &self.git, &mut self.report)?;
         renames.extend(follow_units(&self.vault, meta, notes, &mut self.report)?);
         renames.extend(requalify_names(&self.vault, meta, notes, &mut self.report)?);
         Ok(renames)

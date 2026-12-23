@@ -175,6 +175,100 @@ fn a_move_with_two_possible_ends_carries_nothing() {
     assert_eq!(report.link_rate, 1.0);
 }
 
+/// Make the engine's `pricing.rs` its library's root file, as a manifest may
+/// name one: the code there stays, and only its ids lose the module's name.
+fn make_pricing_the_engines_root(root: &Path) {
+    write(
+        root,
+        "crates/engine/Cargo.toml",
+        "[package]\nname = \"engine\"\n\n[lib]\npath = \"src/pricing.rs\"\n",
+    );
+}
+
+/// The crate `cash`, with a module and a type named like the engine's.
+fn add_cash_with_a_pricing_module(root: &Path) {
+    write(
+        root,
+        "crates/cash/Cargo.toml",
+        "[package]\nname = \"cash\"\n",
+    );
+    write(
+        root,
+        "crates/cash/src/lib.rs",
+        "//! Cash types.\npub mod pricing;\n",
+    );
+    write(
+        root,
+        "crates/cash/src/pricing.rs",
+        "//! Coins.\n\n/// A price in coins.\npub struct Price(pub u32);\n",
+    );
+}
+
+/// Only the name of a subject in the wiki changed: its code is where it was.
+/// A namesake that is new in another crate does not make that unclear, and
+/// nothing an agent wrote became doubtful. The note stays although nothing
+/// uses the type under its new name, which alone would earn it no note.
+#[test]
+fn a_subject_with_a_new_id_in_the_same_file_did_not_move() {
+    let dir = explained_price();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    assert_eq!(entry_of(root, PRICE).id, "type:engine::pricing::Price");
+    make_pricing_the_engines_root(root);
+    add_cash_with_a_pricing_module(root);
+
+    let report = run(root);
+    let entry = entry_of(root, PRICE);
+    assert_eq!(entry.id, "type:engine::Price", "{report:?}");
+    assert!(entry.explained.is_some());
+    assert!(read(&vault, PRICE).contains(PRICE_WORKS));
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(report.behind.is_empty(), "{report:?}");
+    // Nothing moved, so the report names no move.
+    assert!(
+        report.moved.is_empty() && report.possible_moves.is_empty(),
+        "{report:?}"
+    );
+    let meta = VaultMeta::load(&vault).unwrap();
+    assert_eq!(meta.notes["type:cash::pricing::Price"].explained, None);
+    assert_eq!(report.link_rate, 1.0);
+}
+
+/// A module is its file. When the file is still there, a new module of the
+/// same name elsewhere is another one, and what was written of the first
+/// says nothing of it.
+#[test]
+fn a_module_whose_file_stays_is_not_the_new_one_of_its_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    run(root);
+    explain(
+        root,
+        PRICING_MODULE,
+        &[("How it works", "The engine counts in ticks.")],
+        "",
+    );
+    make_pricing_the_engines_root(root);
+    add_cash_with_a_pricing_module(root);
+
+    let report = run(root);
+    let meta = VaultMeta::load(&vault).unwrap();
+    let cash = &meta.notes["mod:cash::pricing"];
+    assert_eq!(cash.explained, None, "{report:?}");
+    assert!(!read(&vault, &cash.path).contains("counts in ticks"));
+    assert!(
+        report.moved.is_empty() && report.possible_moves.is_empty(),
+        "{report:?}"
+    );
+    // What the agent wrote is not lost: git does not hold it.
+    assert_eq!(
+        kept_gone(&report),
+        [(PRICING_MODULE, cl_vault::Gone::Unsaved)]
+    );
+    assert!(read(&vault, PRICING_MODULE).contains("counts in ticks"));
+}
+
 #[test]
 fn git_names_the_end_of_a_move_among_several() {
     let dir = committed_with_written_work();

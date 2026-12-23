@@ -7,6 +7,7 @@ use cl_core::Result;
 use cl_vault::{NoteKind, Origin, VaultMeta, body_hash};
 
 use super::adopt::{planned_path, read_optional};
+use super::sync::TypesIn;
 use super::{CARRIED, Moved, Report};
 use crate::gone;
 use crate::plan::Planned;
@@ -218,7 +219,7 @@ fn requalified(own_path: &str, title: &str, dir: &str, names: &HashSet<String>) 
 /// What a note describes, for the kinds of subject that can move: the kind
 /// and the name alone, without the place. `type:engine::pricing::Price`
 /// gives `("type", "Price")`.
-fn movable(id: &str) -> Option<(&str, &str)> {
+pub(super) fn movable(id: &str) -> Option<(&str, &str)> {
     let (kind, place) = id.split_once(':')?;
     matches!(kind, "type" | "mod" | "pattern")
         .then(|| (kind, place.rsplit("::").next().unwrap_or(place)))
@@ -230,8 +231,17 @@ fn movable(id: &str) -> Option<(&str, &str)> {
 /// A subject that moves gets a new id, because the id names the place. The
 /// old note is then a note of something gone and the new one starts empty.
 /// Here the old entry takes the new id and the new path instead. Only a
-/// clear match counts: git saw the file move to the one planned note's
-/// file, or exactly one new note and one old note share kind and name.
+/// clear match counts, the surest first: the one planned note is about the
+/// very file the old one is about, so that only the id changed (a manifest
+/// that names the library's root file); git saw the file move to the one
+/// planned note's file; or exactly one new note and one old note share kind
+/// and name. The last does not count for a subject that is still where it
+/// was (a module whose file is there, a type its file still declares): the
+/// new one of that name is another one.
+///
+/// A subject that stayed in its file did not move. Its explanation is not
+/// behind the code for that, and the report names a move only when the note
+/// itself went elsewhere.
 ///
 /// The note takes the planned file name of the new subject only when no other
 /// note has that name (compared without case): names are unique in the whole
@@ -247,6 +257,7 @@ pub(super) fn carry_moves(
     vault: &Path,
     meta: &mut VaultMeta,
     notes: &[Planned],
+    types: &TypesIn,
     git: &gone::Git,
     report: &mut Report,
 ) -> Result<Vec<(String, String)>> {
@@ -294,6 +305,12 @@ pub(super) fn carry_moves(
                 .copied()
                 .filter(|c| !taken.contains(c.id.as_str()))
                 .collect();
+            let primary = entry.sources.first().map(|source| source.path.as_str());
+            let in_its_file: Vec<&Planned> = free
+                .iter()
+                .copied()
+                .filter(|c| primary.is_some() && c.sources.first().map(String::as_str) == primary)
+                .collect();
             let by_git: Vec<&Planned> = free
                 .iter()
                 .copied()
@@ -305,9 +322,16 @@ pub(super) fn carry_moves(
                     })
                 })
                 .collect();
-            let target = match (by_git.as_slice(), free.as_slice()) {
-                ([one], _) => Some(*one),
-                ([], [one]) if old_ids.len() == 1 && candidates.len() == 1 => Some(*one),
+            let stayed = primary.is_some_and(|file| match kind.as_str() {
+                "mod" => git.root().join(file).is_file(),
+                _ => !types.named(file, name).is_empty(),
+            });
+            let target = match (in_its_file.as_slice(), by_git.as_slice(), free.as_slice()) {
+                ([one], ..) | ([], [one], _) => Some(*one),
+                // It lost its note (a crate's root module is in the note of
+                // the crate): not to be looked for elsewhere.
+                ([], [], _) if stayed => continue,
+                ([], [], [one]) if old_ids.len() == 1 && candidates.len() == 1 => Some(*one),
                 _ => None,
             };
             // The new place must be free: a file already there is not ours
@@ -352,7 +376,7 @@ pub(super) fn carry_moves(
                 continue;
             };
             let old_path = entry.path.clone();
-            if entry.explained.is_some() {
+            if entry.explained.is_some() && in_its_file.is_empty() {
                 let from = entry
                     .sources
                     .first()
@@ -372,10 +396,12 @@ pub(super) fn carry_moves(
                 entry.path = new_path;
             }
             entry.id = target.id.clone();
-            report.moved.push(Moved {
-                from: old_path,
-                to: entry.path.clone(),
-            });
+            if entry.path != old_path {
+                report.moved.push(Moved {
+                    from: old_path,
+                    to: entry.path.clone(),
+                });
+            }
             meta.notes.insert(entry.id.clone(), entry);
         }
     }

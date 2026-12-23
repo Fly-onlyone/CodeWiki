@@ -12,6 +12,7 @@ fn krate(package: &str, dir: &str, has_lib: bool) -> CrateInfo {
         code_deps: Vec::new(),
         has_lib,
         has_bin: !has_lib,
+        lib_path: None,
     }
 }
 

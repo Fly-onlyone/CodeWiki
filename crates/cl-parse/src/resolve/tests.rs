@@ -998,6 +998,7 @@ fn bare_name_crates() -> Vec<CrateInfo> {
         code_deps: deps.iter().map(|d| d.to_string()).collect(),
         has_lib: true,
         has_bin: false,
+        lib_path: None,
     };
     vec![info("lib", &[]), info("app", &["lib"]), info("dep", &[])]
 }

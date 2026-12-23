@@ -23,6 +23,36 @@ pub struct CrateInfo {
     pub code_deps: Vec<String>,
     pub has_lib: bool,
     pub has_bin: bool,
+    /// The root file of the library, below `dir`, when `[lib] path` names
+    /// another than `src/lib.rs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lib_path: Option<String>,
+}
+
+impl CrateInfo {
+    /// The repo-relative path of the library's root file, `src/lib.rs` when
+    /// the manifest names no other. The file may not exist.
+    pub fn lib_root(&self) -> String {
+        let below = self.lib_path.as_deref().unwrap_or("src/lib.rs");
+        if self.dir.is_empty() {
+            below.to_string()
+        } else {
+            format!("{}/{below}", self.dir)
+        }
+    }
+}
+
+/// The path `[lib] path` names, with forward slashes. `None` when it names
+/// none, `src/lib.rs`, or a file outside the package.
+fn lib_path(table: &toml::Table) -> Option<String> {
+    let path = table.get("lib")?.get("path")?.as_str()?.replace('\\', "/");
+    let parts: Vec<&str> = path
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    let outside = path.starts_with('/') || path.contains(':') || parts.contains(&"..");
+    let path = parts.join("/");
+    (!outside && !path.is_empty() && path != "src/lib.rs").then_some(path)
 }
 
 /// The tables of a manifest, or of one of its `[target.*]` tables, that
@@ -76,6 +106,7 @@ pub fn parse_manifest(dir: &str, text: &str, files: &[String]) -> Result<Option<
     let has_bin_dir = files
         .iter()
         .any(|f| f.starts_with(&format!("{prefix}src/bin/")));
+    let lib_path = lib_path(&table);
     Ok(Some(CrateInfo {
         name: name.replace('-', "_"),
         package: name.to_string(),
@@ -83,8 +114,9 @@ pub fn parse_manifest(dir: &str, text: &str, files: &[String]) -> Result<Option<
         description,
         deps,
         code_deps,
-        has_lib: has("src/lib.rs"),
+        has_lib: has(lib_path.as_deref().unwrap_or("src/lib.rs")),
         has_bin: has("src/main.rs") || has_bin_dir || table.contains_key("bin"),
+        lib_path,
     }))
 }
 
@@ -254,13 +286,20 @@ pub fn module_path(crates: &[CrateInfo], file: &str) -> String {
         &file[krate.dir.len() + 1..]
     };
     let mut segs = vec![krate.name.clone()];
+    let lib = krate.lib_path.as_deref();
     match rel {
-        "src/lib.rs" => {}
+        _ if lib == Some(rel) => {}
+        "src/lib.rs" if lib.is_none() => {}
         // With a library present the binary is a separate crate root.
         "src/main.rs" if krate.has_lib => segs.push("main".into()),
         "src/main.rs" => {}
         _ => {
-            let inner = rel.strip_prefix("src/").unwrap_or(rel);
+            // The modules of a library stand beside its root file.
+            let inner = lib
+                .and_then(|root| root.rsplit_once('/'))
+                .and_then(|(dir, _)| rel.strip_prefix(dir)?.strip_prefix('/'))
+                .or_else(|| rel.strip_prefix("src/"))
+                .unwrap_or(rel);
             let mut parts = segments_of(inner);
             if parts.last().is_some_and(|p| p == "mod") {
                 parts.pop();
@@ -298,6 +337,7 @@ mod tests {
             code_deps: vec![],
             has_lib,
             has_bin: !has_lib,
+            lib_path: None,
         }
     }
 
@@ -388,5 +428,48 @@ mod tests {
         assert_eq!(m("src/bin/tool.rs"), "app::bin::tool");
         assert_eq!(m("src/bin/tool/main.rs"), "app::bin::tool");
         assert_eq!(m("build.rs"), "app::build");
+    }
+
+    #[test]
+    fn a_library_may_name_its_own_root_file() {
+        let read = |path: &str, files: &[&str]| {
+            let text = format!(
+                "[package]\nname = \"tray-icon\"\n[lib]\npath = \"{path}\"\n[[bin]]\nname = \"tray\"\npath = \"src/main.rs\"\n"
+            );
+            let files: Vec<String> = files.iter().map(|f| f.to_string()).collect();
+            parse_manifest("crates/tray", &text, &files)
+                .unwrap()
+                .unwrap()
+        };
+        let tray = read(
+            "src/tray_icon.rs",
+            &["crates/tray/src/tray_icon.rs", "crates/tray/src/main.rs"],
+        );
+        assert!(tray.has_lib && tray.has_bin);
+        assert_eq!(tray.lib_root(), "crates/tray/src/tray_icon.rs");
+        let m = |f: &str| module_path(std::slice::from_ref(&tray), &format!("crates/tray/{f}"));
+        assert_eq!(m("src/tray_icon.rs"), "tray_icon");
+        assert_eq!(m("src/popup.rs"), "tray_icon::popup");
+        assert_eq!(m("src/popup/tests.rs"), "tray_icon::popup::tests");
+        assert_eq!(m("src/main.rs"), "tray_icon::main");
+        // The default name is a module like any other then.
+        assert_eq!(m("src/lib.rs"), "tray_icon::lib");
+
+        // Beside the root file, wherever that is.
+        let other = read("./code\\\\tray.rs", &["crates/tray/code/tray.rs"]);
+        let m = |f: &str| module_path(std::slice::from_ref(&other), &format!("crates/tray/{f}"));
+        assert!(other.has_lib);
+        assert_eq!(m("code/tray.rs"), "tray_icon");
+        assert_eq!(m("code/popup/mod.rs"), "tray_icon::popup");
+        assert_eq!(m("tests/it.rs"), "tray_icon::tests::it");
+
+        // The default written out, and a file outside, are no other root.
+        assert_eq!(
+            read("src/lib.rs", &["crates/tray/src/lib.rs"]).lib_path,
+            None
+        );
+        assert_eq!(read("../shared/lib.rs", &[]).lib_path, None);
+        // A root that is not there makes no library.
+        assert!(!read("src/gone.rs", &["crates/tray/src/lib.rs"]).has_lib);
     }
 }

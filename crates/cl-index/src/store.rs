@@ -405,6 +405,7 @@ mod tests {
                 code_deps: vec!["serde".into()],
                 has_lib: true,
                 has_bin: false,
+                lib_path: None,
             }],
             files: vec![FileRecord {
                 path: "src/lib.rs".into(),

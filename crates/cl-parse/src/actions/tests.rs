@@ -571,15 +571,26 @@ fn a_null_in_a_matrix_is_written_null() {
 
 #[test]
 fn a_job_with_tens_of_thousands_of_names_is_read_at_once() {
-    let mut text = String::from("jobs:\n  a:\n    env:\n");
-    for i in 0..20_000 {
-        text.push_str(&format!("      V{i}: 1\n"));
-    }
-    let started = std::time::Instant::now();
-    let job = &parse_workflow(&text).jobs[0];
-    assert_eq!(job.env.len(), 20_000);
-    assert_eq!(job.env[0], "V0");
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    // Against a tenth of the names on the same machine, not against a clock:
+    // reading each name over all the others would cost a hundred times that.
+    let time = |names: usize| {
+        let mut text = String::from("jobs:\n  a:\n    env:\n");
+        for i in 0..names {
+            text.push_str(&format!("      V{i}: 1\n"));
+        }
+        (0..3)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                let job = &parse_workflow(&text).jobs[0];
+                assert_eq!(job.env.len(), names);
+                assert_eq!(job.env[0], "V0");
+                started.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let (few, many) = (time(2_000), time(20_000));
+    assert!(many < few * 50, "2,000 names: {few:?}, 20,000: {many:?}");
 }
 
 #[test]

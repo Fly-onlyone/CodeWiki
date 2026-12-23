@@ -148,7 +148,7 @@ fn a_retire_proposal_is_listed_under_a_name_of_its_own() {
         [
             "2 waiting",
             "1 from a sync",
-            "1 to retire notes about code that is gone"
+            "1 about notes of code that is gone"
         ]
     );
 }

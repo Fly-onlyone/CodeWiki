@@ -420,19 +420,23 @@ fn the_agent_view_says_what_it_leaves_out() {
 #[test]
 fn the_details_say_where_a_notes_explanation_stands() {
     assert_eq!(
-        explanation_lines("waiting", "", &[]),
+        explanation_lines("waiting", "", &[], false),
         ["Facts written by rules. Waits for a coding agent to explain it."]
     );
     assert_eq!(
-        explanation_lines("explained", "claude-code", &[]),
+        explanation_lines("waiting", "", &[], true),
+        ["No coding agent is asked to explain it while it has your edit."]
+    );
+    assert_eq!(
+        explanation_lines("explained", "claude-code", &[], false),
         ["Explained by claude-code."]
     );
     assert_eq!(
-        explanation_lines("explained", "", &[]),
+        explanation_lines("explained", "", &[], false),
         ["Explained by a coding agent."]
     );
     assert_eq!(
-        explanation_lines("behind", "claude-code", &["src/a.rs changed".into()]),
+        explanation_lines("behind", "claude-code", &["src/a.rs changed".into()], false),
         [
             "Explained by claude-code.",
             "The explanation may be behind the code:",
@@ -440,8 +444,8 @@ fn the_details_say_where_a_notes_explanation_stands() {
         ]
     );
     // A map of the vault, or a backend that does not say.
-    assert!(explanation_lines("none", "", &[]).is_empty());
-    assert!(explanation_lines("", "", &[]).is_empty());
+    assert!(explanation_lines("none", "", &[], false).is_empty());
+    assert!(explanation_lines("", "", &[], false).is_empty());
 }
 
 #[test]

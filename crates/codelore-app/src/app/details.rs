@@ -63,10 +63,9 @@ impl AppView {
                 pane = pane.child(div().text_xs().text_color(muted).child(label.to_string()));
                 // Who explained the note, and whether the code moved on.
                 let warn = cx.theme().warning;
-                for (index, line) in live::explanation_lines(explanation, explained_by, behind)
-                    .into_iter()
-                    .enumerate()
-                {
+                let edited = state.starts_with("human_edited");
+                let lines = live::explanation_lines(explanation, explained_by, behind, edited);
+                for (index, line) in lines.into_iter().enumerate() {
                     // The first line says who; the rest say what is behind.
                     let color = if index == 0 { muted } else { warn };
                     pane = pane.child(div().text_xs().text_color(color).child(line));

@@ -616,7 +616,7 @@ pub fn review_empty_page() -> Doc {
     doc.push(Block::Text(vec![strong("Nothing waits for review.")]));
     doc.push(Block::Alert {
         tone: Tone::Info,
-        text: "A sync proposes a change to a note you edited by hand, and a coding agent proposes its explanation of such a note. Each waits here until you approve or reject it.".into(),
+        text: "A sync proposes a change to a note you edited by hand, and a coding agent proposes its explanation of such a note. Notes with written work about code that is gone are proposed for deletion. Each proposal waits here until you approve or reject it.".into(),
         button: None,
     });
     doc
@@ -829,9 +829,19 @@ pub fn agent_view_line(left_out: &[String]) -> String {
 /// What the details pane says about a note's explanation, a line for each
 /// string: who wrote it, and why it may be behind. `explanation` is the
 /// backend's word for where it stands. Nothing for a note no agent explains.
-pub fn explanation_lines(explanation: &str, by: &str, behind: &[String]) -> Vec<String> {
+/// A note its owner `edited` waits in no agent's queue: what an agent wrote
+/// for it would only be a proposal.
+pub fn explanation_lines(
+    explanation: &str,
+    by: &str,
+    behind: &[String],
+    edited: bool,
+) -> Vec<String> {
     let who = if by.is_empty() { "a coding agent" } else { by };
     match explanation {
+        "waiting" if edited => {
+            vec!["No coding agent is asked to explain it while it has your edit.".into()]
+        }
         "waiting" => vec!["Facts written by rules. Waits for a coding agent to explain it.".into()],
         "explained" => vec![format!("Explained by {who}.")],
         "behind" => {

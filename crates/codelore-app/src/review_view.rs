@@ -18,6 +18,7 @@ use std::rc::Rc;
 use cl_client::{Backend, DecideResult};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
@@ -772,11 +773,16 @@ impl AppView {
     fn review_actions(&self, cx: &mut Context<Self>) -> Option<Div> {
         let targets = self.review_targets();
         let (mut approve, mut reject) = targets.labels()?;
-        // A retire proposal alone: the buttons say what becomes of its notes.
-        if let Some(open) = self.open_retire()
-            && targets.ids() == [open.to_string()]
-        {
-            approve = review::retire_label(self.review.retire.len(), self.review.keep.len());
+        // A retire proposal alone: the buttons say what becomes of its notes,
+        // and the red one is the one that deletes, not the one that refuses.
+        let retire = self
+            .open_retire()
+            .is_some_and(|open| targets.ids() == [open.to_string()]);
+        let mut deletes = false;
+        if retire {
+            let (notes, kept) = (self.review.retire.len(), self.review.keep.len());
+            deletes = notes > kept;
+            approve = review::retire_label(notes, kept);
             reject = "Keep all as history".to_string();
         }
         let busy = self.busy.is_some();
@@ -796,6 +802,7 @@ impl AppView {
                         .label(approve)
                         .small()
                         .contained()
+                        .when(deletes, |button| button.error())
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.decide_review(true, cx))),
                 )
@@ -803,7 +810,7 @@ impl AppView {
                     Button::new("reject")
                         .label(reject)
                         .small()
-                        .error()
+                        .when(!retire, |button| button.error())
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.decide_review(false, cx))),
                 ),

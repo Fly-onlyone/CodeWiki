@@ -13410,6 +13410,11 @@ if ($OldZip) {
         # its data in the CodeWiki folders. The update brings the CodeLore package, which keeps the folder
         # and moves the rest at its first start. `codewiki.exe --version` answers in both: the old
         # program, then the shim of the package (it says "codewiki <version>").
+        # From a guest with nothing of CodeLore: a case before this one may have started the new version, and
+        # its line in the log then passed for the start of the updated app, so that the case looked at a
+        # half-made update (0.11.1, a list with no install case before U2).
+        Reset-SetupGuest
+        $script:ErrorMarks = @{}
         Use-OldNames
         $guestOld = "$guestHome\Downloads\old"
         $cmd = "C:\Windows\System32\cmd.exe"

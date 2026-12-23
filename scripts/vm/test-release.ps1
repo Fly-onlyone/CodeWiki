@@ -6830,7 +6830,7 @@ $global:LASTEXITCODE = 0
 # every file of src/ was a "crate root", unit tests in a file of their own were not found, a call of
 # another library's method made a user of the type that has a method of the same name, and a trait
 # imported as `_` was used by every inferred type. No window and no git.
-Test-Case "WF1" "The facts of the notes of a Rust workspace" "one crate root in each crate note, the one the manifest names; Rows is tested by src/tests.rs and used by Owner, not by Flag; Flag depends on neither Rows nor the unnamed trait" {
+Test-Case "WF1" "The facts of the notes of a Rust workspace" "one crate root in each crate note, the one the manifest names; Rows is tested by src/tests.rs and used by Owner, not by Flag or its own tests; Flag depends on neither Rows nor the unnamed trait; the Wiki map counts the source files alone" {
     $dir = "$guestHome\repos\wf1\facts"
     try {
         $run = Invoke-GuestScript -TimeoutSec 600 -Script ((@'
@@ -6865,6 +6865,7 @@ foreach ($name in 'store', 'Rows', 'Flag', 'panel') {
         if ($line -and $heading -in 'Source', 'Tested by', 'Used by', 'Depends on', 'Modules') { "note ${name} | $heading | $line" }
     }
 }
+[IO.File]::ReadAllLines("$dir\obsidian\_HOME.md") | Where-Object { $_ -match 'source file|Start with' } | ForEach-Object { "home | $_" }
 Set-Location $env:TEMP
 $global:LASTEXITCODE = 0
 '@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe"))
@@ -6883,6 +6884,8 @@ $global:LASTEXITCODE = 0
         $users = (& $part "Rows" "Used by") -join " "
         if (-not $users.Contains("[[Owner]]")) { $problems += "Owner is no user of Rows" }
         if ($users.Contains("[[Flag]]")) { $problems += "Flag is a user of Rows, by the name of a method alone" }
+        if ($users.Contains("[[store]]")) { $problems += "the crate is a user of Rows, for a test alone" }
+        if ($out -notmatch "home \| .* 2 crates and 7 source files\.") { $problems += "the Wiki map does not count 7 source files" }
         $needs = (& $part "Flag" "Depends on") -join " "
         if ($needs -match "Rows|Shout") { $problems += "Flag depends on: $needs" }
         $previousNote = if ($PreviousPackage) {

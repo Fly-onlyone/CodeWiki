@@ -77,7 +77,7 @@ Submodules: [[C Module (resolve)]], [[Comp Module]], [[Edges Module]], [[Lookup 
 
 ## Tested by
 
-40 tests inline in `crates/cl-parse/src/resolve.rs`.
+41 tests inline in `crates/cl-parse/src/resolve.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/contracts.rs`, `crates/cl-wiki/tests/coverage.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/gitintel.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`

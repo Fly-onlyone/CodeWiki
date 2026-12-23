@@ -69,7 +69,7 @@ Modules:
 
 ## Tested by
 
-238 tests inline in the crate's source files.
+239 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cl-parse

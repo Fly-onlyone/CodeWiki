@@ -49,15 +49,16 @@ Retired pictures wait in `dropped`. `take_released` returns only those that noth
 
 - [[codelore-app]] — from `AppView`, `DiagramViewer`, `assemble`, `draw_queued_diagrams`
 - [[Diagram Draw Module]] — from `diagram_block`
-- [[Instance Module]] — from `release`
-- [[Win32 Module]] — from `keep_open`
 
 ## Tested by
 
 12 tests inline in `crates/codelore-app/src/diagrams.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app diagrams::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

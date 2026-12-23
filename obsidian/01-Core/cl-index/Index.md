@@ -70,8 +70,8 @@ And 1 more private item with no comment.
 - [[Query Module]] — from `answer`, `context`, `dependency_path`, `overview`
 - [[Gitintel Module]] — from `blast_radius`, `change_risk`, `file_risk`, `hotspots`
 - [[Coverage Module]] — from `import`, `import_text`, `load`, `report`
-- [[Query Module (api)]] — from `find_symbols`, `graph`, `list_files`
 - [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`
+- [[Refactor Module]] — from `load`, `plan`, `split_files`
 
 ## Tested by
 

@@ -80,7 +80,7 @@ Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 
 ## Tested by
 
-16 tests inline in `crates/cl-wiki/src/briefing.rs`.
+16 tests in `crates/cl-wiki/src/briefing/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
 - [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`

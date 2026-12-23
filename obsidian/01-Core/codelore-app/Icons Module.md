@@ -48,14 +48,16 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 - [[Settings Pages Module]] — from `appearance`, `appearance_offers_every_theme_and_animation_choice`
 - [[Menus Module]] — from `theme_menu_item`
 - [[Render Module (app)]] — from `title_bar`
-- [[Table Module]] — from `draw_cell`
 
 ## Tested by
 
 7 tests inline in `crates/codelore-app/src/icons.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app icons::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

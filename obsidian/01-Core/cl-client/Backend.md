@@ -79,7 +79,7 @@ And 13 more items.
 
 ## Tested by
 
-19 tests inline in `crates/cl-client/src/lib.rs`.
+19 tests in `crates/cl-client/src/tests.rs`.
 
 - [[Tests of cl-client]] — `crates/cl-client/tests/log_secrets.rs`
 

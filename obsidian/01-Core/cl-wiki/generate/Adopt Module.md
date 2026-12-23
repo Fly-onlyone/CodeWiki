@@ -41,8 +41,8 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 - [[Manifest Module]] — uses `body_hash`
 - [[Registry Module]] — uses `sanitize_name`
 - [[Plan Module]] — uses `Planned`
-- [[Workflows Module]] — uses `file_name`
 - [[Error]] — uses `io`
+- [[RepoFacts]] — uses `RepoFacts`
 
 ## Used by
 

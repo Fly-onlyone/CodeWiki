@@ -27,10 +27,6 @@ Then `embed_resource::compile_for` compiles the script for that one binary, with
 - `pub fn embed(icon: &Path, description: &str, bin: &str)` — embed the icon at `icon` as the icon with ID 1 (GPUI gives each window the icon with that ID, `load_icon` in gpui-pre-windows, so it sets the icon of the program file, the window, the taskbar and the Start Menu shortcut) and a version block that names the program `<bin>.exe` and describes it as `description`, into the crate's binary `bin` alone: one crate may build several programs. The version is the crate's. Only on a Windows target.
 - `fn resource_script(icon: &Path, description: &str, original_filename: &str) -> String` — the resource script: the icon and the version block. It uses no header of the Windows SDK, so the numbers are those of `winver.h`: `VOS_NT_WINDOWS32` and `VFT_APP`.
 
-## Depends on
-
-- [[cl-client]] — uses `replace`
-
 ## Tested by
 
 No test reaches this code.

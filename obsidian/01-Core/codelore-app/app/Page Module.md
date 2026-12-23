@@ -39,7 +39,11 @@ Generated pages go through `doc_element`: the shell draws them and this view onl
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

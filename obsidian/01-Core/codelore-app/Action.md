@@ -56,8 +56,19 @@ Declared as `pub enum Action`.
 
 5 tests inline in `crates/codelore-app/src/doc.rs`.
 
+- `crates/codelore-app/src/doc_view/tests.rs`
+- `crates/codelore-app/src/live/tests/home.rs`
+- `crates/codelore-app/src/live/tests/mod.rs`
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app doc::
+cargo test -p codelore-app doc_view::tests::
+cargo test -p codelore-app live::tests::home::
+cargo test -p codelore-app live::tests::
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

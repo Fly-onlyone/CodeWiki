@@ -12,7 +12,7 @@ The `scripts` folder holds the tools that build, ship and clear away CodeLore on
 
 ## Source
 
-- `scripts/sync-scale.ps1` — PowerShell, 899 lines
+- `scripts/sync-scale.ps1` — PowerShell, 913 lines
 - `scripts/release-notes.ps1` — PowerShell, 234 lines
 - `scripts/clean.ps1` — PowerShell, 181 lines
 - `scripts/uninstall.ps1` — PowerShell, 145 lines
@@ -44,12 +44,12 @@ The `scripts` folder holds the tools that build, ship and clear away CodeLore on
 
 Folder `scripts`, in [[CodeWiki (codewiki-files)]].
 
-Holds 40 source files with 20748 lines in 4 folders: 38 in PowerShell and 2 in Batch.
+Holds 40 source files with 20835 lines in 4 folders: 38 in PowerShell and 2 in Batch.
 
 Folders below:
 
 - [[Icon Folder]] — 6 source files, 234 lines
-- [[Vm Folder]] — 25 source files, 18726 lines
+- [[Vm Folder]] — 25 source files, 18799 lines
 
 Files:
 
@@ -58,7 +58,7 @@ Files:
 - `install.ps1` — PowerShell, 105 lines
 - `package.ps1` — PowerShell, 133 lines
 - `release-notes.ps1` — PowerShell, 234 lines
-- `sync-scale.ps1` — PowerShell, 899 lines
+- `sync-scale.ps1` — PowerShell, 913 lines
 - `test-gpui-base.ps1` — PowerShell, 61 lines
 - `uninstall.cmd` — Batch, 15 lines
 - `uninstall.ps1` — PowerShell, 145 lines

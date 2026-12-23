@@ -12,9 +12,9 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 13827 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 13900 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 2059 lines
-- `scripts/sync-scale.ps1` — PowerShell, 899 lines
+- `scripts/sync-scale.ps1` — PowerShell, 913 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/release-notes.ps1` — PowerShell, 234 lines
 
@@ -40,11 +40,11 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Items
 
-Holds 40 source files with 20748 lines in 4 folders: 38 in PowerShell and 2 in Batch.
+Holds 40 source files with 20835 lines in 4 folders: 38 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 40 source files, 20748 lines
+- [[Scripts Folder]] — 40 source files, 20835 lines
 
 ## Gotchas
 

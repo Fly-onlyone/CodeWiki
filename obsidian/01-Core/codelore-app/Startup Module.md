@@ -57,7 +57,6 @@ The command line is `codelore-app [--tray] [<folder> [<view>]]`. Flags may stand
 - [[Prefs Module]] — uses `read`, `write`
 - [[cl-core]] — uses `VAULT_DIR`
 - [[Vault Meta Module]] — uses `exists`
-- [[Selection]] — uses `retain`
 
 ## Used by
 
@@ -69,8 +68,11 @@ The command line is `codelore-app [--tray] [<folder> [<view>]]`. Flags may stand
 
 9 tests inline in `crates/codelore-app/src/startup.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app startup::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

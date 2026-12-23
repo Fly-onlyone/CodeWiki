@@ -60,7 +60,6 @@ And 14 more items.
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
 - [[Logs Module]] — uses `timestamp`
-- [[Key]] — uses `path`
 - [[VaultMeta]] — uses `dir`
 
 ## Used by

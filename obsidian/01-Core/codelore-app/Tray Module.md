@@ -45,7 +45,6 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 ## Depends on
 
 - [[cl-core]] — uses `APP_NAME`, `VERSION`
-- [[cl-client]] — uses `replace`
 - [[Status Module]] — uses `tooltip`
 - [[Win32 Module]] — uses `keep_open`
 
@@ -59,8 +58,11 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 
 9 tests inline in `crates/codelore-app/src/tray.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app tray::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

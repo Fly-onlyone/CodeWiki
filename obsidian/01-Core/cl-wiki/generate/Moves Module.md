@@ -32,8 +32,8 @@ When code moves, its note should move with it. A note's id names its subject and
 - `struct Places` — the paths and names the notes of the vault hold while notes move, and the renames made so far.
 - `fn file_stem_lower(path: &str) -> String` — the name of the note at a vault path: its file name without `.md`, lowercased, as the registry compares names.
 - `fn requalified(own_path: &str, title: &str, dir: &str, names: &HashSet<String>) -> Option<String>` — the file name a note takes in `dir`, the folder it is in or goes to, when its own name is one the registry made unique with another folder: the subject's `title` followed by a folder's last segment that is not `dir`'s (`Graph Module (codewiki-app)` in `01-Core/codelore-app`). The registry names a note after its own folder only, so such a name says where the note was. It takes the name a fresh generation would give it: the plain title, or the title with `dir`'s segment, whichever is free first in `names` (lowercased file stems). `None` when its name does not come from another folder (a plain title, a counter, its own folder's segment), or when neither name is free: it then keeps its own, which is unique.
-- `fn movable(id: &str) -> Option<(&str, &str)>` — what a note describes, for the kinds of subject that can move: the kind and the name alone, without the place. `type:engine::pricing::Price` gives `("type", "Price")`.
-- `carry_moves` — give each note whose subject moved to the planned note of that subject in its new place, so that what was written in it is kept. A subject that moves gets a new id, because the id names the place. The old note is then a note of something gone and the new one starts empty. Here the old entry takes the new id and the new path instead. Only a clear match counts: git saw the file move to the one planned note's file, or exactly one new note and one old note share kind and name. The note takes the planned file name of the new subject only when no other note has that name (compared without case): names are unique in the whole vault, because links resolve by name, and the old note may carry a name the registry made unique (`Motion Module (mui)`). Otherwise a name the registry made unique with the old folder takes the new folder's (see `requalified`), and any other keeps its own file name, which is unique, in the folder of the new subject. The files are not touched here. Returns the renames to make, old and new vault path, once the run can no longer fail before it writes.
+- `pub(super) fn movable(id: &str) -> Option<(&str, &str)>` — what a note describes, for the kinds of subject that can move: the kind and the name alone, without the place. `type:engine::pricing::Price` gives `("type", "Price")`.
+- `carry_moves` — give each note whose subject moved to the planned note of that subject in its new place, so that what was written in it is kept. A subject that moves gets a new id, because the id names the place. The old note is then a note of something gone and the new one starts empty. Here the old entry takes the new id and the new path instead. Only a clear match counts, the surest first: the one planned note is about the very file the old one is about, so that only the id changed (a manifest that names the library's root file); git saw the file move to the one planned note's file; or exactly one new note and one old note share kind and name. The last does not count for a subject that is still where it was (a module whose file is there, a type its file still declares): the new one of that name is another one. A subject that stayed in its file did not move. Its explanation is not behind the code for that, and the report names a move only when the note itself went elsewhere. The note takes the planned file name of the new subject only when no other note has that name (compared without case): names are unique in the whole vault, because links resolve by name, and the old note may carry a name the registry made unique (`Motion Module (mui)`). Otherwise a name the registry made unique with the old folder takes the new folder's (see `requalified`), and any other keeps its own file name, which is unique, in the folder of the new subject. The files are not touched here. Returns the renames to make, old and new vault path, once the run can no longer fail before it writes.
 
 ## Depends on
 
@@ -44,11 +44,11 @@ When code moves, its note should move with it. A note's id names its subject and
 - [[Error Module]] — uses `Result`
 - [[Manifest Module]] — uses `body_hash`
 - [[Registry Module]] — uses `sanitize_name`
-- [[Plan Module]] — uses `Planned`
+- [[Sync Module]] — uses `TypesIn`
 
 ## Used by
 
-- [[Sync Module]] — from `carry`
+- [[Sync Module]] — from `carry`, `pinned_ids`
 
 ## Tested by
 

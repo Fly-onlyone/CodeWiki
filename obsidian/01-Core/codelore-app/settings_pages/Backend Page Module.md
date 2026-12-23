@@ -45,7 +45,11 @@ This module builds two parts of the settings window as lists of `Block`s, the ap
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+
+```sh
+cargo test -p codelore-app settings_pages::tests::backend::
+```
 
 ## Gotchas
 

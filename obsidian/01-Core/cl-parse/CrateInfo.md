@@ -22,6 +22,10 @@ tags: [core, cl-parse]
 
 Declared as `pub struct CrateInfo`.
 
+Members:
+
+- `pub fn lib_root(&self) -> String` — the repo-relative path of the library's root file, `src/lib.rs` when the manifest names no other. The file may not exist.
+
 ## Used by
 
 - [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
@@ -29,16 +33,16 @@ Declared as `pub struct CrateInfo`.
 - [[Resolve Module]] — from `bare_name_crates`
 - [[Scan Module]] — from `read_crates`
 - [[Query Module]] — from `Overview`
+- [[Rustscan Module]] — from `lib_roots`
 - [[Index]] — from `crates`
 - [[Resolver]] — from `with_crates`
-- [[RepoFacts]] — from `RepoFacts`
 
 ## Tested by
 
-4 tests inline in `crates/cl-parse/src/workspace.rs`.
+5 tests inline in `crates/cl-parse/src/workspace.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/contracts.rs`, `crates/cl-wiki/tests/coverage.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/gitintel.rs`, `crates/cl-wiki/tests/health.rs`
-- and 12 more
+- and 13 more
 
 ```sh
 cargo test -p cl-parse --lib workspace::

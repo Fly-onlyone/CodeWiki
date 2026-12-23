@@ -54,7 +54,7 @@ Members:
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/agents.rs`, `crates/cl-server/tests/api/analysis.rs`, `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`, `crates/cl-server/tests/api/review.rs`, `crates/cl-server/tests/api/settings.rs`, `crates/cl-server/tests/api/webhook.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
-- and 45 more
+- and 46 more
 
 ```sh
 cargo test -p cl-core --lib settings::

@@ -28,7 +28,15 @@ Declared as `pub(crate) struct WrittenSection`.
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/review.rs`
+- `crates/codelore-mcp/src/tests/screen.rs`
+
+```sh
+cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::review::
+cargo test -p codelore-mcp tests::screen::
+```
 
 ## Gotchas
 

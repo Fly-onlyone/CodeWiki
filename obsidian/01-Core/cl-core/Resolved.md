@@ -46,14 +46,14 @@ Members:
 
 ## Used by
 
-- [[Paths Module]] — from `data_dir`, `migrated`, `moving`, `roaming_dir`
 - [[Settings Module (cl-server)]] — from `change`, `describe`, `listing_problem`, `resolved`
 - [[cl-embed]] — from `from_settings`, `list_models_in`
 - [[Semantic Module]] — from `configure`, `the_slot_takes_another_embedder_while_the_old_one_is_in_use`
 - [[cl-server]] — from `no_model_server`
 - [[cl-wiki]] — from `no_model_server`
-- [[Logs Module]] — from `get`
 - [[Commands Module (codelore)]] — from `run`
+- [[Serve Module]] — from `run`
+- [[Host]] — from `Host`
 
 ## Tested by
 
@@ -61,7 +61,7 @@ Members:
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/agents.rs`, `crates/cl-server/tests/api/analysis.rs`, `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`, `crates/cl-server/tests/api/review.rs`, `crates/cl-server/tests/api/settings.rs`, `crates/cl-server/tests/api/webhook.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
-- and 45 more
+- and 46 more
 
 ```sh
 cargo test -p cl-core --lib settings::

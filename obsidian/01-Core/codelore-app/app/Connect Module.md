@@ -28,22 +28,17 @@ This part of `AppView` connects the app to its backend and keeps that link worki
 
 - `pub(crate) struct Runs` — the work `AppView::run` has under way, and the pages asked for meanwhile. A backend that is held answers late and all at once: the result of an older run must not take the place of a page asked for after it.
 
-## Depends on
-
-- [[Selection]] — uses `retain`
-
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `run`, `show_page`
-- [[App Module]] — from `a_page_asked_for_later_is_not_replaced_by_an_older_run`
-- [[Doc View Module]] — from `code_block`
-- [[Instance Module]] — from `new_token`
-- [[Markdown Module]] — from `nonce`
-- [[Notifier Module]] — from `windows_tag`
+- [[codelore-app]] — from `AppView`, `run`
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

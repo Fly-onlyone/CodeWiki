@@ -31,7 +31,11 @@ This module lets the bridge name itself to the backend, and track which wiki not
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/texts.rs`
+
+```sh
+cargo test -p codelore-mcp tests::texts::
+```
 
 ## Gotchas
 

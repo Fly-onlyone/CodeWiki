@@ -54,26 +54,22 @@ And 9 more items.
 - [[Commands Module]] — uses `label_of_line`, `without_prefixes`, `words_of`
 - [[Actions Module]] — uses `Step`
 - [[Scan Module]] — uses `scan_repo`
-- [[Key]] — uses `path`
 - [[Job]] — uses `Job`
 - [[Workflow]] — uses `Workflow`
 - [[RepoFacts]] — uses `RepoFacts`
 - [[Label]] — uses `Label`
+- [[Repo]] — uses `at`
 
 ## Used by
 
-- [[cl-wiki]] — from `a_new_way_of_writing_the_facts_keeps_the_explanation`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_python_src_layout_without_init_files_is_one_unit_whose_imports_resolve`, `a_react_project_links_its_modules_through_the_aliases_of_its_tsconfig`
-- [[codelore]] — from `assert_no_backend_started`, `claude_skills_are_named_after_their_folders`, `codex_skills_are_named_after_their_folders`, `collect`
+- [[cl-wiki]] — from `job_lines`, `jobs`, `render_push_to_release`, `render_workflow`
 - [[Ci Module (render)]] — from `list_and`, `list_with`, `node_label`, `step_text`
-- [[Decisions Module]] — from `create`, `list`
-- [[Query Module]] — from `find_entry`, `write_note`
 - [[Words Module]] — from `is_hidden_mark`, `one_line`
-- [[Machine]] — from `crate_manifest`, `nuget_description`
 - [[Repo]] — from `Repo`, `build`
 
 ## Tested by
 
-14 tests inline in `crates/cl-wiki/src/workflows.rs`.
+14 tests in `crates/cl-wiki/src/workflows/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/retire.rs`

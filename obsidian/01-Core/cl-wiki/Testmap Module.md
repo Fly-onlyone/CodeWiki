@@ -47,14 +47,14 @@ Reachability is the same for every language. Two things differ, and a `TestLangu
 - `pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<Impact>` — tests to run when `changed` files change: tests in the changed files, and tests in every file that depends on them, however many hops away.
 - `reached_by` — the test files (`is_test`) that `changed` files reach, each with the fewest hops from any of them and the changed files that reach it in their order, and the changed source files that no test file reaches.
 
-And 16 more items.
+And 18 more items.
 
 Submodules: [[C Module (testmap)]], [[Csharp Module (testmap)]], [[Go Module (testmap)]], [[Js Module]], [[Jvm Module]], [[Python Module (testmap)]].
 
 ## Depends on
 
+- [[Rustscan Module]] — uses `LibRoots`, `build_script`, `is_test_path`, `is_unit_test_file`
 - [[Index]] — uses `Index`, `crates`, `edges`, `files`
-- [[Rustscan Module]] — uses `build_script`, `is_test_path`, `is_unit_test_file`, `unit_test_parent`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[Model Module]] — uses `Edge`, `FileRecord`
 - [[Workspace Module]] — uses `module_path`, `owning_crate`
@@ -75,7 +75,7 @@ Submodules: [[C Module (testmap)]], [[Csharp Module (testmap)]], [[Go Module (te
 
 ## Tested by
 
-8 tests inline in `crates/cl-wiki/src/testmap.rs`.
+8 tests in `crates/cl-wiki/src/testmap/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/test_files.rs`, `crates/cl-wiki/tests/testmap.rs`, `crates/cl-wiki/tests/testmap/c_cpp.rs`, `crates/cl-wiki/tests/testmap/csharp_go.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`, `crates/cl-wiki/tests/testmap/jvm.rs`, `crates/cl-wiki/tests/testmap/near.rs`
 

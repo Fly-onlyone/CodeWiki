@@ -57,11 +57,11 @@ Members:
 
 ## Tested by
 
-41 tests inline in `crates/cl-parse/src/resolve.rs`.
+41 tests in `crates/cl-parse/src/resolve/tests.rs` and `crates/cl-parse/src/resolve/tests/growth.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/contracts.rs`, `crates/cl-wiki/tests/coverage.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/gitintel.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
-- and 9 more
+- and 10 more
 
 ```sh
 cargo test -p cl-parse --lib resolve::tests::

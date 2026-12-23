@@ -46,7 +46,11 @@ On approve, it first reads the proposal. A retire proposal (which deletes notes)
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/review.rs`
+
+```sh
+cargo test -p codelore-mcp tests::review::
+```
 
 ## Gotchas
 

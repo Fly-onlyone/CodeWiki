@@ -61,8 +61,11 @@ And 1 more item.
 
 12 tests inline in `crates/codelore-app/src/graph.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app graph::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

@@ -47,13 +47,13 @@ And 1 more private item with no comment.
 ## Depends on
 
 - [[Query Module]] — uses `Answer`, `Context`, `SymbolDetail`, `answer`
-- [[Index]] — uses `edges`, `files`, `find_symbols`, `metrics`
 - [[Api Module]] — uses `Api`, `blocking`
 - [[Semantic Module]] — uses `search`, `search_with`
 - [[Repo (api)]] — uses `index`, `open`
 - [[Model Module]] — uses `FileRecord`
 - [[Analyze Module]] — uses `DEPENDENCY_KINDS`
 - [[Symbol]] — uses `Symbol`
+- [[Hit]] — uses `Hit`
 
 ## Used by
 

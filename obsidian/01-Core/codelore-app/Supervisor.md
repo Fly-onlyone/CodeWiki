@@ -55,14 +55,19 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `assemble`, `backend_answered`, `connect`
+- [[codelore-app]] — from `AppView`, `assemble`, `switch_backend`
 
 ## Tested by
 
 21 tests inline in `crates/codelore-app/src/connection.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/doc_view/tests.rs`
+
 ```sh
 cargo test -p codelore-app connection::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app doc_view::tests::
 ```
 
 ## What the tests protect

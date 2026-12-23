@@ -58,7 +58,7 @@ Defined at the crate root:
 
 ## Tested by
 
-70 tests inline in the crate's source files.
+17 tests inline in the crate's source files, and 53 in test files beside them.
 
 - [[Tests of codelore-mcp]]
 

@@ -41,7 +41,11 @@ This module holds the MCP tools about CodeLore's list of projects and about all 
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/screen.rs`
+
+```sh
+cargo test -p codelore-mcp tests::screen::
+```
 
 ## Gotchas
 

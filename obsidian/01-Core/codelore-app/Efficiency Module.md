@@ -53,7 +53,6 @@ Only a change of state acts: `set_efficiency_mode`, then `motion::refresh`. The 
 
 ## Depends on
 
-- [[cl-client]] — uses `replace`
 - [[Motion Module]] — uses `refresh`
 - [[Win32 Module]] — uses `set_efficiency_mode`
 
@@ -67,8 +66,11 @@ Only a change of state acts: `set_efficiency_mode`, then `motion::refresh`. The 
 
 11 tests inline in `crates/codelore-app/src/efficiency.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app efficiency::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

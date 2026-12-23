@@ -37,7 +37,6 @@ Members:
 ## Used by
 
 - [[Api Module]] — from `backend_status`, `lock_claims`
-- [[Notes Module (api)]] — from `list_explanations`, `write_explanation`
 - [[Inner]] — from `Inner`
 
 ## Tested by

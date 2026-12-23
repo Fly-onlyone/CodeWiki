@@ -32,14 +32,11 @@ Members:
 
 ## Used by
 
-- [[cl-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`
-- [[codelore]] — from `a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called`, `a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes`, `a_backend_that_runs_adds_who_imports_the_file`, `a_broken_list_is_reported_and_left_alone`
-- [[cl-server]] — from `a_backend_that_starts_behind_tries_once`, `a_changed_file_puts_the_explanation_behind`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`
 - [[Settings Module (cl-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
-- [[Scan Module]] — from `a_file_removed_during_the_scan_is_left_out`, `a_file_replaced_by_a_folder_during_the_scan_is_left_out`, `a_file_that_cannot_be_read_still_fails_the_scan`, `a_workflow_file_has_one_size_whatever_its_line_endings`
+- [[cl-server]] — from `a_backend_that_starts_behind_tries_once`, `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`, `new`, `repo_with_a_hand_edited_note`
 - [[Settings Module (cl-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
-- [[Api Module]] — from `a_folder_of_another_machine_is_refused_while_a_writer_holds_the_lock`, `a_listed_project_is_found_while_a_writer_holds_the_lock`, `fixture`, `log_request`
+- [[Resolved]] — from `saved_secret`, `secret_state`, `source`
 
 ## Tested by
 
@@ -47,7 +44,7 @@ Members:
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/agents.rs`, `crates/cl-server/tests/api/analysis.rs`, `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`, `crates/cl-server/tests/api/review.rs`, `crates/cl-server/tests/api/settings.rs`, `crates/cl-server/tests/api/webhook.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
-- and 45 more
+- and 46 more
 
 ```sh
 cargo test -p cl-core --lib settings::

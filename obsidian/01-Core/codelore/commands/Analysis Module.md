@@ -40,12 +40,12 @@ Every handler starts with `service::open_index`, except `security`, which parses
 
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
 - [[Health Module]] — uses `dead_code`, `doc_drift`, `file_health`
-- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Refactor Module]] — uses `plan`
 - [[Security Module]] — uses `scan`
 - [[Service Module]] — uses `open_index`
 - [[Commands Module (codelore)]] — uses `print_json`
+- [[Error]] — uses `invalid`
 
 ## Used by
 

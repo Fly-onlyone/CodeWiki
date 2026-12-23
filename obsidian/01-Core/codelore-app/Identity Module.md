@@ -43,8 +43,11 @@ A Windows notification shows a name and an icon in its header. For an app withou
 
 4 tests inline in `crates/codelore-app/src/identity.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app identity::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

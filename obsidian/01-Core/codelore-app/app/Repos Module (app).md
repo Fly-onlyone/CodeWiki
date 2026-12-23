@@ -48,11 +48,11 @@ Two functions keep the loaded notes. `take_note_list` stores only the note list,
 - [[Backend]] — uses `Backend`, `connect`, `find`, `repo_id`
 - [[codelore-app]] — uses `NoteInfo`, `Repo`, `main`
 - [[Auto Explain Module]] — uses `load`, `load_count`
-- [[cl-client]] — uses `replace`
 - [[Paths Module]] — uses `data_dir`
 - [[Connection Module]] — uses `Attempt`
 - [[Home Module]] — uses `OPEN`
 - [[Palette Module]] — uses `Command`
+- [[Startup Module]] — uses `repo`
 
 ## Used by
 
@@ -61,7 +61,11 @@ Two functions keep the loaded notes. `take_note_list` stores only the note list,
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

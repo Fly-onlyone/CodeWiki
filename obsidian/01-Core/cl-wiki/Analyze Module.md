@@ -31,6 +31,7 @@ Each result array is indexed by node position. The function zips them into one `
 ## Items
 
 - `pub const DEPENDENCY_KINDS: [EdgeKind; 3]` — edge kinds that express "depends on" between symbols.
+- `pub(crate) struct Joined<'a>` — which edges are more than an equal method name. A call on a receiver of unknown type is matched to the method of its name (`Confidence::Low`). In a large repository half of those matches are wrong when nothing else joins the two places: `flag.load(..)` of an `AtomicBool` is not the `load` of a store. A note must not name such a user, so it takes a match only when the caller's file has a surer edge to the file of the method (it imports, names or calls something there), or when both are methods of one type, whose `impl` blocks are in two files.
 - `const BETWEENNESS_PIVOTS: usize` — sources sampled for betweenness on large graphs.
 - `pub fn dependency_graph(facts: &RepoFacts) -> Graph` — build the symbol dependency graph.
 - `pub fn analyze(facts: &RepoFacts) -> Vec<(String, NodeMetrics)>` — compute every per-node metric and a layout, sorted by node name.
@@ -40,11 +41,12 @@ Each result array is indexed by node position. The function zips them into one `
 
 - [[Metrics Module]] — uses `betweenness`, `pagerank`, `strongly_connected_components`
 - [[Graph]] — uses `Graph`, `from_edges`, `undirected`
+- [[Model Module]] — uses `Edge`, `EdgeKind`
 - [[Layout Module]] — uses `default`, `force_layout`
-- [[Model Module]] — uses `EdgeKind`
+- [[Language]] — uses `from_path`, `is_c_family`
 - [[Community Module]] — uses `louvain`
 - [[Store Module]] — uses `NodeMetrics`
-- [[RepoFacts]] — uses `RepoFacts`
+- [[Symbol]] — uses `Symbol`
 
 ## Used by
 
@@ -57,10 +59,13 @@ Each result array is indexed by node position. The function zips them into one `
 
 ## Tested by
 
+1 test inline in `crates/cl-wiki/src/analyze.rs`.
+
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
 
 ```sh
+cargo test -p cl-wiki --lib analyze::
 cargo test -p cl-wiki --test agentdocs
 cargo test -p cl-wiki --test decisions
 cargo test -p cl-wiki --test health

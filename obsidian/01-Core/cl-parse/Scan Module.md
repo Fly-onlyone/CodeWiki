@@ -68,7 +68,7 @@ And 10 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `an_integration_note_says_what_is_taken_and_at_which_version`, `checks_only_the_agents_sections_of_an_explained_note`, `reports_documentation_drift_and_coverage`, `run`
+- [[cl-wiki]] — from `an_equal_method_name_alone_makes_no_user`, `an_integration_note_says_what_is_taken_and_at_which_version`, `checks_only_the_agents_sections_of_an_explained_note`, `reports_documentation_drift_and_coverage`
 - [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`, `the_view_finds_actions_called_workflows_and_dependabot`
 - [[Resolve Module]] — from `the_indexed_scan_of_this_repository_matches_the_full_one`
 - [[Git Module]] — from `vault_is_behind`
@@ -79,10 +79,10 @@ And 10 more items.
 
 ## Tested by
 
-39 tests inline in `crates/cl-parse/src/scan.rs`.
+40 tests in `crates/cl-parse/src/scan/tests/c_cpp.rs`, `crates/cl-parse/src/scan/tests/csharp.rs`, `crates/cl-parse/src/scan/tests/go.rs`, `crates/cl-parse/src/scan/tests/js_ts.rs`, `crates/cl-parse/src/scan/tests/jvm.rs`, `crates/cl-parse/src/scan/tests/mod.rs`, `crates/cl-parse/src/scan/tests/python.rs`, and `crates/cl-parse/src/scan/tests/removed.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/health.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/links.rs`
 
 ```sh
 cargo test -p cl-parse --lib scan::tests::c_cpp::

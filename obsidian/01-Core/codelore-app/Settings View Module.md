@@ -58,15 +58,18 @@ Submodules: [[Agents Module (settings_view)]].
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `announce_page`, `commit_settings_field`, `forget_saved_note`
+- [[codelore-app]] — from `AppView`, `commit_settings_field`, `forget_saved_note`, `load_embed_job`
 - [[Init Module]] — from `Parts`
 
 ## Tested by
 
 7 tests inline in `crates/codelore-app/src/settings_view.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app settings_view::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

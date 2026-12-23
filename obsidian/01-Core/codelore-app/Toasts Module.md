@@ -46,7 +46,6 @@ A Windows notification goes through `Toasts::offer`. A notice with `throttle` se
 ## Depends on
 
 - [[Action]] — uses `Action`
-- [[Selection]] — uses `retain`
 
 ## Used by
 
@@ -58,8 +57,13 @@ A Windows notification goes through `Toasts::offer`. A notice with `throttle` se
 
 22 tests inline in `crates/codelore-app/src/toasts.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/review/tests.rs`
+
 ```sh
 cargo test -p codelore-app toasts::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app review::tests::
 ```
 
 ## What the tests protect

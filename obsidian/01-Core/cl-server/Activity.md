@@ -43,11 +43,7 @@ Members:
 
 ## Used by
 
-- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `write_explanation`, `write_note`
-- [[Review Module (api)]] — from `approve_proposal`, `reject_proposal`, `review_proposal`
-- [[Api Module]] — from `backend_status`, `require_token`
 - [[Activity Module]] — from `UpdateGuard`
-- [[Repos Module (api)]] — from `run_update`
 - [[Inner]] — from `Inner`
 
 ## Tested by

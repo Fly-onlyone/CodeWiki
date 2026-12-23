@@ -42,7 +42,6 @@ All lines go to the log under the target `page`. `stem` turns a vault path into 
 ## Depends on
 
 - [[codelore-app]] — uses `Page`
-- [[Category]] — uses `slug`
 
 ## Used by
 
@@ -52,8 +51,11 @@ All lines go to the log under the target `page`. `stem` turns a vault path into 
 
 5 tests inline in `crates/codelore-app/src/ready.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app ready::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

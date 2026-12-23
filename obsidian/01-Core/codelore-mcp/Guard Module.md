@@ -54,7 +54,6 @@ And 5 more items.
 ## Depends on
 
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`, `refusal`
-- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Hook Briefed Module]] — uses `folder_key`
 - [[RepoArg]] — uses `RepoArg`
@@ -70,8 +69,17 @@ And 5 more items.
 
 17 tests inline in `crates/codelore-mcp/src/guard.rs`.
 
+- `crates/codelore-mcp/src/tests/backend.rs`
+- `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/screen.rs`
+- `crates/codelore-mcp/src/tests/texts.rs`
+
 ```sh
 cargo test -p codelore-mcp guard::
+cargo test -p codelore-mcp tests::backend::
+cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::screen::
+cargo test -p codelore-mcp tests::texts::
 ```
 
 ## What the tests protect

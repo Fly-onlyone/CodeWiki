@@ -31,8 +31,11 @@ This module decides how error reports are grouped into issues in the error track
 
 6 tests inline in `crates/cl-telemetry/src/group.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p cl-telemetry --lib group::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

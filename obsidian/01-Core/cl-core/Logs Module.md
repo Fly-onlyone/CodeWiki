@@ -58,18 +58,16 @@ And 18 more items.
 - [[Paths Module]] — uses `data_dir`, `default_data_dir_in`, `default_folders`, `moving`
 - [[Env Module]] — uses `set_name_with`, `var_os_with`, `var_with`
 - [[cl-core]] — uses `VERSION`
-- [[Resolved]] — uses `load`
 
 ## Used by
 
-- [[cl-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `answering_backend`, `echoing_backend`, `guarded_backend`
 - [[codelore-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
 - [[cl-telemetry]] — from `flush`, `init`, `map_record`
-- [[cl-embed]] — from `answer`
-- [[cl-server]] — from `stand_in`
+- [[cl-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `start_in`
 - [[codelore]] — from `main`
-- [[codelore-mcp]] — from `start`
 - [[Local Module]] — from `serve_command`
+- [[Paths Module]] — from `migrate_with`
+- [[Proposal Module]] — from `now`
 
 ## Tested by
 

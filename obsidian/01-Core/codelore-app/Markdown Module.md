@@ -50,7 +50,6 @@ The text view keeps the parser it got with the page's first nonce, so every late
 
 - [[cl-client]] — uses `encode`
 - [[codelore-app]] — uses `note_label`
-- [[Connect Module]] — uses `finish`
 
 ## Used by
 
@@ -60,8 +59,11 @@ The text view keeps the parser it got with the page's first nonce, so every late
 
 9 tests inline in `crates/codelore-app/src/markdown.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app markdown::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

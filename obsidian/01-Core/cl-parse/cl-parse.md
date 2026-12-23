@@ -62,14 +62,13 @@ Modules:
 
 ## Used by
 
-- [[Resolve Module]] — from `a_bare_name_gives_the_same_answer_cached_and_scanned`, `a_c_bare_name_gives_the_same_answer_grouped_and_scanned`, `a_cpp_method_name_that_every_class_declares_costs_what_the_caller_sees`, `a_header_nobody_includes_is_seen_by_no_other_module_at_no_cost`
 - [[Resolver]] — from `new`, `resolve_abs`
 - [[C Module]] — from `parse_c`
 - [[Typescript Module]] — from `item`
 
 ## Tested by
 
-239 tests inline in the crate's source files.
+44 tests inline in the crate's source files, and 197 in test files beside them.
 
 ```sh
 cargo test -p cl-parse

@@ -55,11 +55,7 @@ And 7 more items.
 
 - [[Startup Module]] — uses `Launch`, `named_repo`
 - [[Env Module]] — uses `var`
-- [[Connect Module]] — uses `finish`
-- [[Diagrams Module]] — uses `store`
-- [[Icons Module]] — uses `load`
 - [[Prefs Module]] — uses `dir`
-- [[Review Module]] — uses `name`
 - [[Win32 Module]] — uses `allow_foreground`
 
 ## Used by
@@ -70,8 +66,11 @@ And 7 more items.
 
 7 tests inline in `crates/codelore-app/src/instance.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app instance::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

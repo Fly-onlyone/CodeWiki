@@ -58,10 +58,8 @@ And 6 more items.
 
 - [[Doc View Module]] — uses `CELL_PADDING`, `HEAD_FILL`, `Page`, `ROW_HOVER`
 - [[Doc Module]] — uses `Cell`, `Row`, `Table`, `code`
-- [[Constellation Module]] — uses `advance`
 - [[Controls Module]] — uses `row`
 - [[Entrances Module]] — uses `STAGGER_CAP`
-- [[Icons Module]] — uses `color`
 
 ## Used by
 
@@ -69,7 +67,11 @@ And 6 more items.
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/doc_view/tests.rs`
+
+```sh
+cargo test -p codelore-app doc_view::tests::
+```
 
 ## Gotchas
 

@@ -35,7 +35,6 @@ Members:
 - [[codelore-app]] — from `Page`, `open_settings`, `open_startup_view`, `settings_categories`
 - [[Settings Pages Module]] — from `every_category_has_a_page_under_its_own_name`, `page`, `typing_chooses_only_in_selects_whose_choice_stays_on_this_machine`
 - [[Palette Module]] — from `Command`, `actions`
-- [[Ready Module]] — from `kind`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 
@@ -43,8 +42,13 @@ Members:
 
 4 tests inline in `crates/codelore-app/src/settings.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app settings::
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

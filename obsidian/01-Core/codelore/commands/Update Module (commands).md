@@ -42,7 +42,7 @@ This module is the command line handler of `codelore init` and `codelore update`
 
 ## Tested by
 
-2 tests inline in `crates/codelore/src/commands/update.rs`.
+2 tests in `crates/codelore/src/commands/update/tests.rs`.
 
 ```sh
 cargo test -p codelore commands::update::tests::

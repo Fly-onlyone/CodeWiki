@@ -43,7 +43,6 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries registered bef
 - [[Paths Module]] — uses `repo_id`, `strip_verbatim`
 - [[Error Module]] — uses `Result`
 - [[Git Module]] — uses `main_checkout`
-- [[Workflows Module]] — uses `file_name`
 
 ## Used by
 

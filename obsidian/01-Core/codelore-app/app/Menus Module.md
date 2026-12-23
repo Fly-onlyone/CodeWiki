@@ -32,7 +32,6 @@ Each menu has an open flag (or, for the right-click menu, a stored target), a hi
 - [[codelore-app]] — uses `Repo`, `THEME_MARK`
 - [[Themes Module]] — uses `Entry`, `glyph_tint`
 - [[Tray Module]] — uses `RECENT_ROWS`, `recent_label`
-- [[Doc Module]] — uses `selected`
 - [[Icons Module]] — uses `for_theme`
 
 ## Used by
@@ -42,7 +41,11 @@ Each menu has an open flag (or, for the right-click menu, a stored target), a hi
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

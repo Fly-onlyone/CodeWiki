@@ -43,7 +43,6 @@ And 5 more private items with no comment.
 ## Depends on
 
 - [[cl-update]] — uses `LEGACY_PROGRAMS`, `UPDATE_DIR`
-- [[Key]] — uses `path`
 
 ## Used by
 

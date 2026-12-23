@@ -74,7 +74,7 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Render Module (render)
 
 ## Tested by
 
-6 tests inline in `crates/cl-wiki/src/render.rs`.
+6 tests in `crates/cl-wiki/src/render/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`

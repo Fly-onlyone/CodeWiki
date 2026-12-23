@@ -67,8 +67,8 @@ Submodules: [[Controls Module]], [[Table Module]].
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
 - [[Doc]] — uses `Doc`, `heading`, `new`
 - [[Icons Module]] — uses `LOGO`, `color`
-- [[Connect Module]] — uses `finish`
-- [[Connection Module]] — uses `reset`
+- [[Entrances Module]] — uses `STAGGER_CAP`
+- [[Action]] — uses `Action`
 
 ## Used by
 
@@ -80,10 +80,13 @@ Submodules: [[Controls Module]], [[Table Module]].
 
 ## Tested by
 
-13 tests inline in `crates/codelore-app/src/doc_view.rs`.
+13 tests in `crates/codelore-app/src/doc_view/tests.rs`.
+
+- `crates/codelore-app/src/app/tests.rs`
 
 ```sh
 cargo test -p codelore-app doc_view::tests::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

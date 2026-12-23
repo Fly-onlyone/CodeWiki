@@ -55,7 +55,11 @@ This file draws the controls of a settings page: a setting's row, a select, and 
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/doc_view/tests.rs`
+
+```sh
+cargo test -p codelore-app doc_view::tests::
+```
 
 ## Gotchas
 

@@ -60,14 +60,16 @@ And 9 more items.
 ## Used by
 
 - [[Backdrop Module]] — from `Shell`, `drift`, `new`, `sky`
-- [[Table Module]] — from `measured_floors`
 
 ## Tested by
 
 16 tests inline in `crates/codelore-app/src/constellation.rs`.
 
+- `crates/codelore-app/src/doc_view/tests.rs`
+
 ```sh
 cargo test -p codelore-app constellation::
+cargo test -p codelore-app doc_view::tests::
 ```
 
 ## Gotchas

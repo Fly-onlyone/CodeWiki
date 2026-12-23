@@ -46,7 +46,6 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 
 - [[Backend]] — uses `Backend`, `connect`, `is_remote`, `with_client`
 - [[Agents Off Module]] — uses `file`, `load`, `unreadable`
-- [[cl-client]] — uses `presence`, `retire`
 - [[cl-core]] — uses `MCP_CLIENT`
 - [[Paths Module]] — uses `data_dir`
 - [[Guard Module]] — uses `hide_repos`
@@ -60,7 +59,17 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/backend.rs`
+- `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/screen.rs`
+- `crates/codelore-mcp/src/tests/texts.rs`
+
+```sh
+cargo test -p codelore-mcp tests::backend::
+cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::screen::
+cargo test -p codelore-mcp tests::texts::
+```
 
 ## Gotchas
 

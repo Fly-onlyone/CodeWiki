@@ -55,14 +55,17 @@ Members:
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `choose_suggestion`, `filter_highlight`, `filter_notes`
+- [[codelore-app]] — from `AppView`, `choose_suggestion`, `suggest`, `suggestions_view`
 
 ## Tested by
 
 10 tests inline in `crates/codelore-app/src/suggest.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app suggest::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

@@ -34,8 +34,8 @@ This part of the renderer writes the notes that are about the wiki itself and no
 
 ## Used by
 
-- [[cl-wiki]] — from `render_index`, `summary_index`
 - [[RenderCtx]] — from `RenderCtx`, `new`
+- [[cl-wiki]] — from `render_index`
 
 ## Tested by
 

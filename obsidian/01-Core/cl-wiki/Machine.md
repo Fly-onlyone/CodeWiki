@@ -49,9 +49,7 @@ And 1 more private item with no comment.
 - [[Manifests Module]] — uses `PackageInfo`, `nuget`
 - [[Workspace Module]] — uses `package_description`
 - [[Xml Module]] — uses `xml_element`
-- [[Workflows Module]] — uses `file_name`
 - [[Language]] — uses `Language`
-- [[Key]] — uses `path`
 
 ## Used by
 
@@ -61,7 +59,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-10 tests inline in `crates/cl-wiki/src/manifests.rs`.
+10 tests in `crates/cl-wiki/src/manifests/tests.rs`.
 
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`
 

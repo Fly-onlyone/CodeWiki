@@ -53,7 +53,6 @@ And 3 more items.
 - [[Error Module]] — uses `Result`
 - [[Sources Module]] — uses `hash_holds`
 - [[Query Module]] — uses `title_of`
-- [[Workflows Module]] — uses `file_name`
 - [[NoteEntry]] — uses `NoteEntry`
 
 ## Used by
@@ -64,9 +63,11 @@ And 3 more items.
 
 ## Tested by
 
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/git.rs`
 - [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
+cargo test -p cl-wiki --test git
 cargo test -p codelore --test plugins
 ```
 

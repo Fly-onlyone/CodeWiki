@@ -50,8 +50,11 @@ And 2 more private items with no comment.
 
 4 tests inline in `crates/codelore-app/src/illustration.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app illustration::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

@@ -64,7 +64,6 @@ And 2 more private items with no comment.
 - [[Standard Module]] — uses `readable_on`, `standardize`
 - [[Win32 Module]] — uses `prefer_menu_mode`
 - [[Zoom Module]] — uses `rebase_theme`
-- [[Key]] — uses `path`
 
 ## Used by
 
@@ -78,8 +77,13 @@ And 2 more private items with no comment.
 
 14 tests inline in `crates/codelore-app/src/themes.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/doc_view/tests.rs`
+
 ```sh
 cargo test -p codelore-app themes::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app doc_view::tests::
 ```
 
 ## What the tests protect

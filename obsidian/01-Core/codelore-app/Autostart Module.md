@@ -68,8 +68,11 @@ And 1 more private item with no comment.
 
 6 tests inline in `crates/codelore-app/src/autostart.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app autostart::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

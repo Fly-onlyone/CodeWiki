@@ -62,11 +62,10 @@ Submodules: [[Home Module]].
 - [[Doc Module]] — uses `Aside`, `Line`, `Row`, `code`
 - [[Doc]] — uses `Doc`, `actions`, `heading`, `headings`
 - [[Home Module]] — uses `HomeInput`, `home_has_search`, `home_matches`, `home_page`
-- [[cl-client]] — uses `replace`
-- [[Find Module]] — uses `matches`
 - [[Review Module]] — uses `held_in`
 - [[Count]] — uses `Count`
 - [[Action]] — uses `Action`
+- [[Project]] — uses `Project`
 
 ## Used by
 
@@ -77,11 +76,14 @@ Submodules: [[Home Module]].
 
 ## Tested by
 
-50 tests inline in `crates/codelore-app/src/live.rs`.
+50 tests in `crates/codelore-app/src/live/tests/home.rs` and `crates/codelore-app/src/live/tests/mod.rs`.
+
+- `crates/codelore-app/src/app/tests.rs`
 
 ```sh
 cargo test -p codelore-app live::tests::home::
 cargo test -p codelore-app live::tests::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

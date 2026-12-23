@@ -26,7 +26,8 @@ Then the `Run` methods: `carry` calls the move logic of [[Moves Module]] in thre
 
 - `pub(super) struct Run<'a>` — what a run of `super::generate_with` carries from stage to stage, apart from the vault's manifest, which each stage is given.
 - `pub(super) fn covered_files(meta: &VaultMeta) -> HashMap<String, String>` — files documented by adopted notes get no new module or type notes: each maps to the id of the note that documents it.
-- `pub(super) fn pinned_ids(meta: &VaultMeta) -> HashSet<String>` — A note an agent explained keeps its place while its subject exists.
+- `pub(super) struct TypesIn<'a>` — the types each file declares: their qualified names, by the file and the plain name.
+- `pub(super) fn pinned_ids(meta: &VaultMeta, types: &TypesIn) -> HashSet<String>` — A note an agent explained keeps its place while its subject exists. A type that is in its file under another qualified name (its library's root file is another one now) still exists: its new id is pinned as well.
 - `pub(super) fn freeze_names(meta: &mut VaultMeta, notes: &[Planned])` — freeze names. Existing notes keep their paths; a planned note that collides with an adopted note by path or name takes over its entry.
 - `pub(super) fn hand_zones(meta: &VaultMeta, notes: &[Planned]) -> BTreeMap<String, HandZone>` — the folders of the notes written by hand, for the home note. A note that waits to be retired is on its way out and is not counted.
 - `reserve_paths` — the registry of every note of the vault with the names the planned notes reserve, and the vault path of each planned note by id. The titles follow the reserved file names so `# Title` matches the link.
@@ -38,8 +39,8 @@ Then the `Run` methods: `carry` calls the move logic of [[Moves Module]] in thre
 - [[Gone Module]] — uses `Left`, `after_removal`, `cited`, `dangling`
 - [[Generate Module]] — uses `KeptGone`, `TEMPLATE_VERSION`, `lint_breakdown`, `write_note`
 - [[Proposal Module]] — uses `Retired`, `create_retire`, `list`, `supersede`
+- [[Moves Module]] — uses `carry_moves`, `follow_units`, `movable`, `requalify_names`
 - [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `registry`, `save`
-- [[Moves Module]] — uses `carry_moves`, `follow_units`, `requalify_names`
 - [[Registry]] — uses `Registry`, `new`, `reserve`
 - [[Lint Module]] — uses `link_resolution_rate`, `lint`
 - [[Adopt Module]] — uses `planned_path`, `read_optional`
@@ -47,6 +48,7 @@ Then the `Run` methods: `carry` calls the move logic of [[Moves Module]] in thre
 ## Used by
 
 - [[Generate Module]] — from `generate_with`
+- [[Moves Module]] — from `carry_moves`
 
 ## Tested by
 

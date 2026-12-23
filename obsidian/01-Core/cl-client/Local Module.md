@@ -71,7 +71,7 @@ And 5 more items.
 
 ## Tested by
 
-20 tests inline in `crates/cl-client/src/local.rs`.
+20 tests in `crates/cl-client/src/local/tests.rs`.
 
 - [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 

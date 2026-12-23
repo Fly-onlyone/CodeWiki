@@ -48,11 +48,11 @@ And 1 more private item with no comment.
 - [[cl-wiki]] — uses `MAX_LISTED`, `render_crate`, `render_crate_flow`, `render_home`
 - [[Render Module]] — uses `HandZone`, `MAX_NAMES`, `NoteDeps`, `finish`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `unit`, `unit_sections`
+- [[Analyze Module]] — uses `DEPENDENCY_KINDS`, `of`
 - [[Plan Module]] — uses `Plan`, `Planned`
 - [[Render Module (render)]] — uses `Dirs`, `new`
 - [[Test Notes Module]] — uses `Tested`, `tested`
 - [[Language]] — uses `Language`, `from_path`
-- [[Registry]] — uses `Registry`, `by_id`
 
 ## Used by
 
@@ -64,7 +64,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-6 tests inline in `crates/cl-wiki/src/render.rs`.
+6 tests in `crates/cl-wiki/src/render/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`

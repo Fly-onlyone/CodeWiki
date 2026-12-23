@@ -38,8 +38,11 @@ Declared as `pub enum Palette`.
 
 11 tests inline in `crates/cl-mermaid/src/lib.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p cl-mermaid --lib
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

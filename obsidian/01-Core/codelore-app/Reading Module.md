@@ -60,8 +60,13 @@ Link hover has two steps. gpui-base now colors the link under the pointer itself
 
 5 tests inline in `crates/codelore-app/src/reading.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/doc_view/tests.rs`
+
 ```sh
 cargo test -p codelore-app reading::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app doc_view::tests::
 ```
 
 ## What the tests protect

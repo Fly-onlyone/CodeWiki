@@ -55,7 +55,13 @@ Three functions name a server, each in its own way. `embedder_name` is the choos
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
+```sh
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
+```
 
 ## Gotchas
 

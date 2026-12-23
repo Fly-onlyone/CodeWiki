@@ -83,8 +83,11 @@ And 28 more items.
 
 8 tests inline in `crates/codelore-app/src/backdrop.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app backdrop::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

@@ -50,8 +50,13 @@ This is the app's tiny settings store. Each setting is one text file named after
 
 7 tests inline in `crates/codelore-app/src/prefs.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app prefs::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

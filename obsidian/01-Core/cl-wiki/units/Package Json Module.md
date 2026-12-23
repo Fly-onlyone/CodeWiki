@@ -31,7 +31,11 @@ A JavaScript or TypeScript package describes itself in a `package.json`. This mo
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/cl-wiki/src/units/tests.rs`
+
+```sh
+cargo test -p cl-wiki --lib units::tests::
+```
 
 ## Gotchas
 

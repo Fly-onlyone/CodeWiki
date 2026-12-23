@@ -49,10 +49,10 @@ Declared as `pub struct RepoFacts`.
 
 ## Tested by
 
-39 tests inline in `crates/cl-parse/src/scan.rs`.
+40 tests in `crates/cl-parse/src/scan/tests/c_cpp.rs`, `crates/cl-parse/src/scan/tests/csharp.rs`, `crates/cl-parse/src/scan/tests/go.rs`, `crates/cl-parse/src/scan/tests/js_ts.rs`, `crates/cl-parse/src/scan/tests/jvm.rs`, `crates/cl-parse/src/scan/tests/mod.rs`, `crates/cl-parse/src/scan/tests/python.rs`, and `crates/cl-parse/src/scan/tests/removed.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/health.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/links.rs`
 
 ```sh
 cargo test -p cl-parse --lib scan::tests::c_cpp::

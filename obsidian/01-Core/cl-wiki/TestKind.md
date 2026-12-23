@@ -39,7 +39,7 @@ Declared as `pub enum TestKind`.
 
 ## Tested by
 
-8 tests inline in `crates/cl-wiki/src/testmap.rs`.
+8 tests in `crates/cl-wiki/src/testmap/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/test_files.rs`, `crates/cl-wiki/tests/testmap.rs`, `crates/cl-wiki/tests/testmap/c_cpp.rs`, `crates/cl-wiki/tests/testmap/csharp_go.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`, `crates/cl-wiki/tests/testmap/jvm.rs`, `crates/cl-wiki/tests/testmap/near.rs`
 

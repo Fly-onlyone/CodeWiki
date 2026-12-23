@@ -37,12 +37,16 @@ Members:
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_saved_or_proposed_note_is_forgotten_and_a_fault_keeps_it`, `each_claiming_listing_has_an_id_of_its_own`, `list_waiting_notes`, `submit_note`
+- [[codelore-mcp]] — from `a_saved_or_proposed_note_is_forgotten_and_a_fault_keeps_it`, `each_claiming_listing_has_an_id_of_its_own`
 - [[Bridge]] — from `Bridge`
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/texts.rs`
+
+```sh
+cargo test -p codelore-mcp tests::texts::
+```
 
 ## Gotchas
 

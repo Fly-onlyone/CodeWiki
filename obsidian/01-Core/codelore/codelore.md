@@ -64,7 +64,7 @@ Defined at the crate root:
 
 ## Tested by
 
-6 tests inline in the crate's source files.
+4 tests inline in the crate's source files, and 2 in test files beside them.
 
 - [[Tests of codelore]]
 - [[Tests of codelore (hook.rs)]]

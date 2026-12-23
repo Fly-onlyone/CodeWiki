@@ -39,10 +39,8 @@ And 15 more private items with no comment.
 
 ## Depends on
 
-- [[Logs Module]] — uses `flush`
 - [[Download Module]] — uses `download_limited`
 - [[Release Module]] — uses `check`
-- [[Key]] — uses `path`
 - [[Release]] — uses `Release`
 
 ## Tested by

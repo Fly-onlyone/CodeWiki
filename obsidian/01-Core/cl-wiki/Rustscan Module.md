@@ -30,10 +30,10 @@ The module also holds a few helpers about paths, which need no scan. `is_test_pa
 - `pub(crate) fn is_test_path(path: &str) -> bool` — true for paths under a `tests`, `benches` or `examples` directory, and for a Rust unit-test file (`is_unit_test_file`).
 - `pub(crate) fn is_unit_test_file(path: &str) -> bool` — true for a Rust file of unit tests kept apart from the module they test: `src/**/tests.rs`, or any `.rs` file under a `src/**/tests/` folder.
 - `fn tested_module_dir(path: &str) -> Option<&str>` — the folder of the module whose unit tests `path` holds: `src/net` for `src/net/tests.rs` and for `src/net/tests/proxy.rs`.
-- `pub(crate) fn unit_test_parent(path: &str, exists: impl Fn(&str) -> bool) -> Option<String>` — the file of the module a unit-test file (`is_unit_test_file`) tests: `net.rs` for `net/tests.rs` or `net/tests/proxy.rs`, else `net/mod.rs`, and the crate root (`lib.rs`, `main.rs`) for `src/tests.rs`. `exists` says which files there are; `None` when none of them is.
+- `unit_test_parent` — the file of the module a unit-test file (`is_unit_test_file`) tests: `net.rs` for `net/tests.rs` or `net/tests/proxy.rs`, else `net/mod.rs`, and the crate root for `src/tests.rs`: the one `lib_roots` has for the folder (`LibRoots`), `lib.rs` or `main.rs`. `exists` says which files there are; `None` when none of them is.
+- `pub(crate) type LibRoots = std::collections::HashMap<String, String>` — the root files of the libraries whose manifest names one, by the folder they stand in: `crates/tray/src` -> `crates/tray/src/tray.rs`.
+- `pub(crate) fn lib_roots(crates: &[cl_parse::CrateInfo]) -> LibRoots` — the `LibRoots` of `crates`.
 - `pub(crate) fn build_script(dir: &str) -> String` — the path of the build script of a crate in `dir` (`""` for the repository root).
-- `fn is_ident(byte: u8) -> bool` — private function, returns `bool`; called by `Scanned::find`, `classify`, `fn_name`, `mask`.
-- `fn blank(code: &mut [u8], from: usize, to: usize)` — private function; called by `char_or_lifetime`, `mask`, `raw_string`, `string`.
 - `fn mask(source: &str) -> (String, Vec<Literal>)` — blank comments and literal contents; collect string literals.
 - `fn string(source: &str, code: &mut [u8], literals: &mut Vec<Literal>, open: usize) -> usize` — consume a `"…"` literal whose opening quote is at `open`.
 - `raw_string` — consume a raw string whose opening quote is at `open`, closed by a quote and `hashes` hash signs.
@@ -43,22 +43,24 @@ The module also holds a few helpers about paths, which need no scan. `is_test_pa
 - `fn find_tests(code: &str, line_of: impl Fn(usize) -> u32) -> (Vec<TestFn>, Vec<(usize, usize)>)` — find test functions and test-only byte ranges in masked code.
 - `fn fn_name(code: &str, from: usize, to: usize) -> Option<(String, usize)>` — name and offset of the function declared in `code[from..to]`.
 
-And 1 more private item with no comment.
+And 3 more private items with no comment.
 
 ## Depends on
 
+- [[CrateInfo]] — uses `CrateInfo`, `lib_root`
 - [[Literal]] — uses `Literal`
 - [[TestFn]] — uses `TestFn`
 
 ## Used by
 
-- [[Testmap Module]] — from `apart_of`, `credited_source`, `gather`, `is_test_file`
+- [[Testmap Module]] — from `Facts`, `TestMap`, `apart_of`, `credited_source`
 - [[Refactor Module]] — from `break_cycles`, `extract_types`, `move_functions`, `split_files`
 - [[Scanned]] — from `find`, `matching`, `new`, `statement_end`
 - [[Contracts Module]] — from `scan`, `scan_source`
 - [[Health Module]] — from `dead_code`, `is_test_symbol`
 - [[Security Module]] — from `scan`, `scan_source`
 - [[Coverage Module]] — from `report`
+- [[Test Notes Module]] — from `tested`
 
 ## Tested by
 

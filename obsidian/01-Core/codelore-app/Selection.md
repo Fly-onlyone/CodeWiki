@@ -46,17 +46,19 @@ Members:
 ## Used by
 
 - [[Review Module]] — from `State`, `a_plain_click_selects_its_row_alone_and_opens_it`, `a_selection_is_decided_and_never_the_open_proposal_beside_it`, `a_sync_and_an_agent_proposal_for_one_note_warn`
-- [[codelore-app]] — from `click_review_row`, `open_find`, `palette_matches`, `review_queue`
-- [[Toasts Module]] — from `offer`, `push`, `sent`
-- [[Connect Module]] — from `finish`
-- [[Startup Module]] — from `touched`
+- [[codelore-app]] — from `click_review_row`, `review_queue`, `show_proposal`, `show_review`
 
 ## Tested by
 
-34 tests inline in `crates/codelore-app/src/review.rs`.
+34 tests in `crates/codelore-app/src/review/tests.rs`.
+
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/live/tests/mod.rs`
 
 ```sh
 cargo test -p codelore-app review::tests::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app live::tests::
 ```
 
 ## What the tests protect

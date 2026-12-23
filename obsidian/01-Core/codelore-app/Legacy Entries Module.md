@@ -53,7 +53,6 @@ And 2 more private items with no comment.
 ## Depends on
 
 - [[Win32 Module]] — uses `Shortcut`, `read_shortcut`, `write_shortcut`
-- [[cl-client]] — uses `replace`
 - [[cl-core]] — uses `DEV_BUILD`
 - [[Paths Module]] — uses `legacy_data_dir`
 - [[Apps Entry Module]] — uses `APPS_ENTRY`
@@ -67,8 +66,11 @@ And 2 more private items with no comment.
 
 7 tests inline in `crates/codelore-app/src/legacy_entries.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app legacy_entries::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

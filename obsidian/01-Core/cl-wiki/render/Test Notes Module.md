@@ -31,17 +31,21 @@ Every file path and unit name that goes into a note passes through `path_span`, 
 - `const MAX_TEST_NAMES: usize` — test names a suite note lists for one file before it counts the rest.
 - `const MAX_PROTECTED: usize` — code notes a suite note links before it counts the rest.
 - `const MAX_UNREACHED: usize` — files no test reaches that the guide to the tests lists.
+- `const MAX_UNIT_FILES: usize` — files of unit tests a code note names before it counts the rest.
 - `pub(super) enum Tested` — what tests reach the code of a note.
 - `pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested>` — the tests that reach each module, type and crate note of `plan`, by note id.
 - `fn code(text: &str) -> Option<String>` — `text` in a code span, or `None` when a span cannot hold it as it is: it is empty, holds a backtick or a line end, or would read as a file with a line number.
+- `fn own_tests(inline: (usize, &str), apart: (usize, &str)) -> Option<String>` — the sentence about the unit tests of some code: how many are written `inline`, in its own files, and how many stand `apart`, in files of their own, each with where that is. `None` without any.
 
 ## Depends on
 
 - [[Lint Module]] — uses `is_line_ref`
 - [[Commands Module]] — uses `unit_tests`
 - [[Plan Module]] — uses `Plan`
+- [[Rustscan Module]] — uses `is_unit_test_file`
 - [[Suites Module]] — uses `unit_of_file`
 - [[Testmap Module]] — uses `NearTests`
+- [[Words Module]] — uses `count`
 - [[Repo]] — uses `Repo`
 
 ## Used by

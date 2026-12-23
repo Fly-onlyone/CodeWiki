@@ -6,7 +6,7 @@ tags: [moc, home]
 
 A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into packages, modules and patterns.
 
-> **CodeWiki** is a Rust and Python codebase of 18 crates, 1 Python package and 640 source files. 40 source files in PowerShell and Batch are mapped at file level: CodeLore has no parser for them yet. This vault maps its architecture, modules and conventions.
+> **CodeWiki** is a Rust and Python codebase of 18 crates, 1 Python package and 642 source files. 40 source files in PowerShell and Batch are mapped at file level: CodeLore has no parser for them yet. This vault maps its architecture, modules and conventions.
 
 ## 🧭 Start here — Architecture flows
 

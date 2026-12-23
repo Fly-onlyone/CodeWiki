@@ -70,8 +70,11 @@ And 4 more items.
 
 15 tests inline in `crates/codelore-app/src/sidebar_tree.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app sidebar_tree::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

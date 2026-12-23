@@ -52,8 +52,11 @@ The glide stores the place it wrote (`written`, a block and an offset). Next fra
 
 11 tests inline in `crates/codelore-app/src/outline.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app outline::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

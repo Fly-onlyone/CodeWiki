@@ -52,7 +52,6 @@ And 2 more private items with no comment.
 
 - [[Doc Module]] — uses `Line`, `chip`, `code`, `file`
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
-- [[cl-client]] — uses `replace`
 - [[cl-core]] — uses `COVERAGE_REPORTS`
 - [[Block]] — uses `Block`
 
@@ -64,8 +63,11 @@ And 2 more private items with no comment.
 
 9 tests inline in `crates/codelore-app/src/pages.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app pages::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

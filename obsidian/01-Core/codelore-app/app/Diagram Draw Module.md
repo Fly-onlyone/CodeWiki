@@ -30,7 +30,7 @@ Notes can hold Mermaid diagrams. This module draws them in the app: it turns the
 
 ## Depends on
 
-- [[codelore-app]] — uses `AppView`, `open_diagram`
+- [[codelore-app]] — uses `AppView`
 - [[Diagram View Module]] — uses `units`
 - [[Diagrams Module]] — uses `Picture`
 
@@ -40,7 +40,11 @@ Notes can hold Mermaid diagrams. This module draws them in the app: it turns the
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

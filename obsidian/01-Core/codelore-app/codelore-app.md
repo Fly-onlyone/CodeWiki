@@ -115,11 +115,11 @@ And 35 more items.
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
 - [[Graph Module (codelore-app)]] — uses `Camera`, `GraphData`, `LABEL_HEIGHT`, `LABEL_PAD`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
-- [[Supervisor]] — uses `Supervisor`, `answered`, `backend_busy`, `default`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
-- [[Suggestions]] — uses `Suggestions`, `blur`, `chosen`, `close`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
+- [[Live Module]] — uses `HitTarget`, `agent_view_line`, `explanation_lines`, `file_page`
+- [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
 
 ## Used by
 
@@ -134,7 +134,7 @@ And 35 more items.
 
 ## Tested by
 
-538 tests inline in the crate's source files.
+376 tests inline in the crate's source files, and 162 in test files beside them.
 
 ```sh
 cargo test -p codelore-app

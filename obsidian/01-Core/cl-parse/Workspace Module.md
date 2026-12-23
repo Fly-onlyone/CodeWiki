@@ -34,6 +34,7 @@ With no owning crate, the file path itself becomes the module path.
 ## Items
 
 - [[CrateInfo]] — one Cargo package found in the repository.
+- `fn lib_path(table: &toml::Table) -> Option<String>` — the path `[lib] path` names, with forward slashes. `None` when it names none, `src/lib.rs`, or a file outside the package.
 - `const DEPENDENCY_TABLES: [&str; 3]` — the tables of a manifest, or of one of its `[target.*]` tables, that name dependencies.
 - `fn dependency_names(table: Option<&toml::Value>) -> Vec<String>` — the dependency names in one table, as used in paths.
 - `pub fn parse_manifest(dir: &str, text: &str, files: &[String]) -> Result<Option<CrateInfo>>` — parse a `Cargo.toml`. Returns `None` for a virtual workspace manifest.
@@ -62,10 +63,10 @@ With no owning crate, the file path itself becomes the module path.
 
 ## Tested by
 
-4 tests inline in `crates/cl-parse/src/workspace.rs`.
+5 tests inline in `crates/cl-parse/src/workspace.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/contracts.rs`, `crates/cl-wiki/tests/coverage.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/gitintel.rs`, `crates/cl-wiki/tests/health.rs`
-- and 12 more
+- and 13 more
 
 ```sh
 cargo test -p cl-parse --lib workspace::

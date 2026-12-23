@@ -58,16 +58,27 @@ Members:
 - [[Live Module]] — from `a_held_proposal_opens_with_who_held_it_and_why`, `a_message_page_says_one_thing`, `a_note_hit_opens_the_note_by_its_vault_path`, `a_project_says_how_many_worktrees_it_has_and_an_open_worktree_whose_it_is`
 - [[Settings Pages Module]] — from `a_backend_on_another_machine_shows_its_settings_and_takes_none`, `a_backend_that_cannot_save_a_key_says_where_to_put_it`, `a_failed_job_says_why`, `a_job_that_is_over_leaves_its_word`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[codelore-app]] — from `Page`, `doc_element`, `home_doc`, `open_global`
 - [[Doc View Module]] — from `DocPage`, `a_short_table_is_one_strip_and_a_long_one_is_a_strip_a_row`, `a_table_inside_a_card_stays_whole`, `an_empty_page_is_only_its_title`
+- [[codelore-app]] — from `Page`, `doc_element`, `home_doc`, `open_global`
 - [[Home Module]] — from `home_page`
 
 ## Tested by
 
 5 tests inline in `crates/codelore-app/src/doc.rs`.
 
+- `crates/codelore-app/src/doc_view/tests.rs`
+- `crates/codelore-app/src/live/tests/home.rs`
+- `crates/codelore-app/src/live/tests/mod.rs`
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app doc::
+cargo test -p codelore-app doc_view::tests::
+cargo test -p codelore-app live::tests::home::
+cargo test -p codelore-app live::tests::
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

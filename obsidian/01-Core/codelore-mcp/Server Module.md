@@ -27,7 +27,6 @@ When the agent calls a tool, `call_tool` first copies the bridge and runs `scree
 
 ## Depends on
 
-- [[cl-client]] — uses `replace`
 - [[Env Module]] — uses `plugin_name`
 
 ## Used by
@@ -36,7 +35,11 @@ When the agent calls a tool, `call_tool` first copies the bridge and runs `scree
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/texts.rs`
+
+```sh
+cargo test -p codelore-mcp tests::texts::
+```
 
 ## Gotchas
 

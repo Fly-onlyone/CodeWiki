@@ -49,8 +49,8 @@ The safety helpers work like this:
 - [[Stages Module]] — from `file_notes`, `startup_flow_notes`, `unit_notes`
 - [[Plan Module]] — from `module_title`
 - [[Render Module]] — from `formats_lists_and_labels`
+- [[Test Notes Module]] — from `own_tests`
 - [[Suites Module]] — from `suites`
-- [[Tally]] — from `names_up_to`
 
 ## Tested by
 

@@ -54,8 +54,11 @@ This module is the data and the matching of the command palette, the Ctrl+K box 
 
 12 tests inline in `crates/codelore-app/src/palette.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app palette::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

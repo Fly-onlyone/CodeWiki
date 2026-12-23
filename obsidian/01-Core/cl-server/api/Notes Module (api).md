@@ -47,12 +47,12 @@ The three explanation handlers first take a place in the gate (see [[Gate Module
 
 - [[Query Module]] — uses `NoteContent`, `NoteInfo`, `Overview`, `Status`
 - [[Explanations Module]] — uses `Brief`, `Outcome`, `Queue`, `Scope`
-- [[Claims]] — uses `claim`, `expire`, `others`, `release`
 - [[Api Module]] — uses `Api`, `ApiError`, `blocking`, `lock_claims`
-- [[Activity]] — uses `look_at_vault`, `notes_changed`
 - [[Repo (api)]] — uses `index`, `open`
 - [[Repos Module (api)]] — uses `approve_everything`
 - [[Service Module]] — uses `index_note`
+- [[Error]] — uses `invalid`
+- [[AppState]] — uses `AppState`
 
 ## Used by
 

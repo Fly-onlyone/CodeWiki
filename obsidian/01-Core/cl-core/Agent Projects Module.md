@@ -54,8 +54,13 @@ The MCP bridge calls `open_allowed` and `close_allowed` at every call. Both go t
 
 4 tests inline in `crates/cl-core/src/agent_projects.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+- `crates/codelore-mcp/src/tests/projects.rs`
+
 ```sh
 cargo test -p cl-core --lib agent_projects::
+cargo test -p codelore-app settings_pages::tests::
+cargo test -p codelore-mcp tests::projects::
 ```
 
 ## What the tests protect

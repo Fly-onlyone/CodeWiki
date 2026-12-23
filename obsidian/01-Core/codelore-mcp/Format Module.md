@@ -52,7 +52,11 @@ Two small helpers carry the rest: `field` gives a string under a key or an empty
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-mcp/src/tests/texts.rs`
+
+```sh
+cargo test -p codelore-mcp tests::texts::
+```
 
 ## Gotchas
 

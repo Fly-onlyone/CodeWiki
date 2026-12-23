@@ -73,7 +73,7 @@ And 14 more items.
 
 ## Tested by
 
-10 tests inline in `crates/cl-wiki/src/manifests.rs`.
+10 tests in `crates/cl-wiki/src/manifests/tests.rs`.
 
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`
 

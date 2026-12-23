@@ -38,7 +38,6 @@ Members:
 - [[Testmap Module]] — uses `Env`, `ImpactedTestFile`, `TestCase`, `TestLanguage`
 - [[Language]] — uses `Language`
 - [[Symbol]] — uses `Symbol`
-- [[PythonRoots]] — uses `project_of`
 - [[TestKind]] — uses `TestKind`
 
 ## Used by

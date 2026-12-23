@@ -53,8 +53,8 @@ tags: [moc, core, cl-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cl-wiki]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 22 files, 115 tests.
-- [[Tests of cl-wiki (pipeline.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/pipeline.rs` and the files it holds as modules: 11 files, 132 tests.
+- [[Tests of cl-wiki]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 22 files, 117 tests.
+- [[Tests of cl-wiki (pipeline.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/pipeline.rs` and the files it holds as modules: 12 files, 136 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.

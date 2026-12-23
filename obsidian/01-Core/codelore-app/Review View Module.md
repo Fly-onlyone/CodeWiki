@@ -52,7 +52,6 @@ News: `take_proposal_counts` gets the status counts and, from a newer backend, t
 - [[Backend]] — uses `Backend`, `decide_proposals`
 - [[cl-client]] — uses `DecideResult`
 - [[codelore-app]] — uses `Page`
-- [[Icons Module]] — uses `color`
 - [[Live Module]] — uses `review_empty_page`
 
 ## Used by
@@ -63,8 +62,11 @@ News: `take_proposal_counts` gets the status counts and, from a newer backend, t
 
 2 tests inline in `crates/codelore-app/src/review_view.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app review_view::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

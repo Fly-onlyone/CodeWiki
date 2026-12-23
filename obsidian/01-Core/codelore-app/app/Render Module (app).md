@@ -48,7 +48,11 @@ The root gets the app's `shortcuts`, and `root_keys` handles Escape, Up and Down
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

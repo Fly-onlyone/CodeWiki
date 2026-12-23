@@ -34,7 +34,11 @@ If `add_fonts` fails, `register` prints a line starting with `codelore:` to stan
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

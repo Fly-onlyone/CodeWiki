@@ -77,8 +77,13 @@ And 11 more items.
 
 10 tests inline in `crates/codelore-app/src/zoom.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app zoom::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

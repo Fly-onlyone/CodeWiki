@@ -44,7 +44,6 @@ And 3 more private items with no comment.
 - [[VaultMeta]] — uses `dir`, `load`
 - [[Error Module]] — uses `Result`
 - [[Note Module]] — uses `parse`
-- [[Workflows Module]] — uses `file_name`
 - [[Error]] — uses `io`
 - [[Index]] — uses `Index`
 

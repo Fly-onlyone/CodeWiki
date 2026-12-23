@@ -48,7 +48,11 @@ When the focus is lost, `focus_lost` waits some frames for a field still to be d
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

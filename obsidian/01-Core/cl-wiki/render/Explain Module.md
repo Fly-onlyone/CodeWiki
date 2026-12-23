@@ -51,7 +51,6 @@ And 7 more items.
 
 - [[RenderCtx]] — uses `RenderCtx`, `entry_points`, `functions_of`, `link`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
-- [[Repo]] — uses `calls_from`, `children_of`, `subtree_rank`
 - [[Doctext Module]] — uses `first_sentence`, `item_text`
 - [[Lint Module]] — uses `is_line_ref`
 - [[Render Module]] — uses `lower_first`
@@ -65,8 +64,11 @@ And 7 more items.
 
 3 tests inline in `crates/cl-wiki/src/render/explain.rs`.
 
+- `crates/cl-wiki/src/render/tests.rs`
+
 ```sh
 cargo test -p cl-wiki --lib render::explain::
+cargo test -p cl-wiki --lib render::tests::
 ```
 
 ## What the tests protect

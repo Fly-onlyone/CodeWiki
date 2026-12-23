@@ -38,7 +38,15 @@ Once the units are known, CodeWiki must say which unit depends on which. These l
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/cl-wiki/src/manifests/tests.rs`
+- `crates/cl-wiki/src/suites/tests.rs`
+- `crates/cl-wiki/src/units/tests.rs`
+
+```sh
+cargo test -p cl-wiki --lib manifests::tests::
+cargo test -p cl-wiki --lib suites::tests::
+cargo test -p cl-wiki --lib units::tests::
+```
 
 ## Gotchas
 

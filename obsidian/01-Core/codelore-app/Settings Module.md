@@ -38,8 +38,13 @@ A [[FieldId]] tells where its value lives, whether it is a secret, and what an e
 
 4 tests inline in `crates/codelore-app/src/settings.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app settings::
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

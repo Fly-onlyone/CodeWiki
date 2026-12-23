@@ -34,14 +34,14 @@ Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Find Card Module]], [
 - [[codelore-app]] — uses `Repo`, `SEARCH_HINT`, `SEARCH_HINT_SHORT`, `first_bounds`
 - [[Tabs Module]] — uses `FRAMES_ADRIFT`, `focus_adrift`, `focus_leaves_home`, `moves_focus`
 - [[Repos Module (app)]] — uses `names_no_view`, `parse_repos`, `startup_command`
-- [[Connect Module]] — uses `asked`, `finish`
 - [[Toolbar Module]] — uses `search_hint`, `toolbar_fit`
 - [[cl-core]] — uses `APP_NAME`
 - [[Menus Module]] — uses `recent_menu_entries`
+- [[Render Module (app)]] — uses `window_title`
 
 ## Tested by
 
-19 tests inline in `crates/codelore-app/src/app/mod.rs`.
+19 tests in `crates/codelore-app/src/app/tests.rs`.
 
 ```sh
 cargo test -p codelore-app app::tests::

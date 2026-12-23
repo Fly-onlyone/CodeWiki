@@ -55,7 +55,6 @@ And 10 more items.
 - [[cl-core]] — uses `DEV_BUILD`
 - [[Hash Module]] — uses `sha256_hex`
 - [[Logs Module]] — uses `note`
-- [[Resolved]] — uses `load`
 
 ## Used by
 

@@ -53,8 +53,11 @@ The root view catches Up, Down and Escape while the list is open and calls `up`,
 
 10 tests inline in `crates/codelore-app/src/suggest.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app suggest::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

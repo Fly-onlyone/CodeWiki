@@ -52,7 +52,11 @@ This file is find in note, opened with Ctrl+F. It owns the find bar: a small car
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

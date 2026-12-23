@@ -60,8 +60,11 @@ After a zoom the app draws the diagram again for the viewer. `sharp_scale` picks
 
 10 tests inline in `crates/codelore-app/src/diagram_view.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app diagram_view::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

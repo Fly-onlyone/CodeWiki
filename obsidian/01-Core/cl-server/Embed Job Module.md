@@ -47,9 +47,9 @@ Failures split in two. An index that cannot be read puts that repository in `ski
 - [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`
 - [[Error]] — uses `Error`, `user_message`
 - [[Run]] — uses `is_done`, `plan`
-- [[cl-index]] — uses `documents`
 - [[Error Module]] — uses `Result`
 - [[Semantic Module]] — uses `behind`
+- [[Embedder]] — uses `Embedder`
 
 ## Used by
 

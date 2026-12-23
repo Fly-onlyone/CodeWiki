@@ -46,15 +46,15 @@ An explanation is written from certain repository files. The vault records a has
 
 ## Tested by
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`, `crates/cl-wiki/tests/health.rs`
-- and 9 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`, `crates/cl-wiki/tests/git.rs`
+- and 10 more
 
 ```sh
 cargo test -p cl-wiki --test agentdocs
 cargo test -p cl-wiki --test briefing
 cargo test -p cl-wiki --test decisions
 cargo test -p cl-wiki --test explanations
-cargo test -p cl-wiki --test health
+cargo test -p cl-wiki --test git
 ```
 
 ## What the tests protect

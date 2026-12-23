@@ -43,8 +43,13 @@ The delay comes from the crate's `stagger_delay`, which stops counting at `STAGG
 
 5 tests inline in `crates/codelore-app/src/entrances.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/doc_view/tests.rs`
+
 ```sh
 cargo test -p codelore-app entrances::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app doc_view::tests::
 ```
 
 ## What the tests protect

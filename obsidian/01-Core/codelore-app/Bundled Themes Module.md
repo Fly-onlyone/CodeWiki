@@ -33,7 +33,13 @@ It has no functions, only constants. The theme files are put into the program at
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/doc_view/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app doc_view::tests::
+```
 
 ## Gotchas
 

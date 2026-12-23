@@ -38,9 +38,9 @@ And 20 more private items with no comment.
 - [[cl-core]] — uses `VAULT_DIR`
 - [[Hash Module]] — uses `source_hash`
 - [[Briefing Module]] — uses `legacy_notice`
-- [[Key]] — uses `path`
 - [[NoteEntry]] — uses `NoteEntry`
 - [[SourceRef]] — uses `SourceRef`
+- [[VaultMeta]] — uses `save`
 
 ## Tested by
 

@@ -4,7 +4,7 @@ tags: [core, cl-wiki, test-suite]
 
 # Tests of cl-wiki
 
-> Tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 22 files, 115 tests.
+> Tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 22 files, 117 tests.
 
 ## What it protects
 
@@ -25,8 +25,8 @@ These are the tests of the wiki engine, outside the large pipeline file that has
 - `crates/cl-wiki/tests/testmap/js_py.rs` — test file
 - `crates/cl-wiki/tests/explanations/submit.rs` — test file
 - `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs` — test file
-- `crates/cl-wiki/tests/health.rs` — test file
 - `crates/cl-wiki/tests/git.rs` — test file
+- `crates/cl-wiki/tests/health.rs` — test file
 - `crates/cl-wiki/tests/gitintel.rs` — test file
 - `crates/cl-wiki/tests/security.rs` — test file
 - `crates/cl-wiki/tests/explanations/queue.rs` — test file
@@ -46,17 +46,17 @@ The briefing tests make repositories with a given number of proposals and read t
 - `crates/cl-wiki/tests/testmap/js_py.rs` — 10 tests: `maps_python_tests_and_the_pytest_command_that_runs_them`, `a_python_project_without_pytest_runs_unittest_by_module_name`, `many_python_tests_run_by_file_and_then_whole`, `a_python_project_below_the_root_is_entered_first`, `maps_pnpm_workspace_tests_and_the_commands_that_run_them`, `each_manager_runs_a_test_file_its_own_way`, `node_test_runs_the_file_and_an_e2e_spec_only_follows_its_imports`, `many_js_test_files_run_whole`, `the_map_from_the_scan_is_the_map_from_the_index`, `a_test_file_carries_no_suite_note_in_its_json`. Run: `cargo test -p cl-wiki --test testmap`.
 - `crates/cl-wiki/tests/explanations/submit.rs` — 9 tests: `a_submission_is_woven_into_the_note_and_recorded`, `a_submission_whose_record_cannot_be_saved_leaves_the_note_as_it_was`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_sync_counts_as_waiting_only_what_the_queue_lists`, `a_submission_with_faults_writes_nothing_and_names_each`, `a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted`, `a_code_block_in_how_it_works_of_the_guide_from_push_to_release_is_refused`, `a_submission_against_an_older_note_or_older_facts_is_turned_back`, `a_sync_that_changes_no_fact_still_lets_the_note_be_written`. Run: `cargo test -p cl-wiki --test explanations`.
 - `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs` — 7 tests: `a_file_with_crlf_line_endings_holds_up_no_note`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `pictures_follow_the_sections_that_are_sent`, `the_diagram_of_a_flow_stays_above_the_agents_words`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`. Run: `cargo test -p cl-wiki --test explanations`.
+- `crates/cl-wiki/tests/git.rs` — 7 tests: `history_keeps_deleted_paths_and_follows_moves_to_their_end`, `a_deletion_that_is_not_committed_is_still_at_head`, `only_a_tracked_and_unchanged_note_is_recoverable`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `without_git_nothing_is_known_and_nothing_is_recoverable`, `only_a_change_a_sync_would_read_puts_the_wiki_behind`, `reading_the_changes_never_takes_the_lock_of_the_index`. Run: `cargo test -p cl-wiki --test git`.
 - `crates/cl-wiki/tests/health.rs` — 7 tests: `finds_dead_code_without_false_alarms`, `private_items_used_through_receivers_and_constants_are_alive`, `local_items_and_methods_sharing_a_name_are_not_likely_dead`, `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `reports_documentation_drift_and_coverage`, `checks_only_the_agents_sections_of_an_explained_note`, `scores_file_health_with_reasons`. Run: `cargo test -p cl-wiki --test health`.
-- `crates/cl-wiki/tests/git.rs` — 6 tests: `history_keeps_deleted_paths_and_follows_moves_to_their_end`, `a_deletion_that_is_not_committed_is_still_at_head`, `only_a_tracked_and_unchanged_note_is_recoverable`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `without_git_nothing_is_known_and_nothing_is_recoverable`, `only_a_change_a_sync_would_read_puts_the_wiki_behind`. Run: `cargo test -p cl-wiki --test git`.
 - `crates/cl-wiki/tests/gitintel.rs` — 5 tests: `mines_history_and_ranks_hotspots`, `blast_radius_follows_dependents`, `file_risk_explains_itself`, `change_risk_flags_forgotten_partners_and_reads_the_working_tree`, `works_without_git_history`. Run: `cargo test -p cl-wiki --test gitintel`.
 - `crates/cl-wiki/tests/security.rs` — 5 tests: `scans_source_files_and_skips_tests`, `check_reports_security_findings_as_rules`, `commands_built_from_interpolated_shell_strings`, `a_bare_command_is_the_process_one_only_where_imported`, `a_format_program_name_fires_only_when_its_first_word_is_filled_in`. Run: `cargo test -p cl-wiki --test security`.
 - `crates/cl-wiki/tests/explanations/queue.rs` — 4 tests: `the_queue_lists_what_waits_and_counts_all_of_it`, `a_brief_says_which_sections_are_the_agents`, `claimed_notes_are_left_out_of_the_queue_and_counted`, `every_lists_all_waiting_notes_and_marks_the_claimed`. Run: `cargo test -p cl-wiki --test explanations`.
 - `crates/cl-wiki/tests/testmap/csharp_go.rs` — 4 tests: `maps_csharp_tests_and_the_command_that_runs_them`, `lists_the_csharp_tests_a_change_can_break`, `maps_go_tests_and_the_command_that_runs_them`, `lists_the_go_tests_a_change_can_break`. Run: `cargo test -p cl-wiki --test testmap`.
+- `crates/cl-wiki/tests/testmap/near.rs` — 4 tests: `the_nearest_test_files_are_the_ones_fewest_steps_away`, `unit_tests_in_a_file_of_their_own_are_near_when_no_other_test_file_is`, `a_file_many_tests_reach_through_a_barrel_names_eight_and_counts_all`, `check_notes_each_file_no_test_reaches`. Run: `cargo test -p cl-wiki --test testmap`.
 - `crates/cl-wiki/tests/contracts.rs` — 3 tests: `finds_what_a_server_provides`, `finds_what_a_client_consumes`, `matches_the_client_to_the_server`. Run: `cargo test -p cl-wiki --test contracts`.
 - `crates/cl-wiki/tests/coverage.rs` — 3 tests: `imports_lcov_and_ranks_gaps_by_what_depends_on_them`, `imports_cobertura_with_the_same_numbers`, `missing_and_malformed_reports_are_errors`. Run: `cargo test -p cl-wiki --test coverage`.
 - `crates/cl-wiki/tests/decisions.rs` — 3 tests: `lists_decisions_from_adr_files_and_vault_notes`, `a_decision_goes_stale_when_its_code_changes_later`, `why_gathers_decisions_rationale_and_commits`. Run: `cargo test -p cl-wiki --test decisions`.
 - `crates/cl-wiki/tests/testmap/c_cpp.rs` — 3 tests: `maps_cpp_tests_and_the_command_that_runs_them`, `lists_the_cpp_tests_a_change_can_break`, `many_cpp_tests_in_one_run_run_whole`. Run: `cargo test -p cl-wiki --test testmap`.
-- `crates/cl-wiki/tests/testmap/near.rs` — 3 tests: `the_nearest_test_files_are_the_ones_fewest_steps_away`, `a_file_many_tests_reach_through_a_barrel_names_eight_and_counts_all`, `check_notes_each_file_no_test_reaches`. Run: `cargo test -p cl-wiki --test testmap`.
 - `crates/cl-wiki/tests/agentdocs.rs` — 2 tests: `briefing_routes_agents_to_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`. Run: `cargo test -p cl-wiki --test agentdocs`.
 - `crates/cl-wiki/tests/refactor.rs` — 2 tests: `suggests_one_refactoring_per_problem_with_evidence_and_steps`, `a_healthy_repository_gets_no_suggestions`. Run: `cargo test -p cl-wiki --test refactor`.
 - `crates/cl-wiki/tests/test_files.rs` — 2 tests: `unit_tests_apart_credit_their_module_and_run_with_it`, `test_files_and_build_scripts_are_no_dead_or_risky_code`. Run: `cargo test -p cl-wiki --test test_files`.
@@ -86,7 +86,7 @@ The briefing tests make repositories with a given number of proposals and read t
 - [[Comp]]
 - [[Comp Module]]
 - [[Confidence]]
-- and 124 more
+- and 125 more
 
 ## Gotchas
 

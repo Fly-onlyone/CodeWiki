@@ -46,8 +46,7 @@ In the app, `mark_finds` paints the matches in the note's view, the current one 
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `find_bar`, `find_step`, `mark_finds`
-- [[Live Module]] — from `home_marks_the_open_project`
+- [[codelore-app]] — from `AppView`
 - [[Home Module]] — from `path_matches`
 - [[Sidebar Tree Module]] — from `layout`
 
@@ -55,8 +54,11 @@ In the app, `mark_finds` paints the matches in the note's view, the current one 
 
 9 tests inline in `crates/codelore-app/src/find.rs`.
 
+- `crates/codelore-app/src/live/tests/home.rs`
+
 ```sh
 cargo test -p codelore-app find::
+cargo test -p codelore-app live::tests::home::
 ```
 
 ## What the tests protect

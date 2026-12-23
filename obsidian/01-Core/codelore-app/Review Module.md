@@ -67,16 +67,19 @@ And 15 more items.
 
 - [[codelore-app]] — from `AppView`, `click_review_row`, `decide_review`, `forget_written_notes`
 - [[Selection]] — from `click`, `retain`
-- [[Instance Module]] — from `listen`
 - [[Live Module]] — from `push_held`
-- [[Notifier Module]] — from `start`
 
 ## Tested by
 
-34 tests inline in `crates/codelore-app/src/review.rs`.
+34 tests in `crates/codelore-app/src/review/tests.rs`.
+
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/live/tests/mod.rs`
 
 ```sh
 cargo test -p codelore-app review::tests::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app live::tests::
 ```
 
 ## What the tests protect

@@ -32,8 +32,17 @@ Declared as `pub enum RepoArg`.
 
 17 tests inline in `crates/codelore-mcp/src/guard.rs`.
 
+- `crates/codelore-mcp/src/tests/backend.rs`
+- `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/screen.rs`
+- `crates/codelore-mcp/src/tests/texts.rs`
+
 ```sh
 cargo test -p codelore-mcp guard::
+cargo test -p codelore-mcp tests::backend::
+cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::screen::
+cargo test -p codelore-mcp tests::texts::
 ```
 
 ## What the tests protect

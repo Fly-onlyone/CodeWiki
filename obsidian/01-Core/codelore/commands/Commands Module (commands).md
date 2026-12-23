@@ -33,8 +33,6 @@ Each handler opens the index with `service::open_index`.
 ## Depends on
 
 - [[Service Module]] — uses `is_stale`, `open_index`, `reindex`
-- [[Index]] — uses `files`, `find_symbols`, `symbols`
-- [[cl-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `strip_verbatim`
 - [[Proposal Module]] — uses `list`

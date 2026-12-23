@@ -44,8 +44,11 @@ The switch is one small text file, `agents-facts.txt`, in the data folder. `allo
 
 4 tests inline in `crates/cl-core/src/agent_facts.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p cl-core --lib agent_facts::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

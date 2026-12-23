@@ -66,16 +66,27 @@ And 3 more items.
 - [[Table Module]] — from `code_span_chars`, `code_word_chars`, `column_floors`, `column_needs`
 - [[Doc View Module]] — from `SelectRequest`, `a_chip_column_keeps_its_chip_whole_and_the_table_scrolls_when_it_cannot_fit`, `a_column_keeps_room_for_the_longest_word_of_its_head`, `a_command_in_a_code_span_keeps_its_whole_text_up_to_the_cap`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[codelore-app]] — from `details`, `find_bar`, `palette_view`, `review_actions`
 - [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `serve_help`
+- [[codelore-app]] — from `review_actions`, `settings_categories`, `settings_menu_view`
 - [[Controls Module]] — from `choice_tint`, `secret_control`, `select_control`
 
 ## Tested by
 
 5 tests inline in `crates/codelore-app/src/doc.rs`.
 
+- `crates/codelore-app/src/doc_view/tests.rs`
+- `crates/codelore-app/src/live/tests/home.rs`
+- `crates/codelore-app/src/live/tests/mod.rs`
+- `crates/codelore-app/src/settings_pages/tests/backend.rs`
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app doc::
+cargo test -p codelore-app doc_view::tests::
+cargo test -p codelore-app live::tests::home::
+cargo test -p codelore-app live::tests::
+cargo test -p codelore-app settings_pages::tests::backend::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

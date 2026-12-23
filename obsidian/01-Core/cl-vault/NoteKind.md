@@ -38,7 +38,7 @@ Members:
 
 ## Used by
 
-- [[cl-wiki]] — from `a_run_counts_the_notes_no_agent_has_explained`, `a_swift_axaml_repository_is_mapped_at_file_level`, `every_explainable_note_splits_and_joins_to_itself`, `explain_all`
+- [[cl-wiki]] — from `a_run_counts_the_notes_no_agent_has_explained`, `every_explainable_note_splits_and_joins_to_itself`, `explain_all`, `suite_notes_and_the_testing_note_wait_as_never_explained`
 - [[Lint Module]] — from `lint`, `lint_header`, `lint_length`, `lint_lines`
 - [[Explanations Module]] — from `Brief`, `Waiting`, `agent_sections`, `brief`
 - [[codelore]] — from `has_template`, `skill_describes_the_sections_and_the_numbers`, `skill_explains_the_notes_about_ci`, `skill_explains_the_notes_about_tests`

@@ -35,15 +35,17 @@ Members:
 - [[Motion Module]] — from `State`, `current`, `init`, `refresh`
 - [[Settings Pages Module]] — from `Model`, `appearance`, `appearance_offers_every_theme_and_animation_choice`
 - [[Palette Module]] — from `Command`, `actions`
-- [[codelore-app]] — from `tab_bar`
 - [[Action]] — from `Action`
 
 ## Tested by
 
 5 tests inline in `crates/codelore-app/src/motion.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app motion::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

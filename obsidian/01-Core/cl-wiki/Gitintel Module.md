@@ -61,13 +61,14 @@ And 8 more items.
 - [[Index]] — uses `Index`, `edges`, `files`, `meta`
 - [[Error Module]] — uses `Result`
 - [[Model Module]] — uses `Edge`
+- [[Git Module]] — uses `READ_ONLY`
 - [[Error]] — uses `external`
 - [[Symbol]] — uses `Symbol`
 
 ## Used by
 
-- [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `file_risk`, `history`
 - [[cl-wiki]] — from `blast_radius_follows_dependents`, `change_risk_flags_forgotten_partners_and_reads_the_working_tree`, `file_risk_explains_itself`, `mines_history_and_ranks_hotspots`
+- [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `file_risk`, `history`
 - [[Workspace Module (cl-server)]] — from `WorkspaceRepo`, `summarize`
 - [[Decisions Module]] — from `build`, `list`
 - [[Analysis Module]] — from `hotspots`, `risk`
@@ -79,10 +80,11 @@ And 8 more items.
 
 5 tests inline in `crates/cl-wiki/src/gitintel.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/gitintel.rs`
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/git.rs`, `crates/cl-wiki/tests/gitintel.rs`
 
 ```sh
 cargo test -p cl-wiki --lib gitintel::
+cargo test -p cl-wiki --test git
 cargo test -p cl-wiki --test gitintel
 ```
 

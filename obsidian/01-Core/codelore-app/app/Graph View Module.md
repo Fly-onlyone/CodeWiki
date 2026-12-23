@@ -36,7 +36,11 @@ This file draws the dependency graph page of the app: a canvas of nodes and edge
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/app/tests.rs`
+
+```sh
+cargo test -p codelore-app app::tests::
+```
 
 ## Gotchas
 

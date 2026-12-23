@@ -57,7 +57,6 @@ And 7 more items.
 - [[Kept]] — uses `Kept`, `has`, `root_seen`
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
-- [[Key]] — uses `path`
 
 ## Used by
 

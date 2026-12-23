@@ -49,8 +49,11 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 
 11 tests inline in `crates/cl-telemetry/src/scrub.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p cl-telemetry --lib scrub::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

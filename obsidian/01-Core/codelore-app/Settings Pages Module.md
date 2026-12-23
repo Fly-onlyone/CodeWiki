@@ -80,11 +80,14 @@ Submodules: [[Backend Page Module]], [[Embedder Module]].
 
 ## Tested by
 
-46 tests inline in `crates/codelore-app/src/settings_pages.rs`.
+46 tests in `crates/codelore-app/src/settings_pages/tests/backend.rs` and `crates/codelore-app/src/settings_pages/tests/mod.rs`.
+
+- `crates/codelore-app/src/app/tests.rs`
 
 ```sh
 cargo test -p codelore-app settings_pages::tests::backend::
 cargo test -p codelore-app settings_pages::tests::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

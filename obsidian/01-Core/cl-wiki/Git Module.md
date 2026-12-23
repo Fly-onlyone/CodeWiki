@@ -31,6 +31,7 @@ The rest serves notes whose subject is gone or moved:
 
 ## Items
 
+- `pub(crate) const READ_ONLY: &str` — what every git command that reads the working tree starts with. `git status` writes the index when it can refresh it, and takes the lock of the index for that: a commit the user or an agent makes at that moment fails, and a CodeLore that ends meanwhile leaves the lock behind, which stops every later commit. A program that only reads must not take it.
 - `fn raw(root: &Path, args: &[&str]) -> Option<String>` — standard output of a git command as it was printed. `None` when git is missing, `root` is no repository or the command fails.
 - `fn entries(out: &str) -> impl Iterator<Item = &str>` — the entries of an output asked for with `-z`.
 - `pub fn history_paths(root: &Path) -> HashSet<String>` — every path under `root` that a commit of any branch ever held, deleted ones included. Empty outside a repository.
@@ -50,7 +51,6 @@ The rest serves notes whose subject is gone or moved:
 
 - [[cl-core]] — uses `VAULT_DIR`
 - [[Scan Module]] — uses `read`
-- [[Workflows Module]] — uses `file_name`
 
 ## Used by
 

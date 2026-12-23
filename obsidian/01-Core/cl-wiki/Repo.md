@@ -66,9 +66,9 @@ Members:
 - [[cl-wiki]] — from `reading_path`, `render_crate`, `render_module`, `render_pattern`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`, `top_children`
-- [[Explain Module]] — from `items`, `walk`
 - [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`
 - [[RenderCtx]] — from `RenderCtx`, `new`
+- [[Generate Module]] — from `generate_with`
 
 ## Tested by
 

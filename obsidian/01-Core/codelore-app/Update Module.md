@@ -50,15 +50,18 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `backend_to_stop`, `check_for_update`, `home_doc`
+- [[codelore-app]] — from `AppView`, `check_for_update`, `install_update`, `open_main_window`
 - [[Settings Pages Module]] — from `Fixture`, `Model`, `updates`, `updates_with`
 
 ## Tested by
 
 3 tests inline in `crates/codelore-app/src/update.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app update::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

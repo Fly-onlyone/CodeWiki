@@ -51,8 +51,11 @@ And 1 more private item with no comment.
 
 5 tests inline in `crates/codelore-app/src/motion.rs`.
 
+- `crates/codelore-app/src/settings_pages/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app motion::
+cargo test -p codelore-app settings_pages::tests::
 ```
 
 ## What the tests protect

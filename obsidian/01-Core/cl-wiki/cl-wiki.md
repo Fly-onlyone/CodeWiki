@@ -80,9 +80,9 @@ Defined at the crate root:
 - [[Proposal Module]] — uses `Inferred`, `Offer`, `Proposal`, `create`
 - [[Generate Module]] — uses `CARRIED`, `Links`, `MOVED`, `Moved`
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
-- [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
+- [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNIT_FILES`, `MAX_UNREACHED`
+- [[Git Module]] — uses `at_head`, `changed`, `head_commit`, `history_paths`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
-- [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNREACHED`, `NO_NEAR_TEST`
 
 ## Used by
 
@@ -94,7 +94,7 @@ Defined at the crate root:
 
 ## Tested by
 
-242 tests inline in the crate's source files.
+124 tests inline in the crate's source files, and 119 in test files beside them.
 
 - [[Tests of cl-wiki]]
 - [[Tests of cl-wiki (pipeline.rs)]]

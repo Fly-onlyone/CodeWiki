@@ -41,7 +41,11 @@ Each setting row (`row` in [[Doc View Module]]) is a label column, a gap and a c
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/doc_view/tests.rs`
+
+```sh
+cargo test -p codelore-app doc_view::tests::
+```
 
 ## Gotchas
 

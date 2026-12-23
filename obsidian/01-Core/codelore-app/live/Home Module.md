@@ -55,7 +55,11 @@ Missing projects get their own "Folder not found" section, with a Remove button,
 
 ## Tested by
 
-No test file reaches this code within three steps.
+- `crates/codelore-app/src/live/tests/home.rs`
+
+```sh
+cargo test -p codelore-app live::tests::home::
+```
 
 ## Gotchas
 

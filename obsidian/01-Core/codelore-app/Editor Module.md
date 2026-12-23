@@ -26,10 +26,6 @@ On save, `save_edit` calls `restore_line_endings`. The editor works with `\n`. I
 - `pub fn completions<'a>(names: &'a [String], query: &str, limit: usize) -> Vec<&'a str>` — note names to offer for `query`, at most `limit`: names starting with the query first, then names containing it, each group in the given order. Matching ignores case. Map notes (`_index`, `_HOME`) are offered only when the query starts with an underscore.
 - `pub fn restore_line_endings(original: &str, edited: &str) -> String` — give `edited` the line endings `original` used. The editor works with `\n`; a note saved with `\r\n` must keep them so an edit changes only the lines the author touched.
 
-## Depends on
-
-- [[cl-client]] — uses `replace`
-
 ## Used by
 
 - [[codelore-app]] — from `edit_view`, `save_edit`
@@ -38,8 +34,11 @@ On save, `save_edit` calls `restore_line_endings`. The editor works with `\n`. I
 
 3 tests inline in `crates/codelore-app/src/editor.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app editor::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

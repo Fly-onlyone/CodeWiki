@@ -57,11 +57,6 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 
 And 13 more items.
 
-## Depends on
-
-- [[Diagrams Module]] — uses `store`
-- [[Icons Module]] — uses `load`
-
 ## Used by
 
 - [[codelore-app]] — from `AppView`, `assemble`, `listen`, `main`
@@ -76,8 +71,11 @@ And 13 more items.
 
 4 tests inline in `crates/codelore-app/src/win32.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app win32::
+cargo test -p codelore-app app::tests::
 ```
 
 ## What the tests protect

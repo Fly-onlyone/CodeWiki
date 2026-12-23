@@ -64,8 +64,13 @@ Only `Unannounced` is reported as an error. When the list read again differs fro
 
 14 tests inline in `crates/codelore-app/src/status.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+- `crates/codelore-app/src/review/tests.rs`
+
 ```sh
 cargo test -p codelore-app status::
+cargo test -p codelore-app app::tests::
+cargo test -p codelore-app review::tests::
 ```
 
 ## What the tests protect

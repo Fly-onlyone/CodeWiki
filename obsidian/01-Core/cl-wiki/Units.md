@@ -41,8 +41,8 @@ Members:
 
 ## Used by
 
-- [[cl-wiki]] — from `c_deps`, `import_deps`, `js_deps`, `link_units`
 - [[Units Module]] — from `a_csharp_project_is_a_unit`, `a_gradle_module_of_java_and_kotlin_is_one_unit`, `a_project_that_names_no_reference_depends_on_what_it_imports`, `a_unit_may_hold_both_c_and_cpp`
+- [[cl-wiki]] — from `c_deps`, `import_deps`, `js_deps`, `link_units`
 - [[Suites Module]] — from `direct_units`, `engine`, `suites`, `unit_of_file`
 - [[Workflows Module]] — from `job_facts`, `targets`, `unit_at_dir`, `unit_named`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
@@ -52,7 +52,7 @@ Members:
 
 ## Tested by
 
-20 tests inline in `crates/cl-wiki/src/units.rs`.
+20 tests in `crates/cl-wiki/src/units/tests.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/retire.rs`

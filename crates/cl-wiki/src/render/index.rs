@@ -187,14 +187,21 @@ impl RenderCtx<'_> {
         } else if self.repo.units.list.is_empty() {
             "A graph-linked tour of the repository.".to_string()
         } else {
-            format!(
-                "A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into {}, modules and patterns.",
-                if self.repo.units.all_rust() {
-                    "crates"
-                } else {
-                    "packages"
-                }
-            )
+            let units = if self.repo.units.all_rust() {
+                "crates"
+            } else {
+                "packages"
+            };
+            // A repository of one unit that starts no program has none.
+            if self.plan.notes.iter().any(|n| n.kind == NoteKind::Flow) {
+                format!(
+                    "A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into {units}, modules and patterns."
+                )
+            } else {
+                format!(
+                    "A graph-linked tour of the codebase. **Start with the {units}**, then drill into modules and patterns."
+                )
+            }
         };
         out.push_str(&format!(
             "# {} — Knowledge Vault\n\n{tour}\n\n> {}\n",

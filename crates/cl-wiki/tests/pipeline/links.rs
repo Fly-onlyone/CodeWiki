@@ -79,3 +79,76 @@ fn an_equal_method_name_alone_makes_no_user() {
             && e.confidence == cl_core::Confidence::Low
     }));
 }
+
+/// The tests of a crate are in its own note, so a type they alone use would
+/// have its own crate among the code that uses it.
+#[test]
+fn a_test_is_no_user_of_the_code_it_tests() {
+    let dir = stores();
+    let r = dir.path();
+    write(
+        r,
+        "crates/data/tests/rows.rs",
+        "use data::store::Store;\n\n#[test]\nfn forgets_its_rows() {\n    let mut store: Store = todo!();\n    store.forget();\n}\n",
+    );
+    let owner = read(r, "crates/panel/src/owner.rs");
+    write(
+        r,
+        "crates/panel/src/owner.rs",
+        &(owner
+            + "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn reads_its_rows() {\n        let store: Store = todo!();\n        store.rows();\n    }\n}\n"),
+    );
+    run(r);
+    let vault = r.join("obsidian");
+    let store = read(&vault, "01-Core/data/Store.md");
+    let used_by = section(&store, "Used by");
+    assert!(used_by.contains("[[Owner]]"), "{used_by}");
+    for test in ["forgets_its_rows", "reads_its_rows", "[[data]]"] {
+        assert!(!used_by.contains(test), "{used_by}");
+    }
+    assert!(section(&store, "Tested by").contains("crates/data/tests/rows.rs"));
+}
+
+/// The first sentences of the wiki name only what there is.
+#[test]
+fn the_home_note_counts_source_files_and_names_no_flow_that_is_not_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[package]\nname = \"small\"\n");
+    write(
+        r,
+        "src/lib.rs",
+        "//! A small library.\npub mod sums;\npub mod words;\n",
+    );
+    write(
+        r,
+        "src/sums.rs",
+        "//! Sums.\npub fn add(a: u8) -> u8 { a }\n",
+    );
+    write(
+        r,
+        "src/words.rs",
+        "//! Words.\npub fn cut(a: u8) -> u8 { a }\n",
+    );
+    write(
+        r,
+        ".github/workflows/ci.yml",
+        "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n",
+    );
+    run(r);
+    let home = read(&r.join("obsidian"), "_HOME.md");
+    assert!(
+        home.contains("a Rust codebase of 1 crate and 3 source files."),
+        "{home}"
+    );
+    assert!(home.contains("**Start with the crates**"), "{home}");
+    assert!(!home.contains("architecture flows"), "{home}");
+
+    let with_flows = stores();
+    run(with_flows.path());
+    let home = read(&with_flows.path().join("obsidian"), "_HOME.md");
+    assert!(
+        home.contains("**Start with the architecture flows**"),
+        "{home}"
+    );
+}

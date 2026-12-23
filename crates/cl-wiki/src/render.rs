@@ -16,7 +16,7 @@ use crate::doctext::{clean_inline, doc_body, ensure_period, first_sentence};
 use crate::filemap;
 use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
-use crate::units::{Unit, is_test_file};
+use crate::units::Unit;
 use crate::words::{count, join_and, path_span, title_safe};
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
@@ -105,11 +105,10 @@ impl<'a> RenderCtx<'a> {
             if from == to {
                 continue;
             }
-            // A Go test is no user of the code it tests: its package owns it,
-            // and a note would list its own tests among the code that uses it.
-            if repo.symbols.get(e.src.as_str()).is_some_and(|s| {
-                Language::from_path(&s.file) == Language::Go && is_test_file(&s.file)
-            }) {
+            // A test is no user of the code it tests. The note of its module or
+            // unit owns it, so that note would be named as a user for its tests
+            // alone; "Tested by" says what tests the code.
+            if repo.symbols.get(&*e.src).is_some_and(|s| repo.is_test(s)) {
                 continue;
             }
             let name = |q: &str| q.rsplit("::").next().unwrap_or(q).to_string();

@@ -214,18 +214,25 @@ impl RenderCtx<'_> {
 
     fn summary_home(&self) -> String {
         let repo = self.repo;
-        let files = repo.facts.files.len();
+        let listed = repo.facts.files.len();
         let tail = "This vault maps its architecture, modules and conventions.";
         if repo.units.list.is_empty() {
             if !self.plan.files.is_empty() {
                 return self.plan.files.home_summary(self.repo_name, tail);
             }
             return format!(
-                "**{}** is a repository of {files} files with no code in a language CodeLore maps. {tail}",
+                "**{}** is a repository of {listed} files with no code in a language CodeLore maps. {tail}",
                 self.repo_name
             );
         }
         let (languages, parts) = self.composition();
+        // Manifests, workflows and the like are listed too, and are no source.
+        let source = repo
+            .facts
+            .files
+            .iter()
+            .filter(|f| f.language.has_symbol_support())
+            .count();
         // Source no parser maps is told apart from the rest.
         let unmapped = if self.plan.files.is_empty() {
             String::new()
@@ -233,10 +240,11 @@ impl RenderCtx<'_> {
             format!(" {}", self.plan.files.mixed_sentence())
         };
         format!(
-            "**{}** is a {} codebase of {} and {files} source files.{unmapped} {tail}",
+            "**{}** is a {} codebase of {} and {source} source {}.{unmapped} {tail}",
             self.repo_name,
             join_and(&languages),
-            parts.join(", ")
+            parts.join(", "),
+            if source == 1 { "file" } else { "files" }
         )
     }
 }

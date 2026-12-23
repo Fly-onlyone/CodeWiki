@@ -43,10 +43,7 @@ fn a_python_package_gets_a_full_vault() {
     let vault = root.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**pyshop** is a Python codebase of 1 package and 4 source files.",
-            "{home}"
-        ),
+        home.contains("**pyshop** is a Python codebase of 1 package and 4 source files."),
         "{home}"
     );
     assert!(
@@ -125,10 +122,7 @@ fn a_typescript_package_gets_a_full_vault() {
     let vault = root.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**storefront** is a TypeScript codebase of 1 package and 3 source files.",
-            "{home}"
-        ),
+        home.contains("**storefront** is a TypeScript codebase of 1 package and 3 source files."),
         "{home}"
     );
     let unit = read(&vault, "01-Core/webshop/webshop.md");
@@ -259,10 +253,7 @@ fn a_java_module_gets_a_full_vault() {
     let vault = root.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**billing** is a Java codebase of 1 module and 4 source files.",
-            "{home}"
-        ),
+        home.contains("**billing** is a Java codebase of 1 module and 4 source files."),
         "{home}"
     );
     let pattern = read(&vault, "04-Patterns/Implementing Named Pattern.md");
@@ -324,10 +315,7 @@ fn a_kotlin_module_gets_a_full_vault() {
     let vault = root.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**billing** is a Kotlin codebase of 1 module and 5 source files.",
-            "{home}"
-        ),
+        home.contains("**billing** is a Kotlin codebase of 1 module and 5 source files."),
         "{home}"
     );
     assert!(

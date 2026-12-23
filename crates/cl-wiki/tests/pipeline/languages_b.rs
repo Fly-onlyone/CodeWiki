@@ -3,10 +3,7 @@ use super::*;
 fn the_csharp_home_and_a_partial_class(vault: &Path) {
     let home = read(vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**ledger** is a C# codebase of 3 projects and 6 source files.",
-            "{home}"
-        ),
+        home.contains("**ledger** is a C# codebase of 3 projects and 6 source files."),
         "{home}"
     );
     assert!(
@@ -274,10 +271,7 @@ fn a_go_module_gets_a_full_vault() {
 
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**ledger** is a Go codebase of 1 module and 8 source files.",
-            "{home}"
-        ),
+        home.contains("**ledger** is a Go codebase of 1 module and 8 source files."),
         "{home}"
     );
 
@@ -467,10 +461,7 @@ fn a_c_project_gets_a_full_vault() {
 
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**tinyc** is a C codebase of 2 projects and 5 source files.",
-            "{home}"
-        ),
+        home.contains("**tinyc** is a C codebase of 2 projects and 5 source files."),
         "{home}"
     );
     assert!(
@@ -590,10 +581,7 @@ fn a_cpp_project_gets_a_full_vault() {
 
     let home = read(&vault, "_HOME.md");
     assert!(
-        home.contains(
-            "**shapes** is a C++ codebase of 2 projects and 6 source files.",
-            "{home}"
-        ),
+        home.contains("**shapes** is a C++ codebase of 2 projects and 6 source files."),
         "{home}"
     );
     assert!(

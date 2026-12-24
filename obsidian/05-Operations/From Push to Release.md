@@ -32,6 +32,7 @@ flowchart LR
     e0 --> w0
     e1 --> w0
     e0 --> w1
+    e1 --> w1
     e0 --> w2
     e1 --> w2
     e0 --> w3
@@ -53,14 +54,14 @@ The diagram shows which events start which workflow. No workflow calls another, 
 
 **On a schedule**, two workflows run every Monday. [[CI Workflow (security.yml)]] scans the history for secrets and checks the dependencies for advisories. [[CI Workflow (upstream.yml)]] compares the locked `gpui-kit`, `gpui-mui` and `gpui-kinetic` with crates.io and keeps one issue labelled `upstream` open while any is newer.
 
-**On a manual start**, every workflow that lists `workflow_dispatch` can be run by hand. `ci.yml` cannot.
+**On a manual start**, each of the six workflows can be run by hand. For `ci.yml` this is how a work branch gets the whole test suite on GitHub, because a push starts it only on `main`: `gh workflow run ci.yml --ref <branch>`.
 
 **Dependabot** opens weekly pull requests for the GitHub Actions and the Rust dependencies, at most five for Rust. `gpui-kit` is ignored: it is pinned exactly and bumped by hand. Each pull request runs the checks above.
 
 ## Depends on
 
 - [[CI Workflow (action-test.yml)]] — started by `push`, `pull_request`, and `workflow_dispatch`
-- [[CI Workflow (ci.yml)]] — started by `push` and `pull_request`
+- [[CI Workflow (ci.yml)]] — started by `push`, `pull_request`, and `workflow_dispatch`
 - [[CI Workflow (docker.yml)]] — started by `push`, `pull_request`, and `workflow_dispatch`
 - [[CI Workflow (release.yml)]] — started by `push`, `pull_request`, and `workflow_dispatch`
 - [[CI Workflow (security.yml)]] — started by `push`, `pull_request`, `schedule`, and `workflow_dispatch`

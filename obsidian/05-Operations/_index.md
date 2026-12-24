@@ -10,7 +10,7 @@ tags: [moc, operations]
 
 - [[Build and Test]] — commands and automation that build, check and test the repository.
 - [[CI Workflow (action-test.yml)]] — GitHub Actions workflow in `.github/workflows/action-test.yml`, named `Action`: 1 job, started by `push`, `pull_request`, and `workflow_dispatch`.
-- [[CI Workflow (ci.yml)]] — GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push` and `pull_request`.
+- [[CI Workflow (ci.yml)]] — GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push`, `pull_request`, and `workflow_dispatch`.
 - [[CI Workflow (docker.yml)]] — GitHub Actions workflow in `.github/workflows/docker.yml`, named `Docker`: 1 job, started by `push`, `pull_request`, and `workflow_dispatch`.
 - [[CI Workflow (release.yml)]] — GitHub Actions workflow in `.github/workflows/release.yml`, named `Release`: 1 job, started by `push`, `pull_request`, and `workflow_dispatch`.
 - [[CI Workflow (security.yml)]] — GitHub Actions workflow in `.github/workflows/security.yml`, named `Security`: 2 jobs, started by `push`, `pull_request`, `schedule`, and `workflow_dispatch`.

@@ -4,13 +4,13 @@ tags: [operations, ci-workflow]
 
 # CI Workflow (ci.yml)
 
-> GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push` and `pull_request`.
+> GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push`, `pull_request`, and `workflow_dispatch`.
 
 ## What it checks
 
 This is the main gate for the repository's own code. When it is green, the Rust code is formatted as `cargo fmt` wants, builds without a clippy warning, and passes the whole test suite of the workspace on Windows, with the lock file respected. The dependencies pass `cargo deny`: no known security advisory, no banned crate and no unlisted source. The committed wiki in `obsidian/` is exactly what this commit's code generates, and CodeLore's own report on this repository has been sent to code scanning.
 
-It runs on every push to `main` and on every pull request. A new push to a pull request cancels the run it replaces. A run on `main` is never cancelled, so each commit there keeps a result.
+It runs on every push to `main` and on every pull request. A push to another branch does not start it: start it by hand there with `gh workflow run ci.yml --ref <branch>`. A new push to a pull request cancels the run it replaces. A run on `main`, or one started by hand, is not cancelled that way.
 
 The release and Docker workflows are separate. [[From Push to Release]] shows how they follow from this one.
 
@@ -22,6 +22,7 @@ The release and Docker workflows are separate. [[From Push to Release]] shows ho
 
 - `push` — branches: `main`.
 - `pull_request`
+- `workflow_dispatch`
 
 ## Jobs
 

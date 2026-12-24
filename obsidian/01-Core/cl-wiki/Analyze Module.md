@@ -10,6 +10,8 @@ tags: [core, cl-wiki, module]
 
 After a repository is scanned, this module turns the symbol edges into numbers per symbol: how central it is, whether it sits in a loop, which cluster it belongs to, and where to draw it. Those numbers feed health scores, dead-code checks, refactoring hints and the graph view in the app.
 
+It also decides which edges are strong enough for a note to name. A call matched by nothing but an equal method name is often wrong.
+
 ## Source
 
 - `crates/cl-wiki/src/analyze.rs` — module `cl_wiki::analyze`
@@ -27,6 +29,8 @@ After a repository is scanned, this module turns the symbol edges into numbers p
 - `force_layout` on the undirected copy, giving x and y.
 
 Each result array is indexed by node position. The function zips them into one `NodeMetrics` per node and returns the list. `metrics_map` turns that list into a lookup by name.
+
+`Joined` is separate from the metrics. The renderer uses it to fill the `Depends on` and `Used by` lists of notes. `Joined::of` records every pair of files that has an edge surer than low confidence. `holds` then accepts an edge when it is surer than low. It accepts a low edge only when both ends are in one place, when the caller is C or C++, when the two places already have a surer edge, or when both ends are methods of one type. For Go, the place is the package folder, not the file.
 
 ## Items
 
@@ -74,9 +78,9 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Nothing in `crates/cl-wiki/src/analyze.rs` has a test of its own, and no test asserts a metric value. No test calls `analyze` by name. The test files named here reach it through a sync or a generate call: they scan a fixture repository, compute the metrics, and then check the notes, health findings or briefings that come out.
+The inline test covers `Joined`. It holds that an equal method name alone does not join two places. It does join them when the caller's file imports something there, when both methods belong to one type in one crate, in one file, within a Go package, and for C++. A namesake type in another crate is another type. An edge of medium confidence always holds.
 
-So the tests protect one thing in practice: `analyze` runs on small fixture repositories without a panic and returns metrics that the generator can use. The end to end suite generates a vault from the metrics and checks its notes and links. The health tests check dead code, file cycles and file scores, but those read the index edges and the file graph directly, not the metrics of this module, so they would not notice a broken metric. If `analyze` returned nothing for a node the generator needs, many tests would fail with a message about notes, not about this module.
+No test asserts a metric value, and no test calls `analyze` by name. The test files listed reach it through a sync or a generate call: they scan a fixture repository, compute the metrics, and check the notes, health findings or briefings that come out. So they protect one thing in practice: `analyze` runs on small repositories without a panic and returns metrics the generator can use. The health tests check dead code, file cycles and file scores, but those read the index edges and the file graph, not these metrics.
 
 Unprotected: which edge kinds count as dependencies, the PageRank damping, the sampling of betweenness, the grouping into communities, the layout positions, the sorting of the result by name and the finding of loops. A change to any of these would pass every test unless it changed a visible note.
 
@@ -85,6 +89,7 @@ Unprotected: which edge kinds count as dependencies, the PageRank damping, the s
 - Betweenness is sampled (256 pivots), so on large graphs it is an estimate, not exact.
 - Community and layout use the undirected graph. Pagerank, betweenness and loops use the directed one.
 - Symbols with no dependency edges are still nodes, so they get metrics and a layout position.
+- `analyze` uses every dependency edge, the low ones too. The `Joined` filter applies only to what notes name, so the metrics and the lists in a note can disagree.
 
 ## See also
 

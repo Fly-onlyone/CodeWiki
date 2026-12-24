@@ -65,11 +65,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline suite has one test of adoption itself. A repository gets a hand-written home note and a hand-written note about `crates/engine/src/book.rs`, and a first run adopts both: it lists them as adopted, leaves their text exactly as it was, and raises no proposal. The file the adopted note cites gets no generated module or type note. The generated notes for the rest of the code link to the adopted note by its name. The manifest records both as adopted, with the cited file recorded as a source of the book note. When the code and the crate description change later, the home note's new text arrives as a proposal and the note is not overwritten.
+One pipeline test is about adoption itself. A repository gets a hand-written home note and a hand-written note about `crates/engine/src/book.rs`, and a first run adopts both: it lists them as adopted, leaves their text as it was, and raises no proposal. The file the adopted note cites gets no generated module or type note. The generated notes for the rest of the code link to the adopted note by its name. The manifest records both as adopted, with the cited file as a source of the book note. When the code and the crate description change later, the home note's new text arrives as a proposal and the note is not overwritten.
 
-The other pipeline tests, the health test and the agent-docs test run `adopt_existing` on every sync but start from a vault CodeLore wrote itself, so they adopt nothing. The health test is the exception: it writes a hand-made pattern note with a `## Source` list into the vault and generates again, then reads the drift report for that note. The moves and gone tests reach this module too: `planned_path` and `read_optional` run on every sync, and a hand-edited note that follows a moved file or stays after its subject is deleted is a note the manifest holds, though these tests assert on moves and retirement, not on adoption.
+The tests in `crates/cl-wiki/tests/pipeline/retire.rs` start from hand-written notes too. They check that a second note with a name that is taken is skipped and both files stay untouched, and that adopted notes are later judged, moved along or proposed for retirement.
 
-Unprotected: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, the skip of a second note with a name that is taken, and the pairing of backtick spans in `cited_sources`. A change to any of these could pass without a test noticing.
+The other pipeline tests and the agent-docs test run `adopt_existing` on every sync but start from a vault CodeLore wrote itself, so they adopt nothing. The health test writes a hand-made pattern note with a `## Source` list and generates again, then reads the drift report for that note.
+
+Unprotected: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, and the pairing of backtick spans in `cited_sources`.
 
 ## Gotchas
 

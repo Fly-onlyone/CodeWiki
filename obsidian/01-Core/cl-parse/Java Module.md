@@ -69,7 +69,7 @@ The inline tests call `parse_java` on short Java sources and check the symbols a
 - Value references keep only capitalised names, and `extends` and `implements` are found, for classes, interfaces and enums.
 - A file with no package is named after its directory.
 
-The wiki pipeline tests scan a small Java Maven repository and a repository that mixes Java and Kotlin. They check that the notes carry the package, the types, a pattern stub and the Maven commands, and that one package holds both languages. That shows `link_imports` in [[Lang Module]] at work, which belongs to the scan step and not to this parser alone. The health tests scan Rust fixtures only, and the explanation and the Python and JavaScript test-map tests hold no Java file.
+The wiki pipeline tests in `crates/cl-wiki/tests/pipeline/languages_a.rs` scan a small Java Maven repository and a repository that mixes Java and Kotlin. They check the types, a pattern stub and the Maven commands, that one package holds both languages, and that a call from a Java class to a Kotlin object shows in the module note. That shows `link_imports` in [[Lang Module]] and the resolver at work, not this parser alone. The health, link and explanation tests scan Rust fixtures only, and the Python and JavaScript tests hold no Java file.
 
 Left unprotected: the visibility of `protected` and package-private members has no assertion of its own beyond the cases in the sample file. Annotation types, compact record constructors, nested generics, and imports of a name that shadows a member have no test. A bare call that should find an inherited method is not followed, and no test pins that limit.
 

@@ -29,7 +29,6 @@ Declared as `pub struct Release`.
 - [[Update Module]] — from `State`, `available`
 - [[cl-update]] — from `install`
 - [[Wire Tests Module]] — from `release_at`
-- [[Settings Pages Module]] — from `updates_offer_what_the_state_allows`
 
 ## Tested by
 

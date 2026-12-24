@@ -64,14 +64,14 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Semantic Module]] — from `a_budget_that_ran_out_leaves_the_rest_waiting`, `a_document_the_embedder_failed_on_is_embedded_with_the_next_one`, `a_note_titled_like_the_query_stays_above_vector_matches`, `a_run_refuses_vectors_that_do_not_match_its_batch`
-- [[cl-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`
+- [[Semantic Module]] — from `behind`, `embed_documents`, `embed_documents_with`, `embed_one`
 - [[Service Module]] — from `built`, `index_note`, `index_notes`, `open_existing_index_in`
 - [[Query Module]] — from `answer`, `context`, `dependency_path`, `overview`
 - [[Gitintel Module]] — from `blast_radius`, `change_risk`, `file_risk`, `hotspots`
 - [[Coverage Module]] — from `import`, `import_text`, `load`, `report`
 - [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`
 - [[Refactor Module]] — from `load`, `plan`, `split_files`
+- [[Testmap Module]] — from `impacted_tests`, `read`, `test_map`
 
 ## Tested by
 
@@ -110,8 +110,8 @@ What no test protects: the wipe when `SCHEMA_VERSION` differs, the WAL setting, 
 
 - A changed schema version wipes the whole index, search documents and vectors too. It is rebuilt, not migrated.
 - `replace_facts` inserts symbols with `INSERT OR IGNORE`. If two symbols share a qualified name, the first one wins and the rest vanish silently.
-- A symbol's attributes are stored as a JSON array in one column, so an attribute may hold a comma. A row whose attributes do not read as JSON, such as one written by an older version that joined them with commas, comes back as a symbol without attributes, not as an error.
-- `find_symbols` strips `%` from the needle and escapes `_`, so both act as plain characters. Exact bare-name matches come first, then shorter qualified names.
+- A symbol's attributes are stored as a JSON array in one column, so an attribute may hold a comma. A row whose attributes do not read as JSON comes back as a symbol without attributes, not as an error.
+- `find_symbols` removes `%` from the needle and escapes `_`, so neither acts as a wildcard. Exact bare-name matches come first, then an exact qualified name, then shorter qualified names.
 - A stored external-use row whose names do not decode becomes a row with no names, not an error.
 - A symbol row with an unknown kind reads back as a function. An unknown edge kind reads back as a reference.
 

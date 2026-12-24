@@ -68,9 +68,8 @@ And 11 more items.
 
 - [[codelore-app]] — from `assemble`, `drop`, `init_app`, `run_action_with`
 - [[Backdrop Module]] — from `Shell`, `new`, `render`
-- [[Settings Pages Module]] — from `the_appearance_page_offers_every_zoom_level`, `zoom_card`
-- [[App Module]] — from `the_window_keeps_its_measures_at_every_zoom`
 - [[Render Module (app)]] — from `title_bar`
+- [[Settings Pages Module]] — from `zoom_card`
 - [[Themes Module]] — from `apply`
 
 ## Tested by

@@ -59,7 +59,7 @@ And 2 more private items with no comment.
 
 ## Used by
 
-- [[cl-embed]] — from `a_batch_refused_as_too_long_is_sent_again_with_shorter_texts`, `a_batch_refused_twice_is_sent_text_by_text`, `a_failed_probe_carries_the_providers_explanation`, `a_known_model_gets_its_prefixes_and_a_name_that_says_so`
+- [[cl-embed]] — from `from_config`, `local_server`, `post_json`
 
 ## Tested by
 

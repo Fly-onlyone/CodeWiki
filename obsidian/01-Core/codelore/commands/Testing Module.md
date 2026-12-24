@@ -30,11 +30,11 @@ This module serves the three `codelore` commands about tests: `tests` shows whic
 ## Depends on
 
 - [[Coverage Module]] — uses `import`, `load`, `report`, `save`
-- [[Testmap Module]] — uses `impacted_tests`, `test_map`
 - [[Error Module]] — uses `Result`
 - [[Gitintel Module]] — uses `working_tree_changes`
 - [[Service Module]] — uses `open_index`
 - [[Suites Module]] — uses `name_notes`
+- [[Testmap Module]] — uses `impacted_tests`
 - [[Commands Module (codelore)]] — uses `print_json`
 - [[Error]] — uses `not_found`
 

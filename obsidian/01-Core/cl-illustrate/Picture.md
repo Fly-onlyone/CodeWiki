@@ -26,7 +26,6 @@ Declared as `pub struct Picture`.
 
 - [[Explanations Module]] — from `Brief`, `Submission`, `pictures_of`
 - [[cl-illustrate]] — from `parse_pictures`, `serialize_pictures`
-- [[cl-wiki]] — from `picture`
 - [[Review Module (api)]] — from `ProposalDetail`
 - [[Submit Module]] — from `pictures`
 - [[Query Module]] — from `NoteContent`

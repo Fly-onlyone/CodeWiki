@@ -62,7 +62,7 @@ cargo test -p cl-wiki --test pipeline
 
 The parser tests in `crates/cl-parse/src/actions/tests.rs` guard how a job reads. They cover `needs` as a string and a list, the order of jobs, the shapes of `runs-on` (including ones with no usable value), the forms of a matrix with numbers kept as written, a job that calls a reusable workflow, steps with `run` and `uses`, secrets read only from expressions, env names in file order, and working directories. A step that is not a mapping is dropped. No value of `env`, `with` or `secrets` is kept. Aliases and merge keys work as YAML says, and the time to read a job with tens of thousands of names grows about with their number.
 
-The pipeline tests of `cl-wiki` check a job as the CI note shows it: the line for each job with its runner, dependencies, matrix, called workflow, secret and variable names and step commands. They also check that hostile or very long text in a job cannot break the note, and that a note lists only a limited number of jobs and steps and counts the rest. The other test files mostly run a sync with no workflow file, so they say nothing about a `Job`.
+The pipeline tests in `crates/cl-wiki/tests/pipeline/workflows.rs` check a job as the CI note shows it: the line for each job with its runner, dependencies, matrix, called workflow, secret and variable names and step commands. They also check that hostile or very long text in a job cannot break the note, and that a note lists only a limited number of jobs and steps and counts the rest. The other test files, the link tests among them, run a sync without reading anything about a job.
 
 Left unprotected: a `runs-on` mapping that names a group but no labels, and a `secrets:` value that is a string other than `inherit`.
 

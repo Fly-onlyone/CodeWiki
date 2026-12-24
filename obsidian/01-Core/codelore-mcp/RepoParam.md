@@ -24,7 +24,7 @@ Declared as `pub(crate) struct RepoParam`.
 
 ## Used by
 
-- [[codelore-mcp]] — from `call_checks_a_repository_registered_by_the_call`, `get_architecture`, `get_dead_code`, `get_health`
+- [[codelore-mcp]] — from `get_architecture`, `get_dead_code`, `get_health`, `get_hotspots`
 
 ## Tested by
 

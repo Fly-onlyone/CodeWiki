@@ -8,7 +8,7 @@ tags: [core, cl-wiki]
 
 ## What it does
 
-A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the repository's units (crates or packages), what its build files say about outside packages, the test map (which tests exist and which code they reach), and the workflow files read once for the planner and the renderer.
+A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the name of the repository's folder, its units (crates or packages), what its build files say about outside packages, the test map (which tests exist and which code they reach), and the workflow files read once for the planner and the renderer.
 
 ## Source
 
@@ -65,10 +65,10 @@ Members:
 - [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
 - [[cl-wiki]] — from `reading_path`, `render_crate`, `render_module`, `render_pattern`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
-- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`, `top_children`
-- [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`
 - [[RenderCtx]] — from `RenderCtx`, `new`
 - [[Generate Module]] — from `generate_with`
+- [[Sync Module]] — from `describe_packages`
+- [[Render Module]] — from `top_children`
 
 ## Tested by
 

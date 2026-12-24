@@ -46,19 +46,12 @@ Submodules: [[Detect Module]], [[Discover Module]], [[Package Json Module]], [[X
 
 ## Depends on
 
-- [[Detect Module]] — uses `is_csharp_test_attribute`, `is_jvm_test_file`, `is_test_file`
-- [[Xml Module]] — uses `xml_attribute`, `xml_element`, `xml_elements`
-- [[Units]] — uses `Units`, `by_name`, `of_file`
-- [[Unit]] — uses `Unit`, `declares`
-- [[Jsbuild Module]] — uses `resolve_js_entry`
-- [[Scan Module]] — uses `scan_repo`
-- [[Package Json Module]] — uses `parse_package_json`
 - [[Language]] — uses `Language`
 
 ## Used by
 
 - [[Discover Module]] — from `Part`, `add_crates`, `add_group`, `c_manifest_paths`
-- [[Manifests Module]] — from `asked_in`, `c_unit`, `csharp_unit`, `go_unit`
+- [[Manifests Module]] — from `asked_in`, `js_lock`, `js_locked`, `jvm_requirement`
 - [[Filemap Module]] — from `key_of`, `make_folders`, `name_units`
 - [[Deps Module]] — from `csharp_deps`, `go_deps`
 - [[Unit]] — from `Unit`

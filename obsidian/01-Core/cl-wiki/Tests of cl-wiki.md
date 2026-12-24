@@ -12,9 +12,9 @@ These are the tests of the wiki engine, outside the large pipeline file that has
 
 - The agents' queue: what waits and in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. A submission whose record cannot be saved leaves the note and its record as they were. A command block is accepted in `Run it locally` of a workflow note, and a code block in `How it works` of the push-to-release guide is refused. A file with Windows line endings holds up no note.
 - What a submit remembers about the files an explanation was written from: a section sent alone keeps what the others were written from, and a gone file clears when the writer names it in `read`.
-- The test map: which test files reach which source files, in seven languages, the command that runs them, and the tests a change can break, including Go packages. The map from a scan equals the map from the index.
-- The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes for each host, and the line that orders a review of proposals.
-- Git facts: history across moves and deletions, what is recoverable, and which commits put the wiki behind. Only a change a sync would read does; the vault, an editor's folder and what `.codeloreignore` names do not.
+- The test map: which test files reach which source files, in seven languages, the command that runs them, and the tests a change can break. The map from a scan equals the map from the index.
+- The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes, and the order to review proposals.
+- Git facts: history across moves and deletions, what is recoverable, and which commits put the wiki behind. Only a change a sync would read does. Reading a repository never takes the lock of git's index, so a commit made at the same moment does not fail.
 - Analysis: dead code, health scores, cycles, documentation drift, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings.
 - The agent documents the wiki writes into a repository.
 
@@ -94,9 +94,10 @@ The briefing tests make repositories with a given number of proposals and read t
 - Fixtures are written as strings in the tests, so a change in what a scan reads makes many fail together.
 - The test map tests check command text exactly, so a changed flag or quoting fails them even if the command still works.
 - Coverage tests use sample report files, not a real run of a coverage tool.
-- The tests build no real language toolchain: a test file counts as a test by its name and imports, and no test here runs the commands it expects.
+- The tests build no real language toolchain: no test here runs the commands it expects.
 - The explanation files share one fixture and run as one binary, so a change to the helpers or the fixture can fail all of them at once.
 - The test of a failed save needs a file system that lets a folder be made where the registry file stood.
+- The test of git's index lock moves a file's time into the future and then checks that plain `git status` does rewrite the index, so a git setup that never refreshes it fails the test.
 - The test that decides when the wiki is behind writes `.codeloreignore`. The ignore file is part of what a sync reads, so a change to it counts as a change.
 
 ## See also

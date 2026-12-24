@@ -16,11 +16,13 @@ Rules write each note from facts. Two parts of a note need more than a doc comme
 
 ## How it works
 
-`walk` picks the entry points of one note: its functions and methods that a program starts at, or that other notes call. It gets the note's functions from `ctx.functions_of`, a lookup the render context builds once, so a walk does not scan every symbol. Test code and low-confidence calls are ignored. Entry points are sorted: program starts first, then those called from the most notes, then source order. At most 5 become steps; the rest are named as more entry points. If nothing calls in, the note's own non-private functions that call something become the steps and the text says so.
+`walk` picks the entry points of one note: its functions and methods that a program starts at, or that other notes call. It gets them from `ctx.functions_of`, a lookup the render context builds once. Test code and low-confidence calls are ignored. Program starts sort first, then those called from the most notes, then source order. At most 5 become steps, and the rest are named as more entry points. If nothing calls in, the note's own non-private functions that call something become the steps, and the text says so.
 
-Each step lists up to 6 calls in source order. Up to 2 callees that belong to the same note are described too, each only once in the whole walk. `Walk::text` turns this into numbered sentences with links to other notes, and adds a line that conditions and loops are not shown.
+Each step lists up to 6 calls in source order. Up to 2 callees of the same note are described too, each only once in the walk. `Walk::text` turns this into numbered sentences with links to other notes, and adds a line that conditions and loops are not shown.
 
-`items` lists the children of a note's subject, one bullet each. Public items come first, then non-private, then private ones that `walk` names or that have a doc comment. A note with fewer than 3 such items shows up to 8 of the best ranked. Source order breaks ties; at most 20 are shown and the rest are counted. A bullet starts with the signature, or the name if the signature is over 100 characters, contains a backtick or reads as a line reference. An item with a note of its own links to it. With a doc comment, the bullet holds `item_text` of it. Without one, `facts` states: visibility, kind, return type and up to 4 users.
+`items` lists the children of a note's subject, one bullet each. It keeps every non-private item, and the private ones that `walk` names or that have a doc comment. A note with fewer than 3 such items shows up to 8 of the best ranked. When more than 20 remain, rank decides which stay: public first, then non-private, then named in the walk, then rank in the graph. The bullets then stand in source order, and the rest is counted in a last line.
+
+A bullet starts with the signature, or with the name if the signature is over 100 characters, contains a backtick or reads as a line reference. An item with a note of its own links to it. With a doc comment, the bullet holds `item_text` of it. Without one, `facts` states visibility, kind, return type and up to 4 users.
 
 ## Items
 
@@ -73,11 +75,13 @@ cargo test -p cl-wiki --lib render::tests::
 
 ## What the tests protect
 
-The inline tests cover the signature reading and the call list. A test reads the type a function returns, from Rust and other signatures. Another test does the same for C functions. A further test checks that the calls of a step come out in source order. A wrong return type would show in the facts line of an item that has no comment.
+The inline tests cover reading the return type from a signature, for Rust, C and the other supported languages, and the order and shared links of a list of calls. A wrong return type would show in the facts line of an item with no comment.
 
-The pipeline tests write whole vaults and read the module notes, so they show that a module note explains before it lists, with its walk-through and its items, in the languages the fixtures use, and that a note an agent explained keeps its agent-written sections beside these rule-made ones. They do not pin the caps on steps, calls and items, or the order of entry points. The explanation tests are about the queue, the briefs and the submit of agent text into notes of a small fixture; they do not check the walk-through or the item list.
+The render tests hold that the lookup of the functions of each note gives the same list as a pass over all symbols, and that the entry points are the ones the units declare. A walk starts from both.
 
-Left unprotected: the choice of entry points, the fallback when nothing calls in, the sharing of links between neighbours in one note, the cut at 20 items, and the signature replaced by the name when it is long, holds a backtick or reads as a line reference. A change there would pass these tests.
+The pipeline tests write whole vaults. They hold the exact walk-through of a small module, with its callers and the calls in source order. They hold the item list in source order, with whole comments and the facts line of an item that has none, the line that counts private items left out, and the cap on a long list. A walk step also shows in a module of Java and Kotlin code.
+
+Left unprotected: the cap on steps, calls and helpers, the order of entry points when several notes call, the fallback when nothing calls in, and the signature replaced by the name when it is long, holds a backtick or reads as a line reference. A change there would pass these tests.
 
 ## Gotchas
 

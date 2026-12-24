@@ -64,7 +64,6 @@ And 18 more items.
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[cl-embed]] — from `EMBED_ENV`, `EMBED_MODEL_ENV`
 - [[Server]] — from `key_env`, `url_env`
-- [[Semantic Module]] — from `the_slot_takes_another_embedder_while_the_old_one_is_in_use`
 - [[Serve Module]] — from `run`
 
 ## Tested by

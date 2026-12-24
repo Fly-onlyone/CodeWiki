@@ -4,12 +4,13 @@ tags: [moc, core, app]
 
 # Core / codelore-app / app — Map of Content
 
-> Notes for `app`: 12 concepts.
+> Notes for `app`: 13 concepts.
 
 ## Notes
 
 - [[Connect Module]] — module `codelore_app::app::connect` defining 1 items, including `Runs`.
 - [[Diagram Draw Module]] — module `codelore_app::app::diagram_draw` defining 1 items, including `diagram_block`.
+- [[Editing Module]] — module `codelore_app::app::editing` defining 1 items, including `edit_is_due`.
 - [[Find Card Module]] — module `codelore_app::app::find_card` defining 18 items, including `FindCard`, `FIND_CARD_TOP`, and `FIND_ICON_BUTTON`.
 - [[Graph View Module]] — module `codelore_app::app::graph_view` defining 1 items, including `paint_graph`.
 - [[Init Module]] — module `codelore_app::app::init` defining 1 items, including `Parts`.

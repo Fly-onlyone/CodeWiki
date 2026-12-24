@@ -39,14 +39,14 @@ Members:
 
 ## Used by
 
-- [[Manifests Module]] — from `c_unit`, `cargo`, `central_version`, `cfamily`
+- [[Manifests Module]] — from `cargo`, `central_version`, `cfamily`, `declared`
 - [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
 - [[Units]] — from `Units`, `all_rust`, `by_name`, `of_file`
 - [[cl-wiki]] — from `render_crate`, `render_type`, `unit_of_crate`
 - [[Stages Module]] — from `build_note`, `module_notes`, `owners`
 - [[Repo]] — from `module_count`, `top_modules`, `unit_of`
-- [[Suites Module]] — from `unit`, `units`
 - [[Discover Module]] — from `add_crates`, `add_group`
+- [[Plan Module]] — from `module_dir`
 
 ## Tested by
 

@@ -53,8 +53,6 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Manifests Module]] — from `a_nuget_description_comes_from_the_unpacked_package`, `reads_a_description_from_the_cargo_cache_and_node_modules`, `reads_go_requirements_from_the_go_mod_and_the_go_sum`, `reads_node_modules_of_a_workspace_package_and_of_pnpms_store`
-- [[cl-wiki]] — from `the_installed_description_of_a_package_reads_through_node_modules`
 - [[Service Module]] — from `run_update`
 
 ## Tested by

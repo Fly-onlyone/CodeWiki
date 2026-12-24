@@ -61,13 +61,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-No test calls `Comp` directly, but the tests in `crates/cl-parse/src/resolve/tests.rs` reach it through the resolver. They build barrels, chains, diamonds, cycles (also in the middle of a chain) and opaque namespaces, and require that the indexed lookup gives the same answers as a visit of every glob target. That holds `provides` and `closure` to their promise: the answer never differs from the full search. They also hold the depth limit (a chain of single globs resolves to depth six and no further), the fallback when a union has no room for its names (`TooMany` and open, where an open target is visited and nothing is stored), and the cost rules: a chain costs a little for each link and a shared target is stored once.
+No test calls `Comp` directly, but the tests in `crates/cl-parse/src/resolve/tests.rs` reach it through the resolver. They build barrels, chains, diamonds, cycles (also in the middle of a chain) and opaque namespaces, and require that the indexed lookup gives the same answers as a visit of every glob target. That holds `provides` and `closure` to their promise: the answer never differs from the full search. They also hold the depth limit (a chain of single globs resolves to depth six and no further), the fallback when a union has no room for its names (an open target is visited and nothing is stored), and the cost rules: a chain costs a little for each link and a shared target is stored once.
 
-Two tests in `crates/cl-parse/src/resolve/tests/growth.rs` count the glob targets tried: for names imported from the top of a Python package, and for C# names used from a test namespace. Both require a few for each name. The other growth tests there are about C includes and bare names and do not reach `Comp`.
+Two tests in `crates/cl-parse/src/resolve/tests/growth.rs` count the glob targets tried: for names imported from the top of a Python package, and for C# names used from a test namespace. Both require a few for each name. The other growth tests are about C includes and bare names and do not reach `Comp`.
 
 The listed `cl-wiki` tests run the whole indexer on small fixtures with no barrels of this kind, so they only run the resolver past this code.
 
-Unprotected: no test builds a chain long enough to show that the hand-written `Drop` avoids a stack overflow, and the debug-only assertion that a component without `all` has at most one link has no check.
+Unprotected: no test builds a chain long enough to show that the hand-written `Drop` avoids a stack overflow, and the debug-only assertion that a component without `all` has at most one link has no check of its own.
 
 ## Gotchas
 

@@ -55,23 +55,18 @@ Submodules: [[C Module (resolve)]], [[Comp Module]], [[Edges Module]], [[Lookup 
 
 ## Depends on
 
-- [[Resolver]] — uses `Resolver`, `new`, `resolve_abs`, `with_crates`
 - [[Language]] — uses `Language`, `is_c_family`
 - [[Model Module]] — uses `Edge`
-- [[Scan Module]] — uses `scan_repo`
 - [[Symbol]] — uses `Symbol`
-- [[SymbolKind]] — uses `SymbolKind`
-- [[ParsedFile]] — uses `ParsedFile`
-- [[UseImport]] — uses `UseImport`
 
 ## Used by
 
 - [[cl-parse]] — from `build_glob_index`, `follows`, `is_unknown`, `lookup_c`
-- [[Scan Module]] — from `a_vendored_tree_is_not_parsed_beside_the_projects_own_code`, `assert_same_edges`, `scans_a_c_project_with_header_and_source_pairs_edges`, `scans_fixture_repository`
 - [[Resolver]] — from `Resolver`, `new`, `resolve_abs`
 - [[cl-wiki]] — from `render_integration`
 - [[Comp Module]] — from `GLOB_HOPS`
 - [[Lookup Module]] — from `new`
+- [[Scan Module]] — from `assert_same_edges`
 - [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
 
@@ -98,15 +93,16 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/resolve/tests.rs` hold the glob index and the bare-name lookup, and the scan tests in `crates/cl-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cl-wiki` test files (agent docs, contracts, coverage, decisions, git intelligence, briefing, pipeline) scan fixtures too, but check the wiki and reports built on the scan, not resolver rules. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check does not count it.
+The tests in `crates/cl-parse/src/resolve/tests.rs` hold the glob index and the bare-name lookup, and the scan tests in `crates/cl-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. One scan test holds that a trait imported with `as _` gets no edge from an inferred type `_`, while the import still joins the two files.
 
-The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules, names with colons and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned in every language, C and C++ included. They also hold in place:
+The `cl-wiki` tests scan fixtures too, but check the wiki and reports built on the scan. Two of them pin resolver rules. A health test says a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge. A link test says the same for a call on an outside type with the name of a repository method.
+
+The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules, names with colons and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned. They also hold in place:
 
 - A search goes six links deep and no further, and a name the module defines beats its globs.
-- A segment with a colon, or one ambiguous path, never hides an answer.
 - With no room for names, a barrel tests each target and the answers stay the same.
 
-The tests in `crates/cl-parse/src/resolve/tests/growth.rs` and the large cases of `tests.rs` count work at growing sizes, so the cost stays near the size of the repository, not its square: barrels of 20,000 modules, umbrella headers, Python package imports, a C# test namespace that uses many namespaces, and a method name every class declares.
+The tests in `crates/cl-parse/src/resolve/tests/growth.rs` and the large cases of `tests.rs` count work at growing sizes, so the cost stays near the size of the repository, not its square.
 
 One test compares the full and indexed search on this repository; it runs only with `--ignored`.
 
@@ -117,6 +113,7 @@ Unprotected: no test names the `COMMON_*_METHODS` lists, and the work counts are
 - Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. For a listed name on an unknown receiver, only a private Rust method of the caller's own module can match; C and C++ callers get no match.
 - `TOOLCHAIN_CRATES` keeps `std`, `core`, `alloc`, `proc_macro` and `test` out of the outside-package report.
 - `MAX_REEXPORT_DEPTH` caps how far a chain of re-exports is followed, and `GLOB_HOPS` uses the same limit for globs. A longer chain is not followed, and the name stays unresolved.
+- A Rust import `as _` binds no name, so it is not stored as an import. In other languages `_` is an ordinary name.
 - The glob index must give the same answer as visiting every target. When a new import or glob form is added, `leads_anywhere` and `is_unknown` must call the target open, or the index would hide a real match.
 - A component chain is dropped without recursion on purpose, so a very long chain of barrels cannot overflow the stack.
 - `ExternalUse` names are in name order and use the language's own style: `extract::Path` for Rust, `adapters.HTTPAdapter` for Python and Java.

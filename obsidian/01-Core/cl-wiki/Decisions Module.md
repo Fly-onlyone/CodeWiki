@@ -55,7 +55,6 @@ A decision is stale when it cites a missing file, or when a cited file was last 
 
 ## Used by
 
-- [[cl-wiki]] — from `a_decision_goes_stale_when_its_code_changes_later`, `lists_decisions_from_adr_files_and_vault_notes`, `why_gathers_decisions_rationale_and_commits`
 - [[Analysis Module (api)]] — from `create_decision`, `list_decisions`, `why`
 - [[Decisions Module (commands)]] — from `decisions`, `why`
 - [[Ci Module]] — from `check`

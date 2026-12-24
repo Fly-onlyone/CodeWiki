@@ -16,13 +16,13 @@ This part of the renderer writes the notes that are about the wiki itself and no
 
 ## How it works
 
-`Dirs::new` runs once, when the render context is made. It walks every planned note a single time and fills three lookups: the notes of each folder, the map notes of the folders right below each folder, and a count of the notes (maps left out) in each folder and all folders under it. Before, every folder's map scanned all notes, which grew with folders times notes.
+`Dirs::new` runs once, when the render context is made. It walks every planned note a single time and fills three lookups: the notes of each folder, the map notes of the folders right below each folder, and a count of the notes (maps left out) in each folder and all folders under it. A pass over all notes for every folder would grow with folders times notes.
 
 `render_index` takes the notes of one folder from `Dirs`, drops maps and the home note, sorts them by lowercase title and writes one bullet each with its summary. It then lists the child folders with their counts, and ends with links to `_HOME` and the parent map. A note with no link in the registry is skipped without a message.
 
-`render_home` writes a tour sentence, then sections in a fixed order: architecture flows, the core folders of each crate or unit, integrations, patterns and operations (the first ten titles of each), and notes written by hand in folders no section reached (`hand_zone_section`). It keeps a list of reached folders so a hand-written folder is not listed twice. `reading_path` picks the first flow, the crate that most notes use, its highest-ranked type, and the build note.
+`render_home` writes a tour sentence, then sections in a fixed order: architecture flows, the core folder of each unit, integrations, patterns and operations (the first ten titles of each), and notes written by hand in folders no section reached (`hand_zone_section`). It keeps a list of reached folders so a hand-written folder is not listed twice. `reading_path` picks the first flow, the unit that most notes use, its highest-ranked type, and the build note.
 
-`render_operations` writes the build and test commands found in the build files, plus a sentence for each CI workflow.
+`render_operations` writes the sources with the role of each file, the build and test commands of the build files, one sentence that names the CI workflows, the units that build a program, and a link to the dependency flow.
 
 ## Items
 
@@ -54,11 +54,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline test checks that `Dirs` gives the same answers as a plain pass over all notes: the notes of a folder, its child maps and its count below, for every folder, the empty name and a missing folder. That keeps the speed-up honest.
+The inline test checks that `Dirs` gives the same answers as a plain pass over all notes, for every folder, the empty name and a missing folder. That keeps the speed-up honest.
 
-The pipeline tests run `generate` on fixture repositories and check the result: the home note has its architecture section and links, a second run writes nothing, and every link resolves. The operations note is checked for its npm commands in the JavaScript case. The moves tests check that after a note moves to another folder, the folder maps and the home note still link every note (the link rate stays 1.0), and that the old folder's map is not left behind. The explained-note and suite tests meet the maps only as part of a full run.
+The pipeline tests run `generate` on fixture repositories and check the result. They hold the whole text of the operations note, with the role of each build file, the order of the commands and the sentence about CI, because other tools read it. They hold that the home note has its architecture section, the summary sentence for each language and a link to each core folder, that a second run writes nothing, and that every link resolves. A test of the hand-written section holds that a folder with its own map is linked, one without lists its notes, and no folder is listed twice. After a note moves to another folder, the maps still link every note.
 
-Left unprotected: the role labels in the operations note, the order and the ten-title cut of the home zones, the hand-written zone section, and the choice of the reading path.
+Left unprotected: the order and the ten-title cut of the home zones, the cap on hand-written note names, and the choice of the reading path.
 
 ## Gotchas
 

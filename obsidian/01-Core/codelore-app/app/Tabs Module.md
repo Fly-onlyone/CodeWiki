@@ -44,7 +44,6 @@ When the focus is lost, `focus_lost` waits some frames for a field still to be d
 ## Used by
 
 - [[codelore-app]] — from `AppView`, `focus_lost`, `follow_adrift_focus`, `palette_matches`
-- [[App Module]] — from `a_focus_on_nothing_drawn_waits_for_its_field_before_the_app_takes_it`, `homes_field_takes_the_keys_also_when_it_comes_after_the_page`, `the_keys_come_back_to_the_app_once_home_is_left`
 
 ## Tested by
 

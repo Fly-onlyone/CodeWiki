@@ -34,7 +34,6 @@ Declared as `pub enum Gone`.
 ## Used by
 
 - [[Gone Module]] — from `Hand`, `Verdict`
-- [[cl-wiki]] — from `kept_gone`
 - [[Generate Module]] — from `KeptGone`
 - [[Sync Module]] — from `choose_leaving`
 - [[Health Module]] — from `gone_detail`
@@ -60,20 +59,21 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests save a note that is gone and load it back, and load an older line written before the field existed. So a kept note keeps its reason across saves, and a manifest from an older version still opens.
+Inline tests save a note that is gone and load it back, and load an older line written before the field existed. So a kept note keeps its reason across saves, and an older manifest still opens.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/moves_and_gone.rs` drive the values through a real sync, with git where it matters:
+The pipeline tests drive the values through a real sync, with git where it matters:
 
 - A note nobody wrote in goes with its subject at once.
-- Without git, written work stays as `Unsaved` and nothing is deleted.
+- Without git, written work stays as `Unsaved`.
 - Written work waits as `Uncommitted` until the deletion is committed, and returns to normal when the file comes back.
-- Once the deletion is committed, a hand-edited note goes. An explained note is never deleted by a sync: it waits as `Pending` in one retire proposal, and approving it deletes the note and its pictures.
-- A note edited after the last commit stays as `Unsaved`, and becomes `Pending` once committed.
-- When a type moves between crates, its explanation moves with it. When the move has two possible ends, the old note is kept as `Unsaved` and nothing is carried.
+- Once the deletion is committed, a hand-edited note goes. An explained note waits as `Pending` in one retire proposal, and approving it deletes the note and its pictures.
+- A note edited after the last commit stays as `Unsaved`.
+- A type's explanation moves with it between crates. With two possible ends the old note is kept as `Unsaved`, unless git names the end. A module note whose file stays does not move to a new module of the same name.
+- Rejecting a retire proposal, or leaving a note out of an approval, makes it `History`, and it is not proposed again.
 
-The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted as a note of the wiki, is read as gone, and gives one drift finding. The explanation tests do not set or check `Gone`; they reach it only through the entries they load and save.
+The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted as a note of the wiki and is read as gone. The explanation tests do not set or check `Gone`.
 
-Unprotected: that each value is shown the same way everywhere, and `History` after a rejected retire proposal, which no test here sets directly. A fifth value would load and save fine and fall into no branch of the tests until someone adds one.
+Unprotected: that each value is shown the same way everywhere. A new value would fall into no branch of the tests until someone adds one.
 
 ## Gotchas
 

@@ -60,17 +60,17 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The four inline tests feed small sets of file paths and build-file texts to `PythonRoots` and check the module name each Python file gets.
+The inline tests feed small sets of file paths and build-file texts to `PythonRoots` and check the module name each Python file gets.
 
 They hold in place:
 
 - A `src` folder under a build file is a root even with no `__init__.py`, and files beside `src` are named from the project folder.
-- Each supported form gives the right root: setuptools `where` and `package-dir` (with a prefixed root such as `shop = "lib/impl"`), Poetry `packages` with `from`, Hatch wheel `packages`, `setup.cfg` `package_dir` and `[options.packages.find]`, and a literal `package_dir` in `setup.py`.
+- Each of these forms gives the right root: setuptools `where` and `package-dir` (with a prefixed root such as `shop = "lib/impl"`), Poetry `packages` with `from`, Hatch wheel `packages`, `setup.cfg` `package_dir` and `[options.packages.find]`, and a literal `package_dir` in `setup.py`.
 - A `setup.py` whose path is computed in code is not followed, and the file falls back to the folder-based name.
 - With no build file, the older rule stands, and a folder with an `__init__.py` below a project folder starts the name.
 - `in_package` tells a regular package from a namespace folder.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` go further through a whole scan: a Python `src` layout without init files is one unit whose imports resolve, and an explained module survives the change of its module path when a build file appears. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` use a `src` layout with `uv.lock` and a project below the root with `poetry.lock`. The health and test file tests scan fixtures without Python, and the C, C++, C# and Go test map files do not touch this module.
+The pipeline tests go further through a whole scan. In `crates/cl-wiki/tests/pipeline/js_python_units.rs`, a Python `src` layout without init files is one unit whose imports resolve, and an explained module survives the change of its module path when a build file appears. `crates/cl-wiki/tests/pipeline/languages_a.rs` scans a package with a `pyproject.toml` and a mixed Rust and Python repository. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` use a `src` layout with `uv.lock` and a project below the root with `poetry.lock`. The health, link and test-file tests scan fixtures without Python, and the C, C++, C# and Go test-map files do not touch this module.
 
 Left unprotected: `project_name` has no direct test that I found. An invalid `pyproject.toml` that must give no roots, a path that climbs out of the repository, PDM and maturin settings, `sources` of Hatch, and unusual `setup.cfg` spacing are not checked.
 

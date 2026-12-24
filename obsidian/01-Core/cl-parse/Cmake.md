@@ -40,8 +40,8 @@ Members:
 
 ## Used by
 
-- [[Cmake Module]] — from `Reader`, `follows_subdirectories_and_globs`, `read`, `read_cmake`
 - [[Discover Module]] — from `Ctx`, `group_files`, `new`
+- [[Cmake Module]] — from `Reader`, `read_cmake`
 - [[CPlan]] — from `CPlan`, `cmake`
 - [[Cfamily Module]] — from `declared_libraries`
 - [[Testmap Module]] — from `Env`
@@ -66,10 +66,10 @@ cargo test -p cl-wiki --test testmap
 No test builds a `Cmake` by hand. Its methods are reached through `read_cmake`, in the inline tests of [[Cmake Module]]:
 
 - `include_dirs` is checked once: an executable that links a library gets that library's include directories. The folder-wide `include_directories` call is checked only as the stored `dir_includes` field, not through `include_dirs`.
-- `target_of` is checked for a header with no listing (it falls to the target of its folder, also from a deeper folder), and for a file in a folder with no target, which gives `None`.
+- `target_of` is checked for a header beside a listed source (it pairs with that source's target), for a header deeper in a target's folder (it falls to that target), and for a file in a folder with no target, which gives `None`.
 - The fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
 
-Of the wiki tests, only the C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` (fixture in `crates/cl-wiki/tests/testmap.rs`) hold a `CMakeLists.txt`. They check the results that depend on the target lookup: which test file a source change reaches through its header, and the commands built from each target. They do not call the `Cmake` methods themselves. The C#, Go, JVM, Python and JavaScript test-map tests, the test-file tests and the explained-note tests use no CMake file.
+Wiki tests with a `CMakeLists.txt` check results that depend on the targets. The C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` check which test file a source change reaches through its header, and the commands built from each target. The C and C++ vault tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` check the projects the targets become. Neither calls the `Cmake` methods itself. The other wiki tests use no CMake file.
 
 Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the rule that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
 

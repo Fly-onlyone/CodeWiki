@@ -36,8 +36,6 @@ Members:
 
 ## Used by
 
-- [[cl-server]] — from `config`, `host`
-- [[Api Module]] — from `fixture`
 - [[Serve Module]] — from `run`
 - [[ServerConfig]] — from `ServerConfig`
 

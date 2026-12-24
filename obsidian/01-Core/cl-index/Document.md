@@ -30,7 +30,7 @@ Declared as `pub struct Document`.
 
 ## Used by
 
-- [[Semantic Module]] — from `corpus`, `crowded`, `doc`, `embed_documents`
+- [[Semantic Module]] — from `embed_documents`, `embed_documents_with`, `embed_one`, `embed_within`
 - [[cl-index]] — from `documents`, `replace_document`, `replace_documents`
 - [[Service Module]] — from `index_notes`, `note_document`, `reindex`
 - [[Run]] — from `plan`

@@ -47,10 +47,6 @@ Defined at the crate root:
 - `pub fn start(target: &str, args: &[OsString]) -> i32` — start the desktop app `target` beside this one with `args` and leave it running (`app_command`): status 0 once it started. It runs at normal priority, named, whatever this program's priority.
 - `pub fn args() -> Vec<OsString>` — the arguments this program was given, without its own name.
 
-## Depends on
-
-- [[Stage Module]] — uses `program_version`
-
 ## Used by
 
 - [[Codewiki Module]] — from `main`

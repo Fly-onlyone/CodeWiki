@@ -63,9 +63,11 @@ The inline tests hold the privacy promise of a report:
 - `paths` replaces absolute Windows paths with the placeholder: drive paths with either slash, shares, the verbatim prefix, quoted and escaped paths, paths in brackets or tuples, and a folder name with a space inside it. Sentence punctuation after a path stays outside it.
 - A file name with spaces, such as a note title, does not leak its tail. A path with no extension in reach ends at the space.
 - Text that only looks like a path is returned untouched and uncopied: URLs, clock times, ratios, a lone backslash, empty text. Text around a path in other scripts keeps its characters.
-- `event` drops the host name, the user, and the request's query, cookies, body, headers and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names and their debug files to file names, and tags the program.
+- `event` drops the host name, the user, and the request's query, cookies, body and headers, and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names and their debug files to file names, and tags the program.
 - The source file of a log record keeps only its name, while other fields of that context are scrubbed and numbers stay.
 - `breadcrumb` loses its paths.
+
+The settings page tests of the desktop app run no scrubbing code. They check what the user is told and offered: error reports are off until turned on, the page promises that a report never holds a file path, note text, a search query or a key, and the switch cannot be used when the build or the environment decides.
 
 Unprotected: Unix-style paths (the module does not handle them, and no test says so), the limits of the look-ahead, the culprit field, the request environment, and anything a log message holds that is not a path, such as a secret.
 

@@ -70,7 +70,6 @@ Members:
 - [[Submit Module]] — from `faults`
 - [[Generate Module]] — from `Links`
 - [[Gone Module]] — from `dangling`
-- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 
 ## Tested by
 

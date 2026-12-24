@@ -16,9 +16,9 @@ Holds everything needed to write the rule-made part of every planned note: the r
 
 ## How it works
 
-`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (from owner to owner, with symbol names) and `used_by` (the reverse). A Go test does not count as a user of the code it tests. It also works out which tests reach each module, type and crate note, groups the planned notes by folder once (`Dirs`, so each folder's map does not scan every note), and calls `summary` for every planned note and stores the results.
+`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (with symbol names) and `used_by` (the reverse). It leaves out an edge that rests on an equal method name alone (`Joined` in [[Analyze Module]]) and an edge that starts in test code, since a test is no user of the code it tests. It also works out which tests reach each module, type and crate note, groups the planned notes by folder once (`Dirs`), and stores the `summary` of every planned note.
 
-Some tables are built only when first asked and then reused, because a pass for each note would grow with notes times symbols. `functions_of` groups the functions and methods outside test code by the note that owns them; the walk of each note reads it. `entry_points` and the table of notes that cover each source file work the same way.
+Some tables are built only when first asked and then reused, because a pass for each note would grow with notes times symbols. `functions_of` groups the functions and methods outside test code by the note that owns them. `entry_points` and the table of notes that cover each source file work the same way.
 
 `link` turns a note id into a wikilink. It returns `None` unless the note is planned in this run (or adopted). The registry may still hold notes from older runs that are about to be deleted, and linking to those would leave dead links.
 
@@ -60,7 +60,6 @@ And 1 more private item with no comment.
 - [[Explain Module]] — from `callers_sentence`, `facts`, `items`, `text`
 - [[Generate Module]] — from `Pass`, `generate_with`
 - [[Sync Module]] — from `render_drafts`
-- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 
 ## Tested by
 

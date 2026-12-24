@@ -27,9 +27,9 @@ History tells which files are risky to touch. This module mines `git log` for ch
 
 `hotspots` scores each file as commits times the log of its line count, scaled so the top file is 100.
 
-`dependents_by_file` builds reverse dependencies between files. It takes plain slices of symbols and edges, so it works on a fresh scan as well as on the index. Import edges link files directly; call, reference and implement edges link the files of their two symbols. Where two symbols share a qualified name, the first stands. `blast_radius` walks the result breadth first: direct dependents, then those reached through more hops.
+`dependents_by_file` builds reverse dependencies between files from plain slices of symbols and edges, so it works on a fresh scan or the index. Import edges link files directly; call, reference and implement edges link the files of their two symbols. Where two symbols share a qualified name, the first stands. `blast_radius` walks the result breadth first.
 
-`file_risk` adds points to a 0 to 100 score: up to 40 for reach, up to 35 for churn against the busiest file, 15 for a single author with at least 5 commits, 10 for a partner with strength 0.6 or more. Levels: low to 34, medium to 64, high above. `change_risk` takes the riskiest file, adds a breadth term and up to 15 points for partners missing from the change.
+`file_risk` adds points to a 0 to 100 score: up to 40 for reach, up to 35 for churn against the busiest file, 15 for a single author with at least 5 commits, 10 for a partner with strength 0.6 or more. Levels: low to 34, medium to 64, high above. `change_risk` takes the riskiest file, adds a breadth term and up to 15 points for partners missing from the change. `working_tree_changes` lists changed and untracked files with `git status`.
 
 ## Items
 
@@ -67,7 +67,6 @@ And 8 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `blast_radius_follows_dependents`, `change_risk_flags_forgotten_partners_and_reads_the_working_tree`, `file_risk_explains_itself`, `mines_history_and_ranks_hotspots`
 - [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `file_risk`, `history`
 - [[Workspace Module (cl-server)]] — from `WorkspaceRepo`, `summarize`
 - [[Decisions Module]] — from `build`, `list`
@@ -75,6 +74,7 @@ And 8 more items.
 - [[Agentdocs Module]] — from `render`
 - [[Coverage Module]] — from `report`
 - [[Refactor Module]] — from `load`
+- [[Service Module]] — from `reindex`
 
 ## Tested by
 
@@ -94,15 +94,17 @@ The inline tests pin the parsing and the arithmetic with hand-made data: the num
 
 The tests in `crates/cl-wiki/tests/gitintel.rs` build a real git repository with several authors and commits, then check the promises a user sees: history is mined and hotspots are ranked, the blast radius follows dependents, a file's risk explains itself, a change's risk flags partners the change forgot and reads the working tree, and everything works, with empty history, when there is no git.
 
+One test in `crates/cl-wiki/tests/git.rs` holds that `working_tree_changes` never writes the git index, even when git has something to refresh. It only calls it on an unchanged tree, so it checks no listing.
+
 Left unprotected: the exact weights of the risk score are tested only through a few fixtures, so a small shift in them may go unnoticed. No test checks the cap of 3000 commits, and none aims at the rule that two symbols with one qualified name keep the first.
 
 ## Gotchas
 
 - Only the last 3000 commits are read, so old history does not count.
 - Outside a git repository `mine` returns empty data, and every file then reads as having no history.
-- `working_tree_changes` includes untracked files and reads the new name of a rename.
-- Missing partners need strength 0.5 or more, a stricter test than the 0.6 used for the score.
-- `dependents_by_file` is not tied to the index any more: pass it the symbols and edges you want. A file that depends on itself is not counted.
+- `working_tree_changes` includes untracked files and reads the new name of a rename. It must keep `--no-optional-locks`: a `git status` that takes the lock of the index makes a commit made at that moment fail.
+- Missing partners need strength 0.5 or more, a looser test than the 0.6 used for the score.
+- `dependents_by_file` is not tied to the index: pass it the symbols and edges you want. A file that depends on itself is not counted.
 
 ## See also
 

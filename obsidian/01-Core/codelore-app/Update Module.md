@@ -51,7 +51,7 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[codelore-app]] — from `AppView`, `check_for_update`, `install_update`, `open_main_window`
-- [[Settings Pages Module]] — from `Fixture`, `Model`, `updates`, `updates_with`
+- [[Settings Pages Module]] — from `Model`, `updates`
 
 ## Tested by
 

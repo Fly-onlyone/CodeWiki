@@ -50,7 +50,6 @@ Three files are written under the metadata folder (`VaultMeta::dir` picks `.code
 
 ## Used by
 
-- [[cl-wiki]] — from `a_brief_says_which_sections_are_the_agents`, `a_code_change_refreshes_the_facts_and_keeps_the_explanation`, `a_note_an_older_sync_carried_takes_its_new_folders_name`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`
 - [[Proposal Module]] — from `Offer`, `Proposal`, `approve_by`, `create_as`
 - [[VaultMeta]] — from `VaultMeta`, `load`, `refuse_if_unreadable`, `save`
 - [[Explanations Module]] — from `brief`, `record`, `untouched`
@@ -58,6 +57,7 @@ Three files are written under the metadata folder (`VaultMeta::dir` picks `.code
 - [[Moves Module]] — from `carry_moves`, `rename`
 - [[Sync Module]] — from `choose_leaving`, `judge_hand_notes`
 - [[Gone Module]] — from `after_removal`, `retire`
+- [[cl-wiki]] — from `apply_action`
 
 ## Tested by
 
@@ -84,9 +84,9 @@ A new vault gets the `.codelore` folder. An old vault with `.codewiki` is read a
 
 A line of an unknown kind is left out and listed with its line number. Loading for change is refused, the file stays untouched, and the message quotes nothing of the parser. A line that is not JSON still fails the load. On Windows a save goes through while another program maps all three files, and leaves no draft behind.
 
-The wiki and server tests reach this module through its users. They run whole syncs, submits and briefs and read the manifest back. One makes the save of the record fail and expects the note and its pictures to be put back. The API tests check that a line from a newer version does not hide the other notes.
+The wiki and server tests reach this module through its users. They run whole syncs, submits and briefs and read the manifest back. A sync does not propose an input again once it is in `rejected_inputs`, and `test_sources` follows the test files a note lists. One submit test makes the save of the record fail and expects the note and its pictures to be put back. The API tests check that a line from a newer version does not hide the other notes.
 
-Unprotected: the content of `registry.json` on its own, `rejected_inputs` and `test_sources` on their own, a failure on the rename of the second or third file, the "and N more" count, and another schema number.
+Unprotected: the content of `registry.json` on its own, a failure on the rename of the second or third file, the "and N more" count, and another schema number.
 
 ## Gotchas
 

@@ -42,7 +42,6 @@ And 3 more private items with no comment.
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
 - [[Ident Module]] — uses `sanitize`
-- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
@@ -71,18 +70,18 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The nine tests in `crates/cl-parse/src/kotlin/tests.rs` call `parse_kotlin` on one large sample and a few short sources. They hold these promises:
+The tests in `crates/cl-parse/src/kotlin/tests.rs` call `parse_kotlin` on one large sample and a few short sources. They hold these promises:
 
-- Declarations get the right kind, visibility, signature, doc and attributes: classes, a data class, interfaces, enums with entries, objects, type aliases, annotation classes, functions, methods and secondary constructors. `internal` and `protected` are crate-visible, `private` is private. A `fun interface` with a body is an interface and the file stays whole, which is the case `blank_fun_interfaces` exists for. A companion object is no symbol, and a property of a class, a constructor `val` included, gives none.
+- Declarations get the right kind, visibility, signature, doc and attributes. `internal` and `protected` are crate-visible, `private` is private. A `fun interface` with a body is an interface and the file stays whole, which is the case `blank_fun_interfaces` exists for. A companion object is no symbol, and a property of a class, a constructor `val` included, gives none.
 - Extension functions carry `EXTENSION_ATTR`.
 - Imports are recorded as written: glob, alias, and a `Companion` segment dropped from the path.
-- Calls: bare names, `this.` calls with their class, alias calls, trailing lambdas, constructions, and generic calls the grammar reads as comparisons. A call knows its byte offset and comes out in source order. Inheritance edges and type references are checked too.
+- Calls: bare names, `this.` calls with their class, alias calls, trailing lambdas, constructions, and generic calls the grammar reads as comparisons. A call knows its byte offset. Inheritance edges and type references are checked too.
 - A signature is one line, even for a parameter list written one to a line.
 - A file with no `package` is named after its directory; a declared package wins over the folder.
 - Tests are found by annotation and by a class that extends a Kotest spec style.
 - A `.kts` script is parsed, and error nodes keep their parts.
 
-The `cl-wiki` tests reach this code only through scans. The JVM fixture of `crates/cl-wiki/tests/testmap.rs` mixes Kotlin and Java and checks that tests link to the code they cover. The health, briefing, pipeline, explanation and `js_py.rs` tests check nothing about Kotlin facts.
+In `cl-wiki`, `crates/cl-wiki/tests/pipeline/languages_a.rs` scans a Kotlin Gradle module and a module of Java and Kotlin, and reads the notes: one package is one note, a call from a Java class to a Kotlin object is followed, a test file gets no note, and `kotlinx` is a library, not the platform. The JVM fixture of `crates/cl-wiki/tests/testmap.rs` checks that tests link to the code they cover. The health, briefing, test-file, link, explanation and `js_py.rs` tests hold no Kotlin file.
 
 Left unprotected: destructuring declarations, `object` expressions and the other grammar limits beyond `fun interface`. A grammar update could change node kinds in a corner the sample does not hold without any test noticing.
 

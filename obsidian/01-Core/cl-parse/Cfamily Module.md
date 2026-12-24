@@ -57,10 +57,10 @@ And 16 more items.
 
 ## Depends on
 
-- [[C Module]] — uses `CInput`, `DECLARATION_ATTR`, `ENTRY_NAMES`, `IMPL_ATTR`
+- [[C Module]] — uses `DECLARATION_ATTR`, `ENTRY_NAMES`, `IMPL_ATTR`, `OUTLINE_ATTR`
 - [[Cdeps Module]] — uses `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`, `parse_vcpkg`
-- [[CPlan]] — uses `CPlan`, `build`, `find`
 - [[SymbolKind]] — uses `SymbolKind`, `is_type`
+- [[CPlan]] — uses `CPlan`, `find`
 - [[Ident Module]] — uses `sanitize`
 - [[Symbol]] — uses `Symbol`
 - [[Cmake]] — uses `Cmake`
@@ -93,11 +93,13 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests of this file (in `crates/cl-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. See [[CPlan]] for those promises.
+The inline tests (in `crates/cl-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. See [[CPlan]] for those promises.
 
 They also hold the include reach of `merge`. `within_three` must answer exactly as a plain walk of three levels does, over chains, cycles, a hub and modules that include nothing. A definition behind an umbrella header, with hundreds of headers and sources, must join the declaration of its own header with the defining source listed, and the number of includes followed must stay a small multiple of the number of sources.
 
-The rest of `merge` is held only by end to end tests in `cl-wiki`, which scan small C and C++ repositories: `crates/cl-wiki/tests/pipeline/languages_b.rs` reads the written notes, and `crates/cl-wiki/tests/testmap/c_cpp.rs` checks the test map, where tests are named by their framework, found through a header, and given a CTest or executable command. The health, briefing, test-file, note-explaining and Python and JavaScript tests use other fixtures and reach `merge` only through the dependency graph.
+End to end tests in `cl-wiki` hold more of the result. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a C project and a C++ project and reads the notes: a header and its source are one module with the source named as implementation, a typedef'd struct is one type, a class declared in a header and defined in a source is one type with the methods of both, and the standard library is no integration. `crates/cl-wiki/tests/testmap/c_cpp.rs` checks that a source is reached through its header.
+
+The health, briefing, test-file, link, note-explaining and Python and JavaScript tests use no C or C++ file. `crates/cl-wiki/tests/pipeline/links.rs` checks links between notes of Rust crates only, so it holds nothing about this module.
 
 Left unprotected: the lowering of visibility for macros and statics, the rewrite of calls to renamed symbols, and the fold of a definition into a header of another module when two headers declare the name. A bug there changes notes without any test noticing.
 

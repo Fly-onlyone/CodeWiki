@@ -61,9 +61,9 @@ And 10 more items.
 - [[codelore-app]] — from `keep_agents_out`, `let_agents_in`, `main`, `reload_agent_projects`
 - [[cl-client]] — from `check_remote`, `forget_remote`, `replace`, `save_remote`
 - [[Service Module]] — from `open_existing_index_in`, `open_index`, `open_index_in`, `run_update`
-- [[codelore]] — from `a_started_program_moves_only_the_folders_of_its_own_roots`, `main`, `seed`, `sentry_test`
 - [[codelore-mcp]] — from `close_project`, `main`, `open_project`
 - [[Repos Module]] — from `add`, `find`, `main_of`
+- [[codelore]] — from `main`, `sentry_test`
 - [[Logs Module]] — from `dir`, `dir_in`
 - [[Proposal Review Module]] — from `load`, `save`
 

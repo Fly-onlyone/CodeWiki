@@ -62,7 +62,6 @@ And 9 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `a_link_by_folder_path_opens_its_note`, `a_listed_note_whose_file_is_gone_is_not_found`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`
 - [[Notes Module (api)]] — from `list_notes`, `read_note`, `repo_overview`, `repo_status`
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `symbol_detail`
 - [[Explanations Module]] — from `brief`, `row`
@@ -86,11 +85,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests hold two small rules: unsafe vault paths are refused (empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`), and an agent gets a note without its rule-made walk-through while a whole view keeps it. A flow note stays whole, and a `How it works` that an agent wrote stays in.
+The inline tests hold two small rules: unsafe vault paths are refused (empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`), and an agent gets a Concept note without its rule-made walk-through, up to the next real heading. A flow note stays whole, and a `How it works` that an agent wrote stays in.
 
-The pipeline tests pin the reading of notes in a generated vault: a note opens by vault path, with or without `.md`, and by bare name; an unknown path is an error; a link by folder path opens its note; and a listed note whose file is gone gives a not-found error. The submit tests read a note through `read_note` after an agent wrote it: it is `Explained`, names who explained it, and returns its pictures with the sections they stand in, while a note nobody wrote is `Waiting` with no pictures; once a source changes the note reads `Behind`. The briefing tests run `status` on a fixture: they check that the count of live notes matches the vault, that a note waiting to be retired is not counted as a note of the wiki, and that the same note reads as gone with its reason.
+The pipeline tests pin the reading of notes in a generated vault: a note opens by vault path and by bare name; a link by folder path without `.md` opens its map note; a path to no note is an error; and a note that is still listed but whose file is gone gives a not-found error that names the file. The submit tests read a note through `read_note` after an agent wrote it: it is `Explained`, names who explained it, and returns its pictures with the sections they stand in, while a note nobody wrote is `Waiting` with no pictures; once a source changes the note reads `Behind`. The briefing tests run `status` on a fixture: they check that the count of live notes matches the vault, that a note waiting to be retired is not counted as a note of the wiki, and that the same note reads as gone with its reason.
 
-Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result for an unknown path, and `answer` with its fixed hint text. The server tests may call them through the API, but no test in this crate pins their results.
+Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result, and `answer` with its fixed hint text. No test in this crate pins their results.
 
 ## Gotchas
 

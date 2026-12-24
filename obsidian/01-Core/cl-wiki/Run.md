@@ -48,7 +48,7 @@ Members:
 
 ## Used by
 
-- [[Semantic Module]] — from `a_run_refuses_vectors_that_do_not_match_its_batch`, `an_update_with_the_same_embedder_keeps_the_search_working_meanwhile`, `embed_documents_with`, `set_inline_budget`
+- [[Semantic Module]] — from `embed_documents_with`, `set_inline_budget`
 - [[Embed Job Module]] — from `embed_repo`
 
 ## Tested by

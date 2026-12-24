@@ -55,14 +55,14 @@ And 27 more items.
 
 ## Depends on
 
-- [[Server]] — uses `Server`, `address`, `default_url`, `id`
+- [[Server]] — uses `Server`, `address`, `default_url`, `label`
 - [[Error]] — uses `Error`, `external`, `invalid`
 - [[OpenAiEmbedder]] — uses `OpenAiEmbedder`, `new`, `post`
 - [[Settings Module (cl-core)]] — uses `EMBED_MODEL`, `EMBED_PROVIDER`
 - [[List Module (cl-embed)]] — uses `Listed`, `list_models`
-- [[LocalEmbedder]] — uses `default`, `embed_one`
 - [[Env Module]] — uses `named_with`
 - [[Error Module]] — uses `Result`
+- [[Prefix Module]] — uses `Rule`
 
 ## Used by
 

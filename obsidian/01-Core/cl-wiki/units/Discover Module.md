@@ -68,9 +68,9 @@ cargo test -p cl-wiki --test pipeline
 
 The tests inline in `crates/cl-wiki/src/units/tests.rs` run `discover` on small repositories in a temporary folder. They hold that each C# project, Go module, Gradle module and CMake target is a unit with its build files, lock file, entry points and dependencies. Files without a build file are grouped by namespace or folder. A header sits with its source, and a vendored tree gets no unit.
 
-The pipeline tests run discovery through full syncs. In `crates/cl-wiki/tests/pipeline/js_python_units.rs` a React project resolves its `tsconfig` aliases and is named by its `package.json`, a pnpm workspace has a unit for each package, a Python source layout without init files is one unit, and notes follow their unit when its name or module path changes. The moved-note tests in `crates/cl-wiki/tests/pipeline/moves_and_gone.rs` check that notes follow a type into a new crate and take the new name of a renamed package. The retire tests check that a repository without code gets a home note that names no crates.
+The pipeline tests run discovery through full syncs. A React project resolves its `tsconfig` aliases and is named by its `package.json`, a pnpm workspace has a unit for each package, a Python source layout without init files is one unit, and notes follow their unit when its name or module path changes. The moved-note tests check that notes follow a type into a new crate and take the new name of a renamed package. A retire test checks that a repository without code gets a home note that names no crates and no packages.
 
-The briefing, explanation and explained-note tests only build small fixtures on top of discovery and assert nothing about units.
+The briefing and explanation tests only build small fixtures on top of discovery and assert nothing about units.
 
 Unprotected: I found no case where `unique_name` has to add a family suffix or a number because two units share a name.
 
@@ -78,7 +78,7 @@ Unprotected: I found no case where `unique_name` has to add a family suffix or a
 
 - A group that holds only configuration files and test suites makes no unit. A C# test project is still a project, and a C group of tests only lists its files as test code.
 - The key of the repository's own unit is `root-` plus the family suffix, so it survives a rename of the checkout folder.
-- Go sums are kept apart from the C# lock file handling.
+- A Go module's `go.sum` is its lock file, kept apart from the files a note describes, as the C# lock file is.
 - Build files are read as text, never executed.
 - A lone `main` in Java, C#, Go or C counts as the unit's declared entry; a lone Python script does not.
 - A Kotlin module takes the nearest Gradle version catalog in place of a lock file; a module of Java alone has none.

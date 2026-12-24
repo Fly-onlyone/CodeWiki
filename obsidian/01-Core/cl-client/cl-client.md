@@ -64,25 +64,25 @@ And 16 more items.
 
 ## Depends on
 
-- [[Backend]] — uses `answers`, `ask_shutdown`, `connect`, `decide_proposals`
 - [[Local Module]] — uses `ASK_TIMEOUT`, `Presence`, `Probe`, `Process`
+- [[Backend]] — uses `ask_shutdown`, `is_remote`, `named`, `new`
 - [[Remote Module]] — uses `Remote`, `forget_in`, `normalized`, `save_in`
 - [[Starts]] — uses `Starts`, `child_alive`, `end_child`, `notice_published`
-- [[cl-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VERSION`
-- [[Logs Module]] — uses `current_level`, `init`, `path`
 - [[Backend Lock Module]] — uses `held`, `holder`
+- [[cl-core]] — uses `VERSION`
 - [[Env Module]] — uses `var_with`
+- [[Logs Module]] — uses `path`
 
 ## Used by
 
-- [[Local Module]] — from `a_backend_still_starting_holds_up_a_start_however_long_it_takes`, `a_backend_that_ends_unanswered_while_waited_for_is_replaced_once`, `a_backend_that_finds_the_lock_held_hands_over_to_the_holder`, `a_backend_that_listened_and_is_silent_now_is_waited_for_until_it_ends`
 - [[Backend]] — from `Backend`, `answers`, `ask_shutdown`, `busy_after`
 - [[codelore-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
 - [[codelore-mcp]] — from `decide_proposal`, `get_architecture`, `get_blast_radius`, `get_context`
-- [[Review Module]] — from `a_decided_retire_proposal_is_told_in_its_own_words`, `an_approval_names_the_notes_it_wrote`, `decided_notices`, `failed`
+- [[Local Module]] — from `backend_file`, `spawn_backend`, `stop_on_quit_in`
 - [[Tool Use Module]] — from `backend_skipped`, `backend_worker`
-- [[Settings Pages Module]] — from `Fixture`, `Model`
+- [[Review Module]] — from `decided_notices`, `written`
 - [[Markdown Module]] — from `encode`
+- [[Review View Module]] — from `decide`
 
 ## Tested by
 

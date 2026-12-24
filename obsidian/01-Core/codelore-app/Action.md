@@ -46,11 +46,11 @@ Declared as `pub enum Action`.
 - [[Doc View Module]] — from `LinkedLine`, `OnAction`, `choices_row`, `draw_setting`
 - [[Doc Module]] — from `Aside`, `Choice`, `Press`, `Row`
 - [[codelore-app]] — from `run_action`, `run_action_with`, `run_agent_settings_action`, `run_settings_action`
-- [[Settings Pages Module]] — from `Alert`, `review_step`, `set`, `the_appearance_page_offers_every_zoom_level`
-- [[Live Module]] — from `HitTarget`, `aside_of`, `the_waiting_page_lists_the_notes_in_the_backends_order`
 - [[Toasts Module]] — from `Notice`, `route`
 - [[Doc]] — from `actions`, `of_line`
 - [[Controls Module]] — from `secret_control`
+- [[Live Module]] — from `HitTarget`
+- [[Settings Pages Module]] — from `review_step`
 
 ## Tested by
 
@@ -73,9 +73,13 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests in this file read pages through `Doc::actions`. They hold in place that the actions of a page come out in page order, with the actions of a row's aside buttons after the row's own action, in the order the buttons were added. They also check that a link to a symbol carries the symbol action with the full name, and that actions inside a card are found.
+The tests in this file read pages through `Doc::actions`. They hold that actions come out in page order, with the actions of a row's aside buttons after the row's own, in the order the buttons were added, and that a link to a symbol carries the symbol action with the full name.
 
-What they leave open: no test runs an action. `run_action` and `run_settings_action` are not reached from here, so a variant that is handled wrongly, or not at all, fails no test. The rule that a locked or disabled control offers no action, and the meaning of `SetSetting` without a value, are checked only in the tests of the pages that build them.
+The page tests hold which actions a page offers. Home offers to open a project, to keep agents out or let them in, and to remove it, and offers no switch for a folder kept by an entry above it or inside it. The offline, file, symbol and search pages offer the right way back or forward. The settings pages give every switch the state its click asks for, and a locked control or a backend on another machine offers nothing to change. A select whose choice goes to the backend never takes typing. `review_step` saves Ask and Auto at once, only arms Approve everything, and saves it only after its warning.
+
+Row identity in the drawing code follows what a row does: two rows with `OpenRepo` keep their keys when one is removed.
+
+Left open: no test here runs an action in the app. `run_action` and `run_settings_action` are not reached, so a variant handled wrongly, or not at all, fails no test.
 
 ## Gotchas
 

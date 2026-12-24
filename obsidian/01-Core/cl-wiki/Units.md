@@ -41,14 +41,14 @@ Members:
 
 ## Used by
 
-- [[Units Module]] — from `a_csharp_project_is_a_unit`, `a_gradle_module_of_java_and_kotlin_is_one_unit`, `a_project_that_names_no_reference_depends_on_what_it_imports`, `a_unit_may_hold_both_c_and_cpp`
 - [[cl-wiki]] — from `c_deps`, `import_deps`, `js_deps`, `link_units`
-- [[Suites Module]] — from `direct_units`, `engine`, `suites`, `unit_of_file`
+- [[Suites Module]] — from `direct_units`, `suites`, `unit_of_file`, `unit_of_test`
 - [[Workflows Module]] — from `job_facts`, `targets`, `unit_at_dir`, `unit_named`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
 - [[Stages Module]] — from `crate_flow_note`, `owners`, `type_notes`
 - [[Discover Module]] — from `Build`, `add_crates`, `discover`
 - [[Commands Module]] — from `c_commands`, `go_commands`
+- [[Manifests Module]] — from `declared`, `describe`
 
 ## Tested by
 
@@ -69,7 +69,7 @@ cargo test -p cl-wiki --test pipeline
 
 `Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
 
-The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. In `crates/cl-wiki/tests/pipeline/js_python_units.rs` it checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The move tests check that a type moved to another crate gets its note under that crate, which depends on the crate lookup. The Rust fixtures of the other pipeline files and the retire tests use the lookups only by placing symbols into crates; they assert on the notes that come out.
+The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. In `crates/cl-wiki/tests/pipeline/js_python_units.rs` it checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The move tests check that a type moved to another crate gets its note under that crate, which depends on the crate lookup. The other pipeline files and the retire tests use the lookups only by placing symbols into crates; they assert on the notes that come out.
 
 The briefing and explanation suites do not test the lookups. They reach this code only because they build a wiki first.
 

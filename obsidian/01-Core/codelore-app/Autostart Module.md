@@ -77,11 +77,13 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests hold in place these promises. The command written is the quoted path of the installed program, with `--tray`, even when the folder holds a space. A value counts as this installation's setting only when it starts this installation's program with the tray flag: case and outer spaces do not matter, but another copy, the program without the flag, an empty value or no value all count as off. CodeWiki's value counts only for its own program name and this installation. The setting is one registry value that can be written, read back and removed, and removing what is absent is no error. The move of CodeWiki's value happens once, keeps the setting on or off, and leaves another copy's value alone. Turning the setting on or off also drops CodeWiki's value.
+The inline tests hold these promises. The command written is the quoted path of the installed program, with `--tray`, even when the folder holds a space. A value counts as this installation's setting only when it starts this installation's program with the tray flag: case and outer spaces do not matter, but another copy, the program without the flag, an empty value or no value all count as off. CodeWiki's value counts only for its own program name and this installation. The setting is one registry value that can be written, read back and removed, and removing what is absent is no error. The move of CodeWiki's value happens once, keeps the setting on or off, and leaves another copy's value alone. Turning the setting on or off also drops CodeWiki's value.
 
 The registry tests use keys of their own under `Software\CodeLore-test-` and clean them up, never the real `Run` key.
 
-What they leave unprotected: `enabled` and `set`, which tie the setting to the installation folder, are not run by any test, so the refusal for a copy that is not installed is unchecked. That Windows really starts the program at sign-in is not tested either.
+The tests of the app view, `crates/codelore-app/src/app/tests.rs`, check window layout, focus, the recent list and start arguments. I found no check there of anything in this module.
+
+Left unprotected: `enabled` and `set`, which tie the setting to the installation folder, are not run by any test, so the refusal for a copy that is not installed is unchecked. That Windows really starts the program at sign-in is not tested either.
 
 ## Gotchas
 

@@ -63,7 +63,7 @@ And 6 more items.
 
 ## Used by
 
-- [[Doc View Module]] — from `a_chip_column_keeps_its_chip_whole_and_the_table_scrolls_when_it_cannot_fit`, `a_command_in_a_code_span_keeps_its_whole_text_up_to_the_cap`, `a_narrow_table_gives_way_down_to_what_never_breaks`, `a_text_column_keeps_a_soft_floor_of_a_few_words`
+- [[Doc View Module]] — from `code_block`, `draw`, `draw_strip`
 
 ## Tested by
 

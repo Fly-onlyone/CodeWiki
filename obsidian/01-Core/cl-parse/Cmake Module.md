@@ -54,7 +54,7 @@ And 5 more private items with no comment.
 
 ## Depends on
 
-- [[Cmake]] — uses `Cmake`, `target_of`
+- [[Cmake]] — uses `Cmake`
 
 ## Used by
 
@@ -90,7 +90,7 @@ The inline tests (in `crates/cl-parse/src/cmake/tests.rs`) feed `CMakeLists.txt`
 - `PARENT_SCOPE` hands a variable to the parent. Function bodies are skipped, a source behind an unknown variable or a generator expression is dropped, and both branches of an `if` give targets.
 - `find_package`, `FetchContent_Declare` and CPM calls become packages with their versions. `gtest_discover_tests` and `add_test` register tests, and a link to an alias lands on the real target.
 
-Of the wiki tests, only the C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` (with the fixture of `crates/cl-wiki/tests/testmap.rs`) depend on this reader: the CTest names, the executable paths built from the folder of each target and the `add_test` mapping to its program all come from the `Cmake` value. The C#, Go, JVM, Python and JavaScript tests, the test-file tests and the explained-note tests use no CMake file and reach it only through the scan.
+Two groups of wiki tests also depend on this reader. The C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` need the CTest names, the executable paths built from the folder of each target and the `add_test` mapping to its program. The C and C++ vault tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` need the targets to become the projects of the wiki, with a test executable left out. The other wiki tests use no CMake file.
 
 Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, `$<BUILD_INTERFACE:...>`, the depth limit of 16 for subdirectories, `declared_packages` on its own, and `normalize` for paths that leave the repository.
 

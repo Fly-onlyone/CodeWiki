@@ -57,7 +57,7 @@ And 15 more items.
 
 ## Depends on
 
-- [[Selection]] — uses `Selection`, `click`, `header`, `in_order`
+- [[Selection]] — uses `Selection`, `in_order`, `retain`
 - [[cl-client]] — uses `DecideResult`
 - [[Proposal Review Module]] — uses `Mode`
 - [[Status Module]] — uses `rises`

@@ -16,13 +16,13 @@ This module writes the facts about tests into the wiki. Three places use it: the
 
 ## How it works
 
-`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). A crate with no test of its own reads like a module note, over all the files of its unit. The result is a map from note id to what reaches it.
+`tested` runs once when the render context is made. For each module and type note it takes the nearest tests from the test map, plus the note's own files that hold tests. For a crate it uses the tests of the crate's own unit: its suites, the tests inside its source files, and the unit tests in files of their own beside them. A crate with none of these reads like a module note, over all the files of its unit. The result is a map from note id to what reaches it.
 
-`tested_by` writes the `Tested by` text from that record. With tests it lists them (files grouped under the suite that holds them, or suite links for a crate) and gives the commands in a `sh` fence. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away.
+`tested_by` writes the `Tested by` text from that record. A first sentence, built by `own_tests`, counts the unit tests written inline and those in separate files, and says where each stand. A module or type note names at most eight such files and counts the rest. Then come the test files, grouped under the suite that holds them (for a crate, links to its suites), and the commands in a `sh` fence. With no test within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps.
 
-`render_suite` lists the first files of a suite with their test names and the command that runs each file. `protects` links the code notes whose `Tested by` names a file of the suite, up to a cap, and counts the rest. `render_testing` writes the Testing guide: the test commands of the operations note, the counts, and the files no test reaches up to a cap, with a link to every suite.
+`render_suite` lists the first files of a suite with their test names and the command for each file. `protects` links the code notes whose `Tested by` names a file of the suite, up to a cap. `render_testing` writes the Testing guide: the test commands, the counts, the files no test reaches up to a cap, and a link to every suite.
 
-Every file path and unit name that goes into a note passes through `path_span`, so an odd name cannot break the text. `code` serves test names and commands: it refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
+Every file path and unit name goes through `path_span`, so an odd name cannot break the text. `code` serves test names and commands: it refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
 
 ## Items
 
@@ -67,19 +67,19 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The suite tests of the pipeline run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with suite links and commands, that code no test reaches says so in the exact words, that suite notes cap the files they list and say how many more, that the guide to the tests appears for a repository with tests, and that odd names in test files and folders leave the vault lint clean. They also hold that a suite note keeps its id, its explanation and its place when a test file is split into module files, and that an explained suite note the plan drops waits in a retire proposal. The explained-note tests hold that a note whose tests changed is marked as behind. The moves tests use a repository without tests, so they do not exercise this module.
+The pipeline tests run whole syncs on sample repositories and read the notes. They hold the exact `Tested by` text of a module and a crate, the sentence that counts inline tests and tests in separate files, the two fixed sentences for no test, and the three-step limit between near and far tests. They hold the text of suite notes, their `Protects` links, the cap on listed files, and the exact counts and unreached files of the Testing guide. A sync adds a suite note for a folder, a large file or tests beside the code. It keeps an explained suite note when its test file is split into module files. An explained note that the plan drops waits in a retire proposal. Odd names leave the lint clean, and line ends change nothing.
 
-The health test generates a wiki for a small fixture whose only tests are inline, and reads only the unit note and the drift report. It adds no protection here.
+They also hold that a change to a listed test file marks an explanation as behind, that a newly listed file does the same to a written tests section, and that the section goes when no test names the code.
 
-What they leave open: the caps on listed test names and protected notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
+Left unprotected: the cap on test names for one file, and the caps on protected notes, on unreached files and on unit-test files named for one note.
 
 ## Gotchas
 
 - The two sentences for no tests are fixed texts that other code and tests compare against. Change one and the checks that look for them fail.
 - Near means a few steps through the dependency graph. A near test says nothing about how well it checks the code.
 - A line with a file name and a number would be refused by the note lint, which is why `code` refuses such text and `path_span` guards every path.
-- Lists are cut at fixed caps (40 test names, 20 protected notes, 20 unreached files), and the rest is counted.
-- A crate with no suite and no inline tests reads like a module note, over the files of its unit, so its `Tested by` can name tests of other units.
+- Lists are cut at fixed caps (40 test names, 20 protected notes, 20 unreached files, 8 files of unit tests), and the rest is counted.
+- A crate with no suite and no unit test of its own reads like a module note, over the files of its unit, so its `Tested by` can name tests of other units.
 
 ## See also
 

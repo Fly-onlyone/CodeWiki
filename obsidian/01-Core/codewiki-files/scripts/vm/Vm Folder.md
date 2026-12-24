@@ -12,7 +12,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 13900 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 13911 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 2059 lines
 - `scripts/vm/provision.ps1` — PowerShell, 182 lines
 - `scripts/vm/compare-shots.ps1` — PowerShell, 139 lines
@@ -42,7 +42,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 25 source files with 18799 lines in 2 folders: 25 in PowerShell.
+Holds 25 source files with 18810 lines in 2 folders: 25 in PowerShell.
 
 Folders below:
 
@@ -56,7 +56,7 @@ Files:
 - `provision-gpu.ps1` — PowerShell, 95 lines
 - `provision.ps1` — PowerShell, 182 lines
 - `record.ps1` — PowerShell, 73 lines
-- `test-release.ps1` — PowerShell, 13900 lines
+- `test-release.ps1` — PowerShell, 13911 lines
 
 ## Gotchas
 

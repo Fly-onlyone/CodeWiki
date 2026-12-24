@@ -58,24 +58,19 @@ And 10 more items.
 ## Depends on
 
 - [[Lang Module]] — uses `GoBuild`, `link_imports`, `nuget_ids`, `resolve_ts_import`
-- [[Model Module]] — uses `Edge`, `EdgeKind`, `FileRecord`
 - [[Actions Module]] — uses `MAX_WORKFLOW_BYTES`, `parse_workflow`, `too_large`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[JsRepo]] — uses `JsRepo`, `read`, `resolve_import`
 - [[Resolver]] — uses `new`, `visit_all_globs`, `with_crates`
+- [[Model Module]] — uses `Edge`, `FileRecord`
 - [[C Module]] — uses `CInput`, `parse_c`
 - [[Go Module]] — uses `package_name`, `parse_go`
 
 ## Used by
 
-- [[cl-wiki]] — from `an_equal_method_name_alone_makes_no_user`, `an_integration_note_says_what_is_taken_and_at_which_version`, `checks_only_the_agents_sections_of_an_explained_note`, `reports_documentation_drift_and_coverage`
-- [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`, `the_view_finds_actions_called_workflows_and_dependabot`
-- [[Resolve Module]] — from `the_indexed_scan_of_this_repository_matches_the_full_one`
 - [[Git Module]] — from `vault_is_behind`
-- [[Manifests Module]] — from `a_description_found_once_is_kept_in_the_vault`
-- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 - [[Service Module]] — from `reindex`
-- [[Testmap Module]] — from `the_files_of_a_go_package_share_one_list_of_direct_tests`
+- [[RepoFacts]] — from `RepoFacts`
 
 ## Tested by
 
@@ -106,12 +101,15 @@ In a test build, `scan_repo` can resolve a second time visiting every glob targe
 
 They hold in place:
 
-- What the walk lists: ignored files, the vault at the root, `target` and `node_modules` are left out; a nested folder called `obsidian` is kept. `Unlisted::covers` never covers a path the walk lists.
-- The legacy `.codewikiignore`, at the root and in a folder below, works beside `.codeloreignore`.
-- A worktree inside the repository is left out, also one whose git directory was pruned. A worktree that is the only copy of its code stays, as do the worktrees beside a bare repository, a submodule, and a worktree opened as a project.
-- A Rust fixture gives the right crates, symbols, doc text, edges and outside uses, and scanning twice gives the same facts.
-- Workflow files are found only directly in `.github/workflows`, in path order, and a large or non-text one gets a problem in either line ending.
-- A file that is gone or replaced by a folder is left out. A file another program holds open still fails the scan; that test runs only on Windows.
+- The walk leaves out ignored files, the root vault, `target` and `node_modules`, and keeps a nested folder called `obsidian`. `Unlisted::covers` never covers a listed path.
+- The legacy `.codewikiignore` works beside `.codeloreignore`, also in a folder below.
+- A worktree inside the repository is left out. A worktree that is the only copy of its code, a submodule and a worktree opened as a project stay.
+- A Rust fixture gives the right crates, symbols, edges and outside uses, the same on every scan.
+- Outside packages keep the names each file takes from them, in Rust, Python, TypeScript and Java.
+- Names do not match across languages, and a method name matches only in a crate the caller depends on. A trait imported as `_` is not what an inferred type names.
+- A call edge keeps the place of the first call, and modules that glob each other in a cycle still scan in time.
+- Workflow files are found only directly in `.github/workflows`, in path order. A large or non-text one gets a problem in either line ending.
+- A file that is gone or replaced by a folder is left out. A locked file still fails the scan (Windows only).
 
 Left unprotected: the source size limit, and a file that vanishes between the size check and the read.
 

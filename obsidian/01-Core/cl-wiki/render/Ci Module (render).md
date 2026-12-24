@@ -70,13 +70,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The two tests inline in the module hold its safety promises: a list stops at twenty names and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
+The inline tests hold the safety promises of the module: a list stops at the name cap and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
 
-The pipeline tests carry the rest by running real workflow files through the wiki and checking the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. Events that start the same workflows form one node of the guide.
+The pipeline tests run real workflow files through the wiki and check the note text. They hold the exact text of a normal workflow note, with its triggers, its diagram of `needs`, its job and step bullets and its links. A file that cannot be read still gets a note that does not repeat its content. Hostile names do not break the lint. Thousands of names, very long values, many jobs and many steps give short notes. The guide joins events that start the same workflows, keeps events with different sets apart, counts what it leaves out, and names Dependabot and unused local actions. A script links to its own note, else to the note of its folder or unit.
 
-The health, agent-docs, decisions, explained-note and moves tests only meet the module through a whole run, on fixtures that have no workflow files, and do not check its text.
+The health, agent-docs and decisions tests only meet the module through a whole run, on fixtures without workflow files.
 
-Left unprotected: the exact wording of a job bullet when several facts combine, and which note a target links to when a file has several candidates.
+Left unprotected: which note a target links to when both a suite and a folder note cover it, and the bullet of a job with more targets than the list holds.
 
 ## Gotchas
 

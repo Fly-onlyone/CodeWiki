@@ -73,10 +73,10 @@ And 4 more items.
 - [[Explanations Module]] — from `brief`, `pictures_of`, `record`
 - [[Moves Module]] — from `carry_moves`, `rename`
 - [[Sync Module]] — from `drop_unexplained_pictures`, `remove_leaving`
-- [[codelore]] — from `picture_reference_follows_the_library`
 - [[codelore-app]] — from `open_note_as`
 - [[Review Module (api)]] — from `get_proposal`
 - [[Generate Module]] — from `keep_placed_pictures`
+- [[Gone Module]] — from `retire`
 
 ## Tested by
 

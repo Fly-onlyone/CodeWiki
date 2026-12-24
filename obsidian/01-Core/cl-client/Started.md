@@ -33,8 +33,8 @@ Members:
 
 ## Used by
 
-- [[Local Module]] — from `ends_soon`, `quit_asks_a_started_backend_with_its_token_before_it_ends_it`, `quit_ends_a_started_backend_that_never_answers_within_the_budget`, `quit_stops_every_backend_this_program_started`
 - [[Starts]] — from `Starts`, `child_alive`, `end_child`, `prune`
+- [[Local Module]] — from `spawn_claimed`, `stop_started_in`
 
 ## Tested by
 

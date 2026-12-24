@@ -55,18 +55,17 @@ Defined at the crate root:
 
 ## Depends on
 
-- [[cl-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VERSION`
-- [[Semantic Module]] — uses `behind`, `configure`, `set_inline_budget`
-- [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`, `update_in`
-- [[Hash Module]] — uses `hmac_sha256`, `sha256_hex`
 - [[Repos Module]] — uses `mark_worktrees`, `prune_worktrees`
-- [[Proposal Module]] — uses `create`, `get`
-- [[Error]] — uses `external`, `invalid`
-- [[LocalEmbedder]] — uses `LocalEmbedder`, `default`
+- [[Jobs (cl-server)]] — uses `close`, `default`
+- [[Error Module]] — uses `Result`
+- [[Api Module]] — uses `routes`
+- [[Embed Job Module]] — uses `resume`
+- [[Settings Module (cl-server)]] — uses `resolved`
+- [[Semantic Module]] — uses `set_inline_budget`
+- [[Error]] — uses `external`
 
 ## Used by
 
-- [[Api Module]] — from `fixture`, `syncs_that_wait_together_run_once`
 - [[Serve Module]] — from `run`
 
 ## Tested by

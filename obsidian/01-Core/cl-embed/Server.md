@@ -38,7 +38,7 @@ Members:
 ## Used by
 
 - [[OpenAiEmbedder]] — from `OpenAiEmbedder`, `check_listed`, `name`, `new`
-- [[cl-embed]] — from `a_server_that_does_not_list_the_model_is_not_asked_for_vectors`, `each_local_server_gets_its_path_and_a_token_only_when_one_is_set`, `from_config`, `local_server`
+- [[cl-embed]] — from `from_config`, `local_server`
 - [[List Module (cl-embed)]] — from `list_models`, `listed_by`
 
 ## Tested by

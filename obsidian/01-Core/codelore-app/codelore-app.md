@@ -123,7 +123,6 @@ And 35 more items.
 
 ## Used by
 
-- [[App Module]] — from `closing_stops_a_local_backend_only_and_not_during_an_update`, `open_recent_lists_as_many_as_the_tray`, `repo`, `the_first_window_fits_a_small_screen_at_150_percent`
 - [[Repos Module (app)]] — from `Reached`, `listed`, `parse_notes`, `parse_repos`
 - [[Menus Module]] — from `recent_menu_entries`, `theme_menu_item`
 - [[Diagram Draw Module]] — from `diagram_block`
@@ -131,10 +130,11 @@ And 35 more items.
 - [[Render Module (app)]] — from `title_bar`
 - [[Tabs Module]] — from `page_title`
 - [[Toolbar Module]] — from `search_hint`
+- [[Markdown Module]] — from `link_line`
 
 ## Tested by
 
-376 tests inline in the crate's source files, and 162 in test files beside them.
+376 tests inline in the crate's source files, and 163 in test files beside them.
 
 ```sh
 cargo test -p codelore-app

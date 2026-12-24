@@ -68,11 +68,13 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests pin four things. Which paths count as test files: `*.test.*`, `*.spec.*`, and files in test folders count, and a source file that only calls `test(` does not. Titled `test`, `it` and `describe` calls are found outside comments. The runner is named from scripts and imports, with the file's own import beating the package's. Many files fold into one command whose head is the program.
+The inline tests pin which paths count as test files: `*.test.*`, `*.spec.*` and files in test folders count, and a source file that only calls `test(` does not. Titled `test`, `it` and `describe` calls are found outside comments. The runner is named from scripts and imports, with the file's own import beating the package's. Many files fold into one command whose head is the program.
 
-The integration tests in `crates/cl-wiki/tests/testmap/js_py.rs` build fixture repositories and check the exact command strings. A pnpm workspace gets one filtered command for each package, with the runner each package names, and a package that imports another by its name reaches that package's tests. Each package manager runs a test file its own way: npm through `npx`, yarn in both lock formats, Bun with a path from the root. A runner the map does not know runs the package's test script whole, and a package with no script and no runner gives no command. `node --test` runs the file, and an end-to-end spec only follows its imports, so a change to a page object runs the spec while a change to the app's source runs nothing. Nine test files in one package run as the whole test run.
+The pipeline-free map tests build fixture repositories and check the exact command strings. A pnpm workspace gets one filtered command for each package, with the runner each package names, and a package that imports another by its name reaches that package's tests. npm runs a file through `npx`, yarn in both lock formats, and Bun with a path from the root. A runner the map does not know runs the package's test script whole, and a package with no script and no runner gives no command. `node --test` runs the file, and an end-to-end spec only follows its imports. Many test files in one package run as the whole test run.
 
-Left unprotected: Bun in a workspace package, `node --test` below the root, mocha and ava, and names that hold one another such as `@playwright/test`.
+A barrel fixture holds that many tests reaching a module through an index file are named up to the cap and all counted.
+
+Left unprotected: Bun in a workspace package, `node --test` below the root, mocha and ava commands, and names that hold one another such as `@playwright/test`.
 
 ## Gotchas
 

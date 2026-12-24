@@ -38,7 +38,7 @@ Declared as `pub struct RepoFacts`.
 
 ## Used by
 
-- [[Scan Module]] — from `Scan`, `edge_of`, `go_edges`, `go_external_uses`
+- [[Scan Module]] — from `Scan`, `read`, `scan_listed`, `scan_repo`
 - [[Repo]] — from `Repo`, `at`, `build`, `new`
 - [[Discover Module]] — from `Ctx`, `discover`, `new`
 - [[Analyze Module]] — from `analyze`, `dependency_graph`
@@ -72,7 +72,7 @@ cargo test -p cl-wiki --test testmap
 
 The scan tests under `crates/cl-parse/src/scan/` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The tests in `crates/cl-parse/src/scan/tests/removed.rs` guard a listing that is older than the files. A listed manifest, source file or workflow that was deleted, or that a folder replaced, is left out of the files, crates and workflows, and no other record names it: the tests search the whole debug text of the facts for the missing names, so an edge to the module of a removed import would fail. On Windows a file held open by another program still fails the scan, so its notes are not retired by mistake. That test runs on Windows only.
 
-The `cl-wiki` pipeline, health and test map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. One test map test in `crates/cl-wiki/tests/testmap/js_py.rs` scans each fixture and checks that the test map made from those facts is the one made from the index. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
+The `cl-wiki` pipeline, health and test map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. One link test reads the facts directly: a call matched only by an equal method name stays in the edges with low confidence, while the notes do not show it as a use. One test map test in `crates/cl-wiki/tests/testmap/js_py.rs` scans each fixture and checks that the test map made from those facts is the one made from the index. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
 
 They check the effects of the facts more than the struct itself. Very large repositories are not covered.
 

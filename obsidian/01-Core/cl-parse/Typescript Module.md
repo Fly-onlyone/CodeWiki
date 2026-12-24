@@ -41,7 +41,6 @@ And 4 more private items with no comment.
 - [[Error]] — uses `external`, `invalid`
 - [[cl-parse]] — uses `export`
 - [[Error Module]] — uses `Result`
-- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
@@ -77,7 +76,7 @@ They hold in place:
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-Of the `cl-wiki` tests, only `crates/cl-wiki/tests/pipeline/js_python_units.rs` runs TypeScript: a React project whose imports through tsconfig aliases must become links between its modules, not outside packages. `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs` and the health tests scan Rust fixtures. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` scan JavaScript and TypeScript projects and check that a test file is reached through the imports this parser records, including one workspace package importing another by name.
+Of the `cl-wiki` tests, only `crates/cl-wiki/tests/pipeline/js_python_units.rs` and the test map tests run TypeScript or JavaScript. The first scans a React project whose imports through tsconfig aliases must become links between its modules, not outside packages. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a test file is reached through the imports this parser records, including one workspace package importing another by name. The other pipeline parts and the health tests scan Rust fixtures.
 
 Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through the scan. An angle-bracket cast in a plain `.ts` file, `import x = require("…")`, a re-export from a package, and broken source have no check.
 

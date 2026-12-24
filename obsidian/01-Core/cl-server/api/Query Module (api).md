@@ -58,7 +58,7 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[Analysis Module (api)]] — from `CoverageBody`, `LimitQuery`, `why`
-- [[Api Module]] — from `routes`, `syncs_that_wait_together_run_once`
+- [[Api Module]] — from `routes`
 
 ## Tested by
 

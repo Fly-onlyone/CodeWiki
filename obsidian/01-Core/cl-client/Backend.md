@@ -68,10 +68,10 @@ And 13 more items.
 
 ## Used by
 
-- [[cl-client]] — from `a_backend_without_the_decide_route_says_so_by_its_status`, `a_backend_without_the_review_route_says_so_by_its_status`, `a_backend_without_the_status_route_has_no_status`, `a_request_leaves_no_token_query_or_body_in_the_log`
 - [[codelore-app]] — from `AppView`, `backend_to_stop`, `connect_remote`, `embed_step`
-- [[Local Module]] — from `a_backend_that_ends_unanswered_while_waited_for_is_replaced_once`, `a_backend_that_finds_the_lock_held_hands_over_to_the_holder`, `a_backend_that_listened_and_is_silent_now_is_waited_for_until_it_ends`, `a_held_lock_means_adopting_not_starting`
+- [[cl-client]] — from `alive_in`, `ask_to_stop`, `check_remote_in`, `connect_local`
 - [[Repos Module (app)]] — from `Reached`, `load_notes`, `reach`, `registered_repos`
+- [[Local Module]] — from `stop_on_quit`, `stop_on_quit_in`, `stop_started_in`
 - [[Bridge Module]] — from `connected`, `connected_with`, `visible_repos`
 - [[codelore-mcp]] — from `decide_proposal`, `get_proposals`
 - [[Projects Module]] — from `close_listed`, `get_visible`

@@ -63,7 +63,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/resolve/tests/growth.rs` hold these promises. Sources behind an umbrella header cost a few includes each, not the square of the repository. A header nothing includes costs nothing to ask about. The one-question-at-a-time walk gives the same depth as a full walk over chains, cycles and hubs, also after the kept walks are dropped. The tie rule, nearest header, private names and the depth limit give the same answers with a very small walk room as with a large one. A C++ method name that every class declares costs what the caller sees, not every symbol of the name. The grouped bare-name answer equals the scanned one, for C and C++, with walks kept and with almost no room, and both ways through `c_seen_of` are exercised. The `cl-wiki` tests only run the resolver in whole-repository runs. Unprotected: namespace stripping in `lookup_c`, constructors through `c_callee`, and the real limit of 2^20 modules, which tests replace with a small value.
+The tests in `crates/cl-parse/src/resolve/tests/growth.rs` hold these promises. Sources behind an umbrella header cost a few includes each, not the square of the repository. A header nothing includes costs nothing to ask about. The one-question-at-a-time walk gives the same depth as a full walk over chains, cycles and hubs, also after the kept walks are dropped. The tie rule, nearest header, private names and the depth limit give the same answers with a very small walk room as with a large one. A C++ method name that every class declares costs what the caller sees, not every symbol of the name. The grouped bare-name answer equals the scanned one, for C and C++, with walks kept and with almost no room, and both ways through `c_seen_of` are exercised.
+
+The `cl-wiki` tests only run the resolver in whole-repository runs, on fixtures that are not C or C++.
+
+Unprotected: namespace stripping in `lookup_c`, constructors through `c_callee`, and the real limit of 2^20 modules, which tests replace with a small value.
 
 ## Gotchas
 

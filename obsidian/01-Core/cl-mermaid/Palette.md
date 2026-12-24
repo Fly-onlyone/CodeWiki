@@ -51,6 +51,8 @@ The dark palette is checked in the SVG's own style rules: node fill and border a
 
 For a flowchart, a sequence diagram and a state diagram, the dark PNG differs from the light one. Both palettes give a clear canvas (the first pixel is fully transparent), the dark picture has the same size as the light one, and a middle row has about as many drawn pixels in both, within a tenth. The scaling tests run large diagrams in both palettes.
 
+The app's view tests in `crates/codelore-app/src/app/tests.rs` reach this type only through the app around it. None of them draws a diagram or checks which palette the app picks.
+
 Unprotected: the sequence-diagram variables are not checked in the SVG, and no test judges how readable the dark drawing is on a real surface.
 
 ## Gotchas

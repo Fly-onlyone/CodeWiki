@@ -42,14 +42,14 @@ Implemented by [[LocalEmbedder]], [[OllamaEmbedder]], [[OpenAiEmbedder]], `Faili
 
 ## Used by
 
-- [[Semantic Module]] — from `Counting`, `Instructed`, `OneByOne`, `Renamed`
-- [[cl-server]] — from `Failing`, `StandIn`, `config`, `down_then_up`
+- [[Semantic Module]] — from `built`, `embed_documents`, `embed_documents_with`, `embed_one`
 - [[cl-embed]] — from `from_config`, `from_env`, `from_settings`
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `run`
 - [[Slot]] — from `Slot`, `get`
 - [[LocalEmbedder]] — from `LocalEmbedder`
 - [[OllamaEmbedder]] — from `OllamaEmbedder`
 - [[OpenAiEmbedder]] — from `OpenAiEmbedder`
+- [[Host]] — from `Host`
 
 ## Tested by
 

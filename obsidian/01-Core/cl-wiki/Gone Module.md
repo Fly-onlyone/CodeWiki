@@ -16,15 +16,15 @@ Decides what a sync does with a note whose subject is gone from the repository. 
 
 ## How it works
 
-For a note CodeLore wrote, `of_generated` gives `Remove` or `Keep`. It keeps a note its owner chose to keep as history (`History`). It keeps with `Uncommitted` when a source file is still changed in the working tree, and with `Unsaved` when git does not hold the note. A note an agent explained is then kept as `Pending`: a sync never deletes it, and it waits in the retire proposal. Any other note is removed.
+For a note CodeLore wrote, `of_generated` gives `Remove` or `Keep`. It keeps a note its owner kept as history (`History`), keeps with `Uncommitted` when a source file is still changed in the working tree, and with `Unsaved` when git does not hold the note. A note an agent explained is then kept as `Pending`: a sync never deletes it, and it waits in the retire proposal. Any other note is removed.
 
 For a note its owner wrote, `cited` reads every code span that has the shape of a path (`path_in`) and sorts the paths into alive, moved, dead, and inferred (never in git, but under a folder git held that is gone). `of_adopted` then gives a `Hand`: `Unjudged`, `Alive`, `PartlyGone`, `Gone` with a reason, or `Dangling`.
 
-`dangling` covers a note that names no path. It collects the notes the text links to when none of them exists. It skips embeds, files and attachments, the home note, maps (`_index`), the note itself, and notes the sync is about to write. One link that resolves means no verdict. The reason is `History` if the owner already chose to keep the note, `Uncommitted` if a dead path is still at HEAD (`Gone` only), `Pending` if git holds the note, else `Unsaved`. `repath` rewrites moved paths inside code spans.
+`dangling` covers a note that names no path. It collects the notes the text links to when none of them exists, skipping embeds, files and attachments, the home note, maps (`_index`), the note itself, and notes about to be written. One link that resolves means no verdict. The reason is `History` if the owner already chose to keep the note, `Uncommitted` if a dead path is still at HEAD (`Gone` only), `Pending` if git holds the note, else `Unsaved`. `repath` rewrites moved paths inside code spans.
 
 After notes leave, `after_removal` turns links to them into plain words in notes that stay. In an agent's note that marks it behind. A hand-edited note changes only when git holds it. Attachments only removed notes showed are deleted when git holds them, and `remove_empty_folders` sweeps empty folders.
 
-`retire` approves a retire proposal and `keep_all` rejects it. See [[Git]] for the lazy git facts.
+`retire` approves a retire proposal and `keep_all` rejects it. When `retire` can delete no note because each changed or git does not hold it, it returns an error naming them, and the proposal waits. See [[Git]] for git facts.
 
 ## Items
 
@@ -46,10 +46,10 @@ After notes leave, `after_removal` turns links to them into plain words in notes
 - `const ATTACHMENTS: &str` — folder of a vault for the files notes show. CodeLore writes no note there and judges none.
 - `after_removal` — tidy the vault after the notes `left` were deleted from it and from `meta`, which the caller saves. A link to one of them becomes plain words in every note that stays. In a note an agent explained and nobody edited, that is the agent's text changing, so the note is marked behind. A note its owner wrote or edited is changed only when git holds it as it is. Only links to the notes that just left are touched: any other link that leads nowhere is its owner's to mend. An attachment that only removed notes showed is deleted, when git holds it.
 - `pub(crate) fn remove_empty_folders(vault: &Path) -> Result<()>` — remove every folder of the vault that holds nothing, deepest first: a folder whose notes all left is no part of the wiki. Folders that are not for notes are left alone, empty or not.
-- `pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -> Result<Proposal>` — approve the retire proposal `id` of the repository at `root`: delete the notes it names, except those in `keep` (vault paths), which stay as history. A note is deleted only if it is still the note the proposal saw, still marked as waiting for this decision, and held by git as it is. One that fails any of these stays and is judged again by the next sync. `by` names who decided when it was not a person.
+- `pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -> Result<Proposal>` — approve the retire proposal `id` of the repository at `root`: delete the notes it names, except those in `keep` (vault paths), which stay as history. A note is deleted only if it is still the note the proposal saw, still marked as waiting for this decision, and held by git as it is. One that fails any of these stays, is named in `Proposal::stayed`, and is judged again by the next sync. When that is every note, nothing was decided: the proposal waits on, and the error says why. `by` names who decided when it was not a person.
 - `pub(crate) fn keep_all(root: &Path, id: &str, by: Option<&str>) -> Result<Proposal>` — reject the retire proposal `id`: every note it names stays, as history, and is not proposed again. `by` names who decided when it was not a person.
 
-And 3 more items.
+And 4 more items.
 
 ## Depends on
 
@@ -87,26 +87,27 @@ cargo test -p cl-wiki --test health
 
 ## What the tests protect
 
-The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path and only inside a code span.
+The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path inside a code span.
 
 The pipeline tests run real syncs, mostly on git repositories, and pin the promise that written work is never lost:
 
 - a note nobody wrote in goes with its subject at once;
 - written work waits until the deletion is committed, and stays when git cannot bring it back or there is no git;
 - a note an agent explained is never deleted by a sync: it waits in a retire proposal, and approving deletes it and its pictures;
-- hand-written notes about deleted code wait in one retire proposal; a note that also names a living file stays; a note whose links all lead nowhere waits, one that links only to maps is not judged;
-- a placeholder path waits only when its folder is gone and the deletion is committed;
+- hand-written notes about deleted code wait in one retire proposal; one that also names a living file stays; one whose links all lead nowhere waits, one that links only to maps is not judged;
+- a placeholder path waits only when its folder is gone and the deletion committed;
 - approving can leave notes out, which stay as history; rejecting keeps all; a note edited after the proposal is not deleted; a file that comes back takes its note out;
+- an approval that can delete nothing says so and the proposal waits;
 - links to retired notes become plain words, attachments only they showed go, empty folders go, and dot folders, `_Templates` and `_Attachments` stay;
 - a note follows a file that moved, and a move with several possible ends carries nothing.
 
-The briefing tests check that a note waiting to be retired is not counted as a note of the wiki. The other suites listed run syncs where nothing is gone, so they reach this code only in passing.
+The briefing tests check that a note waiting to be retired is not counted as a note of the wiki. The other suites reach this code only in passing.
 
-Unprotected: `dangling` skipping embeds, file links and planned notes, and an unreadable or locked note during removal.
+Unprotected: `dangling` skipping embeds, file links and planned notes, and an unreadable note during removal.
 
 ## Gotchas
 
-- `retire` deletes a note only if it is still `Pending`, its text hash equals what the proposal saw, and git holds it. A note failing any test stays and is judged again at the next sync.
+- `retire` deletes a note only if it is still `Pending`, its text hash equals what the proposal saw, and git holds it. A note failing any test stays and is judged again at the next sync. When every note fails and none was kept by choice, nothing is decided and the call is an error.
 - Only links to notes that just left are changed. Other dead links are the owner's to mend.
 - Folders starting with a dot, `_Templates` and `_Attachments` are never swept.
 - A note that names no repository path is judged gone only when it has links and every one of them leads to a missing note. A note with no path and no such links is never judged.

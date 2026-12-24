@@ -68,9 +68,11 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-This module has no inline tests. Its tests are the Python cases in `crates/cl-wiki/tests/testmap/js_py.rs`, which build fixture projects and check the exact commands.
+This module has no inline tests. The Python tests of the map build fixture projects and check the exact commands.
 
-They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected by pytest, and that every Python test counts as an integration test. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project with no pytest runs `python -m unittest` by module name, and a `TestCase` class that derives from another class of the same file is found. A plain function in such a file is listed as a test but left out of the command, because unittest cannot run it. A file with more than eight tests is named whole while another keeps its ids, and past eight files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
+They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected by pytest, and that every Python test counts as an integration test. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project with no pytest runs `python -m unittest` by module name, and a `TestCase` class that derives from another class of the same file is found. A plain function in such a file is listed as a test but left out of the command, because unittest cannot run it. A file with many tests is named whole while another keeps its ids, and with many files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
+
+The nearest-test and unit-test-file tests use other languages, so they add nothing here.
 
 Left unprotected: the `pdm run` and `hatch run` wrappers, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, and the quoting of odd paths. A change in those would pass these tests.
 

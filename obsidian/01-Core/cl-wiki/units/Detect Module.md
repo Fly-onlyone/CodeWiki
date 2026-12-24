@@ -49,14 +49,14 @@ Entry checks: `is_c_entry` accepts `main`, `wmain`, `WinMain` and `wWinMain` as 
 
 ## Used by
 
-- [[Units Module]] — from `go_modules_depend_on_each_other`, `recognises_c_and_cpp_test_files`, `recognises_csharp_test_files`, `recognises_go_test_files`
 - [[Discover Module]] — from `add_group`, `c_tests_target`, `entries_of`, `register_files`
 - [[Health Module]] — from `dead_code`, `is_test_symbol`
-- [[Testmap Module]] — from `gather`, `old_go_package_edges`
 - [[Csharp Module (testmap)]] — from `is_csharp_test`, `is_test_file`
 - [[Go Module (testmap)]] — from `go_package_groups`, `is_test_file`
 - [[Commands Module]] — from `python_commands`
+- [[Testmap Module]] — from `gather`
 - [[Repo]] — from `is_test`
+- [[CTests]] — from `is_test_file`
 
 ## Tested by
 
@@ -72,13 +72,13 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The testmap tests are the main guard. Their C and C++, C#, Go and JVM fixtures only find their test files, test names and run commands because these rules accept the files: `list_test.c`, `stack_test.cpp`, the files of a `Core.Tests` project, Go `_test.go` files, and Kotlin and Java files in Gradle source sets such as `src/commonTest` and `src/jvmTest`. The Python and JavaScript fixtures in the same folder rely on the file-name rules too, and they keep `conftest.py` out of the test files.
+The unit tests in `crates/cl-wiki/src/units/tests.rs` hold the rules directly. They check test file names and folders for Python, TypeScript, Java, C#, Go, Kotlin, C and C++, with names that look alike but are not tests, such as `contest.py` or `Core.Testing`. They check which C# attributes mark a test, and that Java files in a test source set count only for the test map. Through discovery they hold which `main` starts a program in C#, Go and Kotlin: a private one, one with other parameters, one in a test file or a Go package that is not `main` does not.
 
-The test-files test covers Rust test files kept apart and a build script, through the test map, dead code and the security scan. It does not exercise the rules of the other languages.
+The testmap tests guard the same rules from outside. Their fixtures only find their test files and run commands because these rules accept them.
 
-The health tests reach the module through the dead-code and cycle checks, on Rust fixtures. They hold that test-only items are never reported dead and that a file in a crate's `tests` folder does not create a false cycle.
+The test-files test covers Rust test files kept apart and a build script. It does not exercise the rules of this module. The health tests hold, on Rust fixtures, that test-only items are never reported dead.
 
-Not pinned down one by one: each Kotlin and Java suffix rule, the Kotlin and C# entry signatures, the list of C test libraries, and the briefing tests, which use these checks only through their fixtures.
+Not pinned down: the `spec`, `e2e`, `testing` and `__tests__` folder rules one by one, the Java `IT` suffix, most of the C test library list, and `DllMain` being no entry point.
 
 ## Gotchas
 

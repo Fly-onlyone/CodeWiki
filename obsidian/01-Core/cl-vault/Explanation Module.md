@@ -10,7 +10,7 @@ tags: [core, cl-vault, module]
 
 A CodeLore note has two authors. Rules write the facts from the code: where the thing is, its items, what it depends on. A coding agent writes the explanation: what the thing is for, how it works, what can go wrong. This module says which sections are the agent's, through [[NoteKind]], and puts the two parts together into one note.
 
-It works in two directions. When an agent sends its text, the text goes into the note on disk. When the code changes and rules write the note again, the agent's text must survive into the new note. Both use the same function, `weave`, so the facts stay fresh and the explanation stays. Its callers are [[Explanations Module]] and [[Generate Module]]. The pictures of a note are not woven here: [[Explanations Module]] stores them in their own file, found with `cl_illustrate::file_for`.
+It works in two directions. When an agent sends its text, the text goes into the note on disk. When the code changes and rules write the note again, the agent's text must survive into the new note. Both use the same function, `weave`, so the facts stay fresh and the explanation stays. Its callers are [[Submit Module]], [[Explanations Module]], [[Generate Module]] and [[Gone Module]]. The pictures of a note are not woven here: they are stored in their own file, found with `cl_illustrate::file_for`.
 
 ## Source
 
@@ -20,8 +20,9 @@ It works in two directions. When an agent sends its text, the text goes into the
 
 `weave` takes a base note, the agent's sections and the note's kind. The base depends on the caller:
 
-- `submit` in [[Explanations Module]] weaves into the note on disk, after it has checked each section, the pictures and the lint rules. For a note its owner edited, the same woven text becomes a proposal instead of being written.
-- `weave_kept` in [[Generate Module]] weaves into the fresh draft that rules just wrote, when a sync finds that the code under an explained note changed. It also keeps sections such as `Gotchas` that rules never write.
+- `submit` in [[Submit Module]] weaves into the note on disk, then checks the result. For a note its owner edited, the woven text becomes a proposal.
+- `weave_kept` in [[Generate Module]] weaves into the fresh draft that rules wrote, when a sync finds that the code under an explained note changed. It also keeps sections such as `Gotchas` that rules never write.
+- `after_removal` in [[Gone Module]] weaves into the note on disk, after turning links to removed notes into plain words.
 
 Inside `weave`:
 
@@ -31,7 +32,7 @@ Inside `weave`:
 4. Each agent section replaces the body of the base section with the same heading. A section the agent did not send keeps the base's text.
 5. In the `How it works` of a flow or operations note, the code blocks are facts: the diagram or the commands. The base's blocks stay first, and only the agent's prose follows them.
 6. A section the base lacks goes before the first section that the kind's template places after it.
-7. `join` puts the note together again. `written` lists the sections that now hold agent text, in template order.
+7. `join` puts the note together again. `written` lists the sections that now hold agent text.
 
 `extract` goes the other way: it reads the agent's sections out of a note, without those fact blocks. `brief` uses it to show an agent its current text.
 
@@ -55,7 +56,6 @@ Inside `weave`:
 
 ## Used by
 
-- [[cl-wiki]] — from `every_explainable_note_splits_and_joins_to_itself`, `explain`
 - [[Submit Module]] — from `explained`, `submit`
 - [[Explanations Module]] — from `brief`
 - [[Generate Module]] — from `weave_kept`
@@ -74,17 +74,17 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests call `weave`, `extract`, `unlink_dead` and `rename_links` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know, such as one the owner added, stays. A link that leads nowhere becomes plain words. A link to a renamed note takes the new name, with its heading, alias or leading `!`; a link in code is left alone. Code blocks and prose are told apart.
+The inline tests call `weave`, `extract`, `unlink_dead` and `rename_links` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, and that a diagram inside an agent section remains first. Text under a heading the kind lost is placed in another section, and a section the template does not know, such as one the owner added, stays. A link that leads nowhere becomes plain words. A link to a renamed note takes the new name, with its heading or alias; a link in code is left alone.
 
 The pipeline tests of [[Tests of cl-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check through it:
 
-- A code change refreshes the facts and keeps the explanation and its picture, and the note is marked behind until an agent writes again. A change the rules do not show marks it behind too.
+- A code change refreshes the facts and keeps the explanation and its picture, and marks the note behind until an agent writes again. A change the rules do not show marks it behind too.
 - A new way of writing the facts keeps the explanation without marking it behind.
 - A note edited by hand gets a proposal with the new facts, the explanation and the owner's line.
-- A link of the agent's to a removed note becomes plain words, and the note records why it is behind.
+- A link of the agent's to a removed note becomes plain words, and the note records why.
 - A section the kind lost moves and its picture goes.
 - A deleted explained note is written by rules again, without the explanation.
-- An explained note keeps its place when ranking would drop it.
+- An explanation follows a type that moves to another crate. A move with two possible ends carries nothing. A type that only gets a new id stays unmarked.
 - When a package is renamed, a link to its note follows the new name.
 
 Unprotected: the backtick rule for a span opened with two backticks, and a blank agent section.
@@ -93,11 +93,11 @@ Unprotected: the backtick rule for a span opened with two backticks, and a blank
 
 - Even with nothing new to put in, `weave` sends an explainable note through `split` and `join`. Blank lines are evened out and empty sections dropped. A test in [[cl-wiki]] checks that every explainable note splits and joins to itself.
 - Which sections hold agent text comes from the headings the manifest (CodeLore's record of each note) stores for it, not from the kind. A section that still holds rule text is not read back, so rule text is never kept as an explanation.
-- Text is never dropped for want of a place. When a section moves, [[Generate Module]] records a reason that keeps the note marked behind until an agent writes it again. The text goes into the first section the agent wrote, or the kind's first agent section.
+- Text is never dropped for want of a place. When a section moves, [[Generate Module]] records a reason that keeps the note marked behind until an agent writes it again.
 - A blank agent section is skipped and the base's text stays. Sending one cannot clear a section. `submit` refuses an empty text outright.
 - In a section whose code blocks are facts, `weave` drops any code block the agent sent. A block the base leaves open is closed at the end of its section.
 - `weave` does not decide whether a note is behind. `submit` does that after the weave, from the files the kept sections were written from.
-- `unlink_dead` runs only on a sync. On a submit, a link to a missing note is refused instead.
+- `unlink_dead` runs when rules or a removal rewrite a note: during a sync, or when a retire proposal is approved. On a submit, a link to a missing note is refused instead.
 - `unlink_dead` finds inline code by counting single backticks on a line. A link inside a span opened with two backticks may be unlinked. Fenced blocks are never touched.
 
 ## See also

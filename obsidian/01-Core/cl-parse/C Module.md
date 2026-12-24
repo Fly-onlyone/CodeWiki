@@ -74,8 +74,8 @@ And 8 more items.
 ## Used by
 
 - [[cl-parse]] — from `alias`, `bases`, `block_test`, `call`
-- [[Cfamily Module]] — from `definitions_behind_an_umbrella_header_follow_a_few_includes_each`, `fold_declared_elsewhere`, `join_parts`, `list_defining_sources`
-- [[CTests]] — from `command`, `framework`, `name_of`, `tests`
+- [[Cfamily Module]] — from `fold_declared_elsewhere`, `join_parts`, `list_defining_sources`, `rename_outlines`
+- [[CTests]] — from `command`, `framework`, `name_of`
 - [[CPlan]] — from `include`, `library`
 - [[Scan Module]] — from `parse_other`
 - [[Plan Module]] — from `files_of`
@@ -98,22 +98,22 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests (in `crates/cl-parse/src/c/tests.rs`) feed small C and C++ snippets to `parse_c` and check the symbols and facts that come out. They hold these promises in place:
+The inline tests (in `crates/cl-parse/src/c/tests.rs`) feed small C and C++ snippets to `parse_c` and check the symbols and facts that come out:
 
-- Declarations of C and of C++ become symbols of the right kind, with names such as `module::Class::member`. A class of only pure virtual members is an interface.
+- Declarations become symbols of the right kind, with names such as `module::Class::member`. A class of only pure virtual members is an interface.
 - A template function is marked as one, and a specialization adds no second symbol.
 - An out-of-line definition names its class through the temporary `outline:` attribute.
 - An `#include` becomes a use of a module or of a library; a missing header or a macro include is left out.
 - Calls are read in both languages, including `this->step()`, which knows its class.
 - Every branch of `#if` is parsed, so three definitions of one function give three symbols.
-- A branch with thousands of lines, as in an umbrella header, is listed once: the work counted grows with the lines, not their square.
-- Test macros of gtest, Catch and Boost are found and get their `test:` attributes, also when a branch wraps them.
-- A comment above a declaration becomes its doc, while a license, a detached comment and a line of slashes do not.
+- A branch with thousands of lines is listed once: the work grows with the lines, not their square.
+- Test macros of gtest, Catch and Boost get their `test:` attributes, also inside a branch.
+- A comment above a declaration becomes its doc; a license, a detached comment and a line of slashes do not.
 - Code the grammar cannot read, such as `FT_EXPORT( int )`, still gives its symbols with no parse error.
 
-The wiki tests reach C code through `crates/cl-wiki/tests/pipeline/languages_b.rs`, which builds a small C and a small C++ project and checks the notes. The other listed files use Python, JavaScript or Rust fixtures and reach this module only through the dependency graph.
+The wiki tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` build a small C and a small C++ project and check the notes. A header and its source come out as one module, a `typedef struct` as one type, and a class split between header and source as one type with the methods of both. The other listed files use other languages and reach this module only through the dependency graph.
 
-Left unprotected: the scan's later steps (the `outline:` attribute, preferring the defining part) are not checked here, only the raw parser result, and macro positions other than the two blanked forms.
+Left unprotected: macro positions other than the two blanked forms.
 
 ## Gotchas
 

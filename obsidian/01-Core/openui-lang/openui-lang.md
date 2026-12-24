@@ -33,10 +33,6 @@ Modules:
 - [[Lexer Module]] — tokenizer for OpenUI Lang.
 - [[Parser Module]] — statement splitting and expression parsing.
 
-## Depends on
-
-- [[Parser Module]] — uses `Expr`, `parse`
-
 ## Tested by
 
 17 tests inline in the crate's source files.

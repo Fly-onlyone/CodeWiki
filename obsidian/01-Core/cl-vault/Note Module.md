@@ -45,8 +45,8 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 
 ## Used by
 
-- [[cl-wiki]] — from `a_change_to_a_listed_test_file_puts_the_explanation_behind`, `a_code_note_lists_the_tests_that_reach_it`, `a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are`, `a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`, `lint_header`, `lint_length`
+- [[cl-wiki]] — from `render_crate`, `render_module`, `render_type`, `update_behind`
 - [[Decisions Module]] — from `build`, `list`, `status_of`, `why`
 - [[Explanations Module]] — from `agent_sections`, `brief`, `lacks_tests_section`
 - [[Adopt Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`
@@ -77,7 +77,7 @@ They also pin the layout of each [[NoteKind]]: which sections an agent writes, t
 
 The tests of the `codelore` crate check that the Codex style skill quotes every kind's template, and that a new kind does not compile there until it is sorted in.
 
-The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that suite notes, the `Testing` note and tested code notes have the sections they should, and that the tests section is the agent's only for a note a test reaches. For languages with no parser, they check that the file-level project and folder notes are explainable and lint clean. The explanation and briefing tests reach the kinds through the brief and the queue.
+The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that suite notes, the `Testing` note and tested code notes have the sections they should, and that the tests section is there only for a note a test reaches. One pins the whole text of the `Build and Test` note for a repository with many build files. For languages with no parser, they check that the file-level project and folder notes are explainable and lint clean. The explanation and briefing tests reach the kinds through the brief and the queue.
 
 Unprotected: an unclosed fence or frontmatter block, and a byte order mark given to `Note::parse` itself.
 

@@ -48,9 +48,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Semantic Module]] — from `Counting`, `Instructed`, `OneByOne`, `Renamed`
-- [[cl-server]] — from `StandIn`, `held`, `held_for_a_note`, `stand_in`
-- [[cl-embed]] — from `a_probe_embeds_one_word_and_reports_the_vector_length`, `from_config`
+- [[cl-embed]] — from `from_config`
 
 ## Tested by
 

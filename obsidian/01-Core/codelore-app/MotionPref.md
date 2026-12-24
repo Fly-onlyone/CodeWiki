@@ -33,8 +33,8 @@ Members:
 ## Used by
 
 - [[Motion Module]] — from `State`, `current`, `init`, `refresh`
-- [[Settings Pages Module]] — from `Model`, `appearance`, `appearance_offers_every_theme_and_animation_choice`
 - [[Palette Module]] — from `Command`, `actions`
+- [[Settings Pages Module]] — from `Model`, `appearance`
 - [[Action]] — from `Action`
 
 ## Tested by

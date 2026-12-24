@@ -29,8 +29,8 @@ A [[FieldId]] tells where its value lives, whether it is a secret, and what an e
 ## Used by
 
 - [[Controls Module]] — from `secret_control`, `under`
-- [[Settings Pages Module]] — from `Fixture`, `Model`
 - [[Doc Module]] — from `with_state`
+- [[Settings Pages Module]] — from `Model`
 - [[Settings View Module]] — from `State`
 - [[Block]] — from `Block`
 

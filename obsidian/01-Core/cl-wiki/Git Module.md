@@ -16,7 +16,7 @@ Many places need small answers from git: what is HEAD, has the code moved since 
 
 ## How it works
 
-Two private helpers run `git -C <root>`. `run` returns trimmed output; `raw` returns the output as printed and sets `core.quotepath=off`, so paths with other letters than ASCII stay readable. Both give a result only when git exits with success.
+Two private helpers run `git -C <root>`. `raw` returns the output as printed, sets `core.quotepath=off` so paths with other letters than ASCII stay readable, and passes `--no-optional-locks` (the constant `READ_ONLY`). `run` returns trimmed output. Both give a result only when git exits with success.
 
 `head_commit` runs `rev-parse --verify HEAD`. `changed_files` runs `diff --name-only base..HEAD`. `vault_is_behind` compares the commit the wiki was generated at with HEAD. If they are equal the wiki is current. If not, it lists the changed files and asks `Unlisted` ([[Scan Module]]) about each. The wiki counts as behind only when at least one file is not covered, that is, one a sync could read. The vault, an editor's folder, skipped folders and what `.codeloreignore` names (or the legacy `.codewikiignore`, which is still read) do not count. If the old commit is unknown (rebased away, shallow clone) the wiki counts as behind.
 
@@ -54,7 +54,6 @@ The rest serves notes whose subject is gone or moved:
 
 ## Used by
 
-- [[cl-wiki]] — from `a_deletion_that_is_not_committed_is_still_at_head`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`
 - [[Git]] — from `changed`, `head`, `history`, `moves`
 - [[Service Module]] — from `is_stale`, `reindex`, `run_update`
 - [[Briefing Module]] — from `brief_for`, `stop`
@@ -62,6 +61,7 @@ The rest serves notes whose subject is gone or moved:
 - [[Repos Module]] — from `main_of`
 - [[Submit Module]] — from `explained`
 - [[Generate Module]] — from `generate_with`
+- [[Gitintel Module]] — from `working_tree_changes`
 
 ## Tested by
 
@@ -83,15 +83,17 @@ The tests in their own file run these functions against real git repositories ma
 - only a tracked note with no change since its last commit, staged or not, is `recoverable`;
 - a repository inside a bigger checkout reads its own paths, not the paths of the outer one;
 - with no git repository nothing is known and nothing is recoverable, and no error shows;
+- reading the changes never writes the git index, so it never takes its lock;
 - only a change that a sync would read puts the wiki behind: a commit that touches only the vault, an editor's folder or a path `.codeloreignore` names does not, while code, a deleted source file, a change to the ignore file, an unknown base commit and a wiki never synced do.
 
-The pipeline tests of retiring notes reach the module through the sync: a deletion that is not committed keeps a note, a commit lets it wait in a retire proposal, a file that moved is followed, and a worktree gets the name of its main checkout (`repo_name` is checked there for both folders). The briefing tests reach it through the order to sync a wiki that is behind and the check that tells a linked worktree from its main checkout.
+The pipeline tests of retiring notes reach the module through the sync: a deletion that is not committed keeps a note, a commit lets it wait in a retire proposal, a file that moved is followed, an approval deletes nothing while git is out of reach, and a worktree gets the name of its main checkout (`repo_name` is checked there for both folders). The briefing tests reach it through the order to sync a wiki that is behind and the check that tells a linked worktree from its main checkout.
 
 Unprotected: a missing `git` program, git older than 2.31 with its relative paths and the echoed flag line, and a rename moved back and forth.
 
 ## Gotchas
 
 - Commits that touch only files a sync never reads (the vault, an editor's folder, ignored paths) never make the wiki look behind. Committing the wiki must not make it stale, and an agent ordered to sync would find nothing to change.
+- A command that reads the working tree must start with `--no-optional-locks`. `git status` otherwise takes the lock of the index to refresh it, so a commit made at that moment fails, and a program that ends meanwhile leaves the lock behind.
 - `Unlisted` knows less than the real walk: it does not ask about `.gitignore`, an ignore file in a folder below the root, Go's `vendor` folder or a linked worktree inside the repository. A commit touching only such paths still counts as behind. That errs on the safe side.
 - Both ignore files count: `.codeloreignore` wins where the two name a path, and the legacy `.codewikiignore` is read until a later release removes it.
 - Without a HEAD (no repository, or no commit yet) the answers are `None`, and `vault_is_behind` compares the two optional values directly.

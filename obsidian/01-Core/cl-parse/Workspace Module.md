@@ -16,14 +16,14 @@ Reads Cargo files and answers two questions. Which packages does the repository 
 
 ## How it works
 
-`parse_manifest` parses one `Cargo.toml` and builds a `CrateInfo`. A manifest with no `[package]` table (a virtual workspace root) gives `None`. Names swap `-` for `_`, because paths use underscores. `deps` holds only `[dependencies]`. `code_deps` also holds dev and build dependencies, and those under `[target.*]` tables, sorted and without repeats.
+`parse_manifest` parses one `Cargo.toml` and builds a `CrateInfo`. A manifest with no `[package]` table (a virtual workspace root) gives `None`. Names swap `-` for `_`, because paths use underscores. `deps` holds only `[dependencies]`. `code_deps` also holds dev and build dependencies, and those under `[target.*]` tables, sorted and without repeats. When `[lib] path` names a root file other than `src/lib.rs`, `lib_path` keeps it, and `CrateInfo::lib_root` gives the full path.
 
 `owning_crate` picks the crate whose directory is the longest prefix of the file. The root crate has an empty directory and matches every file. `module_path` then maps the path inside the crate:
 
-- `src/lib.rs` gives the crate name alone.
+- The library's root file gives the crate name alone.
 - `src/main.rs` gives the crate name alone, or the crate name followed by `main` when the crate also has a library.
 - `a/mod.rs` drops `mod`; `bin/x/main.rs` drops `main`.
-- Any other file gives its path split on `/`, with `src/` removed.
+- Any other file gives its path split on `/`. A leading folder of the library's root, or else `src/`, is removed, because the modules of a library stand beside its root file.
 
 With no owning crate, the file path itself becomes the module path.
 
@@ -86,15 +86,16 @@ The inline tests feed manifest texts, a lock file and a list of crates to the fu
 
 They hold in place:
 
-- `parse_manifest` reads the package name, swaps `-` for `_`, lists `deps` from `[dependencies]` only, and lists `code_deps` with dev and target-specific tables, sorted and without repeats. A library is told by its `src/lib.rs`, and a virtual workspace manifest gives nothing.
-- `dependency_specs` returns dependencies in name order and merges one that several tables name. A `workspace = true` entry takes its version from the workspace and adds the member's features. Default features are off if any entry turns them off, a renamed package keeps its real name, a path dependency has an empty version. Text that is not TOML gives an empty list.
-- `locked_versions` keeps every version of a package in file order, and bad TOML gives an empty map.
+- `parse_manifest` reads the package name, swaps `-` for `_`, lists `deps` from `[dependencies]` only, and lists `code_deps` with dev and target-specific tables. A virtual workspace manifest gives nothing.
+- A library may name its own root file. That file is the crate, the modules beside it hang below the crate, and `src/lib.rs` is then an ordinary module. A root outside the package or the default name is not kept, and a root that does not exist makes no library.
+- `dependency_specs` returns dependencies in name order, merges one that several tables name, takes a `workspace = true` version from the workspace, and reads renamed, path and no-default-feature entries. Text that is not TOML gives an empty list.
+- `locked_versions` keeps every version in file order, and bad TOML gives an empty map.
 - `package_description` folds a multi-line description to one line.
-- `module_path` maps `lib.rs`, `mod.rs`, plain files, `main.rs` of a crate with a library, `tests`, a root crate, `src/bin` files and `build.rs` to the module names.
+- `module_path` maps the usual Rust layouts to module names.
 
-The `cl-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. The briefing test for `CLAUDE.md` and `AGENTS.md` uses an engine crate and a binary crate that depends on it by path, and needs the crate description in the routing table to be right. The health tests need names such as `shapes::...` to be right.
+The `cl-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note.
 
-Left unprotected: `has_bin` is asserted only as false for a library crate, so the `[[bin]]` key and a `src/bin` folder are never checked. `owning_crate` is tested only through `module_path`. A nested crate, a path that is not repo-relative, and a dependency with both a version and a git source are not checked.
+Left unprotected: `has_bin` is checked for a library with a `[[bin]]` entry and a `src/main.rs` together, so a `[[bin]]` key alone or a `src/bin` folder is not. `owning_crate` is tested only through `module_path`. A nested crate and a dependency with both a version and a git source are not checked.
 
 ## Gotchas
 
@@ -102,6 +103,7 @@ Left unprotected: `has_bin` is asserted only as false for a library crate, so th
 - Without the workspace root text, a `workspace = true` dependency has an empty version.
 - A workspace root that is also a package looks up shared entries in itself.
 - `deps` and `code_deps` differ on purpose: `deps` is for the dependency graph, `code_deps` for names the code can use.
+- With a `[lib] path` of its own, `src/lib.rs` is not the crate root: it becomes a module called `lib`.
 - A binary at `src/main.rs` in a crate with a library gets the extra `main` segment. Without a library it does not.
 - `module_path` slices the file path by the crate directory length. It expects repo-relative paths with forward slashes.
 

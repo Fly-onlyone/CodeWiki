@@ -48,7 +48,7 @@ Members:
 
 ## Used by
 
-- [[cl-embed]] — from `a_known_model_gets_its_prefixes_and_a_name_that_says_so`, `a_probe_embeds_one_word_and_reports_the_vector_length`, `embedders_report_http_errors_and_short_responses`, `from_config`
+- [[cl-embed]] — from `from_config`
 
 ## Tested by
 

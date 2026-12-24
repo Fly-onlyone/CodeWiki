@@ -47,8 +47,8 @@ And 3 more private items with no comment.
 - [[Error Module]] — uses `Result`
 - [[Gomod Module]] — uses `guess_package_name`
 - [[Ident Module]] — uses `sanitize`
-- [[Symbol]] — uses `Symbol`
 - [[SymbolKind]] — uses `SymbolKind`
+- [[Visibility]] — uses `Visibility`
 
 ## Used by
 
@@ -83,9 +83,11 @@ The inline tests call `parse_go` on short Go sources and check the symbols and f
 - A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause.
 - A neighbour's documentation is not taken, and a syntax error is reported.
 
-The only wiki test that reads Go is the Go test map in `crates/cl-wiki/tests/testmap/csharp_go.rs`. It scans a small Go module with an in-package test file, an external test package, a package that imports another and a second module below the root, and checks the `go test` commands and that the tests of a package reach every file of it and its importers. A parser that lost a call or a package name would show there as a missing test link. Which functions count as tests is decided in the test map, not here. The health, briefing, test-file, pipeline and explained-note tests, and the Python and JavaScript test-map tests, use other languages and never reach this parser.
+Two groups of wiki tests also read Go. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans Go repositories and reads the notes: a struct lists its methods with their comments, an interface is implemented both by an embedding struct and by the `var _ Iface = (*T)(nil)` idiom, a program that calls across packages gets a startup flow, and generated, test and vendored code get no note. The Go test map in `crates/cl-wiki/tests/testmap/csharp_go.rs` checks the `go test` commands and that the tests of a package reach every file of it and its importers. Which functions count as tests is decided in the test map, not here.
 
-Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin lists, `is_exported` and the directive filter have no test of their own.
+The health, briefing, test-file, link and explained-note tests, and the Python and JavaScript tests, use other languages and never reach this parser.
+
+Left unprotected: an embedded interface in an interface, the builtin lists, `is_exported` and the directive filter have no test of their own.
 
 ## Gotchas
 

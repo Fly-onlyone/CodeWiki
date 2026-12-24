@@ -51,7 +51,7 @@ Modules:
 
 ## Used by
 
-- [[Semantic Module]] — from `a_budget_that_ran_out_leaves_the_rest_waiting`, `a_document_the_embedder_failed_on_is_embedded_with_the_next_one`, `a_note_titled_like_the_query_stays_above_vector_matches`, `a_run_refuses_vectors_that_do_not_match_its_batch`
+- [[Semantic Module]] — from `embed_one`, `of`, `ranked`, `search_with`
 - [[Service Module]] — from `index_note`, `index_notes`, `reindex`
 - [[Run]] — from `plan`, `store`
 

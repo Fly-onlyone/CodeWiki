@@ -47,12 +47,12 @@ sequenceDiagram
 `main` in `crates/codelore-app/src/main.rs` starts the desktop app. The diagram shows the calls that leave the file. In words, in order:
 
 1. It renames the data folders of the old CodeWiki name to CodeLore's (`move_legacy_folders_patiently`). It waits and tries again, because the updater of CodeWiki 0.10 starts the new app before the old one has ended.
-2. It reads the motion factor from `CODELORE_MOTION_SCALE` and hands it to the `mui` crate, before anything moves.
+2. It reads the motion factor from `CODELORE_MOTION_SCALE` and hands it to the `mui` module, before anything moves.
 3. It reads the log level from the settings, unless `CODELORE_LOG` names another, and starts `cl_telemetry::init` under the name `app`. That sets up the log file and error reports.
 4. It takes the single-instance slot (`instance::acquire`). If another app is running, this launch hands its request over and returns with no window.
 5. It asks Windows to tell it when a console stops, so a stop from an IDE quits the app as the tray's Quit does.
 6. It builds the GPUI application with the app's assets and runs it. `init_app` registers the `mui` host (glass and brand colors), then the motion, backdrop, tab, font, theme and zoom setup, then the key bindings.
-7. `open_main_window` opens the window and builds the app's view. Closing the window hides it when a tray icon exists.
+7. `open_main_window` opens the window, sized to fit the part of the screen the taskbar leaves free, and builds the app's view. Closing the window hides it when a tray icon exists.
 
 On quit, the app handler releases the instance slot, flushes the error reports, and stops its backends in the quit's own future. `cl_client::stop_on_quit` has 150 ms of the 200 ms GPUI gives. The stop is skipped when the backend is a remote one or an update is being installed.
 

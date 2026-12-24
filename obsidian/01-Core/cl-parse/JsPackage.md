@@ -67,7 +67,7 @@ No test builds a `JsPackage` alone. The tests in `crates/cl-parse/src/jsbuild/te
 - The package manager tests read the `packageManager` field through the package's JSON, and check that the field wins over a lock file.
 - The lock file tests do not go through `dependencies`: they hand a name and a requirement straight to the lock reader.
 
-`dependencies` is checked only from outside. The wiki pipeline tests scan a React project, a pnpm workspace and Yarn and Bun projects, and check that the written integration notes name each declared range and the locked version. The JavaScript test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name. The Rust, C#, Go and C++ fixtures and the health tests hold no `package.json`, so they only pass through this code.
+`dependencies` is checked only from outside. The wiki pipeline tests scan TypeScript, React, pnpm workspace, Yarn and Bun projects, and check that the written integration notes name the declaring file, the declared range and the locked version. The JavaScript test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name. The Rust, C#, Go and C++ fixtures, the health tests and the link tests hold no `package.json`.
 
 Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports`. A string `exports` giving no subpaths is not pinned either.
 

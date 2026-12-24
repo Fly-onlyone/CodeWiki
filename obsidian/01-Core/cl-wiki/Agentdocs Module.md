@@ -49,7 +49,6 @@ And 3 more private items with no comment.
 
 ## Used by
 
-- [[cl-wiki]] — from `apply_writes_both_files_and_preserves_the_authors_text`, `briefing_routes_agents_to_the_wiki`
 - [[Decisions Module (commands)]] — from `agent_docs`
 
 ## Tested by

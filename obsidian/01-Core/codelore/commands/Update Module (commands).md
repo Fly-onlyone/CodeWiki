@@ -34,7 +34,6 @@ This module is the command line handler of `codelore init` and `codelore update`
 - [[Explanations Module]] — uses `Decided`, `approve_waiting`
 - [[Report]] — uses `Report`, `mark_approved`
 - [[Error Module]] — uses `Result`
-- [[Generate Module]] — uses `LintRuleCount`
 
 ## Used by
 

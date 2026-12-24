@@ -42,7 +42,7 @@ On approve, it first reads the proposal. A retire proposal (which deletes notes)
 
 ## Used by
 
-- [[codelore-mcp]] — from `decide_proposal`, `get_proposals`, `one_proposal_is_read_with_its_diff_cut_at_400_lines`, `the_pending_proposals_are_listed_one_line_each`
+- [[codelore-mcp]] — from `decide_proposal`, `get_proposals`
 
 ## Tested by
 

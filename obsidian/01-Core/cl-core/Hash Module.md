@@ -37,14 +37,14 @@ Small hashing helpers. CodeLore hashes file and note content to tell whether any
 
 ## Used by
 
-- [[cl-wiki]] — from `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `input_of`
-- [[cl-server]] — from `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`, `signature`
-- [[codelore]] — from `hand_made`, `the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks`
 - [[Proposal Module]] — from `create_agent`, `create_retire`
 - [[Own Project Tests Module]] — from `a_file_that_changed_since_its_note_was_written_is_stale`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`
 - [[Sources Module]] — from `file_hash`, `hash_holds`
+- [[cl-wiki]] — from `input_of`
 - [[Hook Briefed Module]] — from `file`
 - [[Paths Module]] — from `repo_id`
+- [[Scan Module]] — from `file`
+- [[Api Module]] — from `require_token`
 
 ## Tested by
 

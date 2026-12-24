@@ -52,7 +52,7 @@ And 1 more item.
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_decision_goes_to_the_review_route_on_one_line`, `close_it`, `close_project`, `cross_project_tools_leave_out_kept_and_holding_repos`
+- [[codelore-mcp]] — from `close_project`, `decide_proposal`, `get_answer`, `get_blast_radius`
 
 ## Tested by
 

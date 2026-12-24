@@ -46,7 +46,6 @@ And 5 more private items with no comment.
 - [[Sink]] — uses `Sink`, `between`, `inherits`, `new`
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
-- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
@@ -79,9 +78,11 @@ The inline tests call `parse_csharp` on short source texts and check the symbols
 - Every branch of `#if` is kept.
 - XML doc comments of every form become plain text, with generic and attribute syntax read.
 
-The C# test-map tests in `crates/cl-wiki/tests/testmap/csharp_go.rs` scan a small solution of xunit projects and check which test files the map finds and the `dotnet test` commands. They reach this parser, but they check the map, not the symbols. The health tests scan Rust fixtures only, and the pipeline, explanation and the Python and JavaScript tests in `crates/cl-wiki/tests/testmap/js_py.rs` use other languages. A broken parser would show there only as a wrong note or a missing test link.
+In `cl-wiki`, `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a small C# solution and reads the notes. A partial class is one type with the comment of the part that has one, its public methods are listed, an interface gives a C# pattern stub, and a program written as top-level statements still syncs. The test-map tests in `crates/cl-wiki/tests/testmap/csharp_go.rs` check which test files the map finds and the `dotnet test` commands, not the symbols.
 
-Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Properties' accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
+The health, link and explanation tests scan Rust fixtures, and the Python and JavaScript tests use their own languages.
+
+Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Property accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
 
 ## Gotchas
 

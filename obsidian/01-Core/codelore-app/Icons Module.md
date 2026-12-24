@@ -45,9 +45,9 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 - [[Doc View Module]] — from `draw`, `stat_tile`
 - [[Controls Module]] — from `caption`, `choice_tint`
 - [[Reading Module]] — from `heading_hue`, `style`
-- [[Settings Pages Module]] — from `appearance`, `appearance_offers_every_theme_and_animation_choice`
 - [[Menus Module]] — from `theme_menu_item`
 - [[Render Module (app)]] — from `title_bar`
+- [[Settings Pages Module]] — from `appearance`
 
 ## Tested by
 

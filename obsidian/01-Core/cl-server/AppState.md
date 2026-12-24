@@ -49,9 +49,9 @@ Declared as `pub(crate) struct AppState`.
 - [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `read_explanation`, `read_note`
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Settings Module (api)]] — from `cancel_embed_job`, `embed_closed`, `embed_models`, `read_embed_job`
-- [[Api Module]] — from `Fixture`, `backend_status`, `lock_claims`, `require_token`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `resume`
+- [[Api Module]] — from `backend_status`, `lock_claims`, `require_token`, `routes`
 
 ## Tested by
 

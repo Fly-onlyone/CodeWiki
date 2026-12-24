@@ -48,7 +48,6 @@ This file is find in note, opened with Ctrl+F. It owns the find bar: a small car
 ## Used by
 
 - [[codelore-app]] — from `find_bar`, `mark_finds`, `open_find`, `space_for_find`
-- [[App Module]] — from `the_find_card_counts_its_icon_buttons_at_their_size`, `the_find_card_gives_up_parts_to_stay_in_its_page`
 
 ## Tested by
 

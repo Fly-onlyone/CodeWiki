@@ -31,7 +31,6 @@ Members:
 
 - [[Ci Module]] — from `CheckFinding`, `fails`, `to_junit`
 - [[Security Module]] — from `Hit`, `SecurityFinding`
-- [[cl-wiki]] — from `scans_source_files_and_skips_tests`
 - [[Analysis Module (api)]] — from `security`
 - [[Analysis Module]] — from `security`
 - [[Check Module]] — from `check`

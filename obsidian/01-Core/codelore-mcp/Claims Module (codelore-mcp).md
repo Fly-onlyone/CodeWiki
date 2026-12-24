@@ -26,7 +26,6 @@ This module lets the bridge name itself to the backend, and track which wiki not
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_saved_or_proposed_note_is_forgotten_and_a_fault_keeps_it`, `each_claiming_listing_has_an_id_of_its_own`, `the_agent_id_is_made_once`
 - [[ClaimIds]] — from `agent_for`, `next`, `settle`
 
 ## Tested by

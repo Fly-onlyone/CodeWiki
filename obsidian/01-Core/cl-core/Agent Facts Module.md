@@ -37,7 +37,6 @@ The switch is one small text file, `agents-facts.txt`, in the data folder. `allo
 
 - [[codelore-app]] — from `reload_agent_projects`, `run_agent_settings_action`
 - [[Tool Use Module]] — from `own_project_hook`
-- [[Settings Pages Module]] — from `new`
 - [[Settings View Module]] — from `new`
 
 ## Tested by
@@ -55,7 +54,9 @@ cargo test -p codelore-app settings_pages::tests::
 
 The tests in the module guard the promise that the owner never gets more than they chose. A missing file, or a data folder that does not exist yet, means on. `on` and `off` are accepted in any case with spaces. Empty text, unknown words, binary bytes and an unreadable path all mean off. A saved value reads back, the folder is created when needed, and no draft file is left behind.
 
-They do not test the hook or the app that call these functions, nor a failed write in `save`.
+The tests of the app's settings pages hold what the owner sees. The Repositories page offers the switch as "Give agents a file's wiki facts before an edit". With nothing chosen it shows the module's default, on. The page shows the state it was given, on or off, and its control asks for the opposite one. The page also says that the facts are what the wiki note says about the file.
+
+They do not test the hook that calls `allowed`, nor that using the control in the app calls `save`, nor a failed write in `save`.
 
 ## Gotchas
 

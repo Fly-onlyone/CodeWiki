@@ -66,16 +66,17 @@ cargo test -p cl-wiki --test test_files
 
 ## What the tests protect
 
-The inline tests are pure: they build a manifest entry in memory and call `state` and `action` for every case. They hold in place that:
+The inline tests are pure: they build a manifest entry in memory and call `state` and `action`. They hold in place that:
 
-- A note whose subject is gone is `Gone` for any origin and any text, `Keep` for any input, except that a missing file is `Missing`, the stronger fact.
-- Every state is told apart. A CRLF copy of the body is still generated, and an adopted note counts as edited.
-- A note a person edited is never given `Regenerate`, for any state and input.
-- An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
+- A note whose subject is gone is `Gone` for any origin and any text, and `Keep` for any input, except that a missing file is `Missing`, the stronger fact.
+- The states are told apart. A CRLF copy of the body is still generated, and an adopted note counts as edited.
+- A note a person edited is never given `Regenerate`.
+- An unchanged input keeps a note. A changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
+- An explained note that was then changed by hand gets a proposal, not a merge.
 
-The pipeline tests (`crates/cl-wiki/tests/pipeline.rs`) run the same decisions through a real sync: a second run writes nothing, a source change rewrites only the affected notes, a hand-edited note gets a proposal and stays untouched, and an adopted note is never overwritten. The explanation tests check that a sync leaves an explained note alone, and that an explained note its owner edited gets a proposal. The briefing test reads a note waiting to be retired as gone. The health tests and the test-file tests use notes only as setup; they check the drift report and the test map, not these decisions.
+The pipeline tests run the same decisions through a real sync: a second run writes nothing, a source change rewrites only the affected notes, a hand-edited note gets a proposal and stays untouched, and an adopted note is never overwritten. The explanation tests check that a sync leaves an explained note alone, and that an explained note its owner edited gets a proposal. The briefing test reads a note waiting to be retired as gone. The health tests use notes only as setup for the drift report. The test-file tests only index a repository to read the test map, dead code and the security scan, and check no note state.
 
-Unprotected: that `Merge` really keeps the agent's text (the weave tests hold that), and a note edited by hand after an agent explained it, which is only `HumanEdited` and has no inline case.
+Unprotected: that `Merge` really keeps the agent's text. The weave and pipeline tests hold that.
 
 ## Gotchas
 

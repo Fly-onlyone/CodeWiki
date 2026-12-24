@@ -40,7 +40,11 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The inline tests check that messages differing only in digits group together, that different failures group apart and keep the default first, that an exception or an empty message keeps the default, that the log entry stands in for a missing message, and that `shape` changes digit runs only. They do not check that scrubbing happens first; the module relies on its caller for that.
+The inline tests check that messages differing only in digits group together, that different failures group apart and keep the default first, that an exception or an empty message keeps the default, that the log entry stands in for a missing message, and that `shape` changes digit runs only.
+
+The tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` also reach this module's crate. They check the error report switch on the settings page: it is off until the user turns it on, and a build without error reporting or an environment variable takes the choice away. They assert nothing about grouping.
+
+No test checks that scrubbing happens before `fingerprint`; the module relies on its caller for that.
 
 ## Gotchas
 

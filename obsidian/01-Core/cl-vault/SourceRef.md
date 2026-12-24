@@ -24,11 +24,11 @@ Declared as `pub struct SourceRef`.
 
 ## Used by
 
-- [[Generate Module]] — from `NoteInput`, `a_scan_without_a_hash_keeps_the_hash_a_writer_recorded`, `a_source_recorded_without_a_hash_holds_while_the_file_exists`
 - [[cl-wiki]] — from `input_of`
 - [[Manifest Module]] — from `Explained`
 - [[Own Project Tests Module]] — from `note`
 - [[Submit Module]] — from `explained`
+- [[Generate Module]] — from `NoteInput`
 - [[Adopt Module]] — from `cited_sources`
 - [[Sources Module]] — from `changed_sources`
 - [[NoteEntry]] — from `NoteEntry`

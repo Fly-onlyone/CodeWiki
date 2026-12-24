@@ -44,7 +44,6 @@ The root gets the app's `shortcuts`, and `root_keys` handles Escape, Up and Down
 ## Used by
 
 - [[codelore-app]] — from `open_main_window`
-- [[App Module]] — from `the_title_names_the_repository_except_on_home`
 
 ## Tested by
 

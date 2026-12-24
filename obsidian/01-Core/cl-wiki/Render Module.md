@@ -20,9 +20,7 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 The larger parts live in child modules. `crate_note` renders crates, modules and types. `flows` renders the architecture flows. `index` renders the operations note, each folder's map and the home note, with links to hand-written folders (`HandZone`). Its `Dirs` type groups the planned notes by folder once, with the map notes of the folders below each folder and a count of the notes below it, so the map of each folder is not a scan of every note. `summary` writes the one-sentence summary each note opens with, and reads the same `Dirs` for the count of a folder's notes. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note (see [[Test Notes Module]]). `ci` writes the workflow notes (see [[Ci Module (render)]]). `integration` writes integration notes.
 
-`RenderCtx::new` builds the note-level dependency maps from the index's edges. It skips edges inside one note and edges from a Go test file.
-
-Folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` and `count` come from [[Words Module]].
+`RenderCtx::new` builds the note-level dependency maps from the index's edges. It skips edges inside one note, edges that start in test code, and edges that rest on an equal method name alone (`Joined` in [[Analyze Module]]).
 
 The helpers that stay in `crates/cl-wiki/src/render.rs` are small: `zone_label`, `language_name`, `unit_noun`, `external_noun`, `build_role`, `lower_first`, and `cpp_override`, `csharp_override` and `kotlin_override`, which write the stub a type needs to take on an interface member.
 
@@ -55,14 +53,13 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Render Module (render)
 
 ## Depends on
 
-- [[Repo]] — uses `Repo`, `at`, `children_of`, `subtree_rank`
-- [[RenderCtx]] — uses `entry_points`, `functions_of`, `new`
-- [[Plan Module]] — uses `Planned`, `plan`
+- [[Repo]] — uses `Repo`, `children_of`, `subtree_rank`
 - [[Language]] — uses `Language`, `from_path`
 - [[C Module]] — uses `IMPL_ATTR`
-- [[Scan Module]] — uses `scan_repo`
 - [[Note Module]] — uses `join`
-- [[Words Module]] — uses `join_and`
+- [[Plan Module]] — uses `Planned`
+- [[Symbol]] — uses `Symbol`
+- [[Section]] — uses `Section`
 
 ## Used by
 
@@ -96,10 +93,10 @@ The larger suites reach this module through a full generation of fixture reposit
 - a module note opens with the first sentence as its summary, then the rest of the comment under `What it does`;
 - `How it works` lists calls in source order, and `Items` lists every item with signature and comment, counts private items with no comment, and stops at twenty;
 - an integration note says what is imported and at which version each build file asks for it;
-- the `Build and Test` note keeps its whole text, for a repository with every kind of build file and for a plain Cargo workspace;
-- a suite note, a `Tested by` section and the `Testing` note carry the facts about tests, and the map of a folder lists the suite;
+- the `Build and Test` note keeps its whole text, for a repository with every kind of build file and for a plain Cargo workspace, and says `1 package` in the singular;
+- suite notes, `Tested by` sections (which name the files the tests are in) and the `Testing` note carry the facts about tests, and the map of a folder lists the suite;
 - rules draw no pictures, and every note splits into its sections and joins back to itself;
-- a note that moved to a new place is rendered under a name no other note has, and the text an agent wrote in it is kept.
+- a note that moved is rendered under a name no other note has, and the agent's text in it is kept.
 
 The health, decisions and agent-docs suites use the generated vault as a fixture and say little about wording.
 

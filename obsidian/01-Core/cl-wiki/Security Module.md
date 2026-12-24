@@ -65,7 +65,6 @@ And 29 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `a_bare_command_is_the_process_one_only_where_imported`, `a_format_program_name_fires_only_when_its_first_word_is_filled_in`, `commands_built_from_interpolated_shell_strings`, `rules`
 - [[Ci Module]] — from `RULES`, `check`
 - [[Analysis Module (api)]] — from `security`
 - [[Analysis Module]] — from `security`
@@ -84,11 +83,11 @@ cargo test -p cl-wiki --test test_files
 
 ## What the tests protect
 
-The inline tests check each rule on small source strings, both ways: the rule fires on the risky shape and stays silent on the safe look-alike. They hold these promises: an `unsafe` block is reported but an `unsafe fn` signature is not, and a `// SAFETY:` comment silences a block; a secret needs both a secret-like name and a generated-looking value; SQL and plain HTTP are flagged only when built from interpolated values or aimed at remote hosts; disabled TLS checks, environment changes and world-writable modes are reported; test code is skipped; and each finding carries its level and a rule id declared in the CI rule table.
+The inline tests check each rule on small source strings, both ways: the rule fires on the risky shape and stays silent on the safe look-alike. They hold these promises: an `unsafe` block is reported but an `unsafe fn` signature is not, and a `// SAFETY:` comment silences a block; a secret needs a secret-like name and a generated-looking value, unless it has a known credential shape; SQL is flagged only with interpolated run-time values and plain HTTP only for remote hosts; disabled TLS checks, environment changes and world-writable modes are reported; test code is skipped; and each finding carries its level and a rule id declared in the CI rule table.
 
 The allowance marker is pinned both ways. `codelore-allow` silences a finding only in a comment and only for its own rule (or for any rule when no rule is named), and the legacy `codewiki-allow` still counts the same way.
 
-The integration tests run the scan over a fixture repository. They show that only Rust files outside test folders are read, that a comment holding `unsafe { }` or a URL gives nothing, that findings come out in file, line and rule order, and that a file deleted after indexing is skipped. They pin the command rule: a shell started with an interpolated string is flagged, a bare `Command` counts only where `process::Command` is imported, and a `format!` program name fires only when its first word is filled in. Another test shows that `check` turns findings into `security/...` rules, that a hard-coded secret fails the default gate, and that the text, SARIF and JUnit outputs name them. The test-file tests show that unit-test files kept apart from their module, and build scripts, give no finding.
+The integration tests run the scan over a fixture repository. They show that only Rust files outside test folders are read, that a comment holding `unsafe { }` or a URL gives nothing, that findings come out in file, line and rule order, and that a file deleted after indexing is skipped. They pin the command rule: a shell started with an interpolated string is flagged, a bare `Command` counts only where `process::Command` is imported, and a `format!` program name fires only when its first word is filled in. Another test shows that `check` turns findings into `security/...` rules, that a hard-coded secret fails the default gate, and that the text, SARIF and JUnit outputs name them. The test-file tests show that nothing is reported in a `tests` folder.
 
 Left unprotected: the world-writable and TLS rules through a full repository, and non-Rust files that look like Rust.
 

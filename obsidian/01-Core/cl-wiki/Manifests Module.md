@@ -66,9 +66,9 @@ And 14 more items.
 ## Used by
 
 - [[Repo]] — from `Repo`, `at`, `build`
-- [[cl-wiki]] — from `KnowsSerde`, `render_integration`
 - [[Generate Module]] — from `generate`, `generate_with`
 - [[Machine]] — from `Machine`, `new`
+- [[cl-wiki]] — from `render_integration`
 - [[Sync Module]] — from `describe_packages`
 
 ## Tested by

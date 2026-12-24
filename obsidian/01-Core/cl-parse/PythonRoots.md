@@ -61,19 +61,19 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The four inline tests in `crates/cl-parse/src/pyroots.rs` build a `PythonRoots` from lists of file paths and build-file texts, then ask `module` for the name of a file. Most of what `PythonRoots` promises is held there.
+The inline tests in `crates/cl-parse/src/pyroots.rs` build a `PythonRoots` from lists of file paths and build-file texts, then ask `module` for the name of a file. Most of what `PythonRoots` promises is held there.
 
 They hold in place:
 
 - A `src` folder in a project is a root with no `__init__.py`; files beside it are named from the project folder.
-- Roots declared by each supported build file give the module name that starts below the root, and a prefixed root puts its prefix first.
+- Roots that a build file declares give a module name that starts below the root, and a prefixed root puts its prefix first. The declarations tried are those of setuptools, poetry, hatch `packages`, `setup.cfg` and `setup.py`.
 - A `setup.py` whose root is computed in code is not followed: the file falls back to a folder-based name.
 - With no build file, the outermost folder with an `__init__.py` starts the name, and a `lib` or `src` at the top is dropped.
 - `in_package` tells a regular package from a namespace folder, and a top-level file is in none.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` run a whole scan over a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when a build file changes its module path. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` use a `uv` `src` layout and a `poetry` project below the root, and check that a change reaches their tests. A scan test in `crates/cl-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health tests scan Rust fixtures only.
+The pipeline tests scan a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when a build file changes its module path. The test map tests use a `uv` `src` layout and a `poetry` project below the root, and check that a change reaches their tests. A scan test in `crates/cl-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health, link and separate-test-file tests use Rust fixtures only.
 
-Left unprotected: `project_of` is only used through `module`, so two nested projects or two build files in one folder are not tested. The `__init__` name for a file with no segments, odd folder names, and a `.pyi` file counting as an init are not checked.
+Left unprotected: hatch `sources`, `pdm` and `maturin` declarations, two nested projects, two build files in one folder, the `__init__` name for a file with no segments, odd folder names, and a `.pyi` file counting as an init.
 
 ## Gotchas
 

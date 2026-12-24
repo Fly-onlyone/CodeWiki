@@ -54,7 +54,6 @@ The list is sorted by file, line, rule, then message, so output is stable betwee
 
 ## Used by
 
-- [[cl-wiki]] — from `check_notes_each_file_no_test_reaches`, `check_reports_security_findings_as_rules`
 - [[Check Module]] — from `check`
 
 ## Tested by
@@ -73,7 +72,7 @@ cargo test -p cl-wiki --test testmap
 
 The inline tests use hand-made findings and hold the output formats: the threshold decides failure, the text output has the expected line shape and totals, SARIF carries the required keys, the tool name `codelore` and every rule it reports, and JUnit fails only rules at the threshold, escapes XML characters, counts all rules in its header and keeps rule ids unique.
 
-Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite (`crates/cl-wiki/tests/testmap/near.rs`) runs `check` on the fixture of `crates/cl-wiki/tests/testmap.rs` and shows that the one source file no test reaches is reported as a note under `tests/unreached`, with line 0 and the message "No test reaches this file.", and that such a note alone does not fail an error threshold.
+Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite (`crates/cl-wiki/tests/testmap/near.rs`) runs `check` on the fixture of `crates/cl-wiki/tests/testmap.rs` and shows that the one source file no test reaches is reported as a note under `tests/unreached`, with line 0 and the message "No test reaches this file.", and that the findings of that fixture do not fail an error threshold.
 
 Left unprotected: the mapping of dead code, file health, doc drift and stale decisions into findings has no test here, so a wrong level for one of those rules would pass. The sort order is checked only through the fixtures, not by a test aimed at it.
 

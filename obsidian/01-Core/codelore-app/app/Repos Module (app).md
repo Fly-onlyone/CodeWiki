@@ -57,7 +57,6 @@ Two functions keep the loaded notes. `take_note_list` stores only the note list,
 ## Used by
 
 - [[codelore-app]] — from `assemble`, `connect`, `forget_repo`, `home_doc`
-- [[App Module]] — from `a_linked_worktree_is_known_as_one`, `a_start_argument_names_a_view_or_is_no_note`, `the_repository_list_splits_present_from_missing`
 
 ## Tested by
 

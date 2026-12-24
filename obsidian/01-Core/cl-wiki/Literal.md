@@ -54,7 +54,7 @@ An inline test holds the promise of `Literal` on a sample with plain, raw, byte 
 
 Another inline test shows that a test attribute written inside a string is no test, which is why literals are cut out first.
 
-The contracts and security tests use literals as a side effect. The contracts test reads route paths and URLs from the first argument of a call. The security test finds a secret, a plain-HTTP URL, a SQL string and a command built with `format!`, and sees nothing in a comment. The test-map tests find test functions and test-only regions in the same scan. They would fail if a literal were missed or misplaced, but they name no `Literal` rule. The health, briefing, coverage and refactor tests reach the scan only by indexing a Rust fixture.
+The contracts and security tests use literals as a side effect. The contracts test reads route paths and URLs from the first argument of a call. The security test finds a secret, a plain-HTTP URL, a SQL string and a command built with `format!`, and sees nothing in a comment. The test-map and test-file tests find test functions and test-only code with the same scan. They would fail if a literal were missed or misplaced, but they name no `Literal` rule. The health, briefing, coverage and refactor tests reach the scan only by indexing a Rust fixture.
 
 Unprotected: an unterminated string that ends at the end of the file, C strings, and offsets after non-ASCII text have no case of their own.
 

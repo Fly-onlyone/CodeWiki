@@ -39,7 +39,6 @@ An explanation is written from certain repository files. The vault records a has
 ## Used by
 
 - [[Explanations Module]] — from `brief`, `changed_files`, `changed_since_sync`, `gone_files`
-- [[Generate Module]] — from `a_scan_without_a_hash_keeps_the_hash_a_writer_recorded`, `a_source_recorded_without_a_hash_holds_while_the_file_exists`
 - [[cl-wiki]] — from `update_behind`
 - [[Edit Module]] — from `file_note`
 - [[Submit Module]] — from `explained`
@@ -67,7 +66,7 @@ The explanation tests check, end to end, the promises this module makes:
 - A file with CRLF line endings holds up no note. A hash of raw bytes still holds while the bytes are the same, is behind once they change, and a sync renews it to the hash every checkout makes, so a checkout with LF endings agrees.
 - A source recorded without a hash is turned back to a sync once its file is gone.
 
-The briefing, decisions, agent-docs and health tests reach this code by syncing a wiki or submitting a note, and assert nothing about hashes or behind lines. The queue tests list notes and briefs and need no changed file.
+The briefing, decisions and agent-docs tests reach this code by syncing a wiki or submitting a note, and assert nothing about hashes or behind lines. The queue tests list notes and briefs and need no changed file. The git test file `crates/cl-wiki/tests/git.rs` can reach this module through file dependencies, but calls none of its functions: it checks what git says about deleted, moved and changed files, not how a file is hashed.
 
 Unprotected: the path guard in `file_bytes` is tested only for a `..` part and an absent file; a colon or a leading slash or backslash has no test of its own. No test here names a file that cannot be read for a reason other than being absent.
 

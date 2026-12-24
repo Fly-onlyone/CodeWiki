@@ -26,22 +26,11 @@ The tests sit in `crates/codelore-app/src/app/tests.rs`, under `#[cfg(test)]`. T
 
 ## Items
 
-Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Find Card Module]], [[Graph View Module]], [[Init Module]], [[Menus Module]], [[Page Module]], [[Render Module (app)]], [[Repos Module (app)]], [[Search Module (app)]], [[Tabs Module]], [[Toolbar Module]].
-
-## Depends on
-
-- [[Find Card Module]] — uses `FIND_FIELD_LEAST`, `FIND_FIELD_MIN_WIDTH`, `FIND_ICON_BUTTON`, `FindCard`
-- [[codelore-app]] — uses `Repo`, `SEARCH_HINT`, `SEARCH_HINT_SHORT`, `first_bounds`
-- [[Tabs Module]] — uses `FRAMES_ADRIFT`, `focus_adrift`, `focus_leaves_home`, `moves_focus`
-- [[Repos Module (app)]] — uses `names_no_view`, `parse_repos`, `startup_command`
-- [[Toolbar Module]] — uses `search_hint`, `toolbar_fit`
-- [[cl-core]] — uses `APP_NAME`
-- [[Menus Module]] — uses `recent_menu_entries`
-- [[Render Module (app)]] — uses `window_title`
+Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Editing Module]], [[Find Card Module]], [[Graph View Module]], [[Init Module]], [[Menus Module]], [[Page Module]], [[Render Module (app)]], [[Repos Module (app)]], [[Search Module (app)]], [[Tabs Module]], [[Toolbar Module]].
 
 ## Tested by
 
-19 tests in `crates/codelore-app/src/app/tests.rs`.
+20 tests in `crates/codelore-app/src/app/tests.rs`.
 
 ```sh
 cargo test -p codelore-app app::tests::
@@ -49,9 +38,9 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests check the window's measures that need no screen: the layout rules hold at every zoom, the find card gives up its parts in a fixed order to stay inside its page and counts its icon buttons at their real size, and the toolbar drops labels before it runs past its edge. They hold the search hint short enough never to be cut, the zoom key parsing, the first window inside the free part of the screen (also on a small screen at 150 percent), how the repository list splits present from missing, and how a linked worktree is recognised.
+The tests check the window's measures that need no screen. The layout rules hold at every zoom, the find card gives up its parts in a fixed order to stay inside its page, and the toolbar drops labels before it runs past its edge. The search hint shortens rather than being cut. They hold the zoom key parsing, the first window inside the free part of the screen, also on a small screen at 150 percent, how the repository list splits present from missing, and how a linked worktree is recognised.
 
-A start argument ending in a colon names a view, and a mistyped view is not tried as a note while a drive letter, a note name or a path still is. Closing stops only a local backend and not during an update; a backend named by `CODELORE_URL` is left alone. The title names the repository except on Home. The Open Recent list is newest first, leaves out the open project and has as many rows as the tray.
+A start argument ending in a colon names a view, and a mistyped view is not tried as a note while a drive letter, a note name or a path still is. Closing stops only a local backend and not during an update, and a backend named by `CODELORE_URL` is left alone. The title names the repository except on Home. The Open Recent list is newest first, leaves out the open project and has as many rows as the tray. An editor asked for on a note opens only when that note is on screen, not on the page shown before it.
 
 Focus rules are checked as pure functions. The keys return to the app once the user leaves Home with its field focused. Home's field takes the keys when Home opens, unless the palette or a menu took them meanwhile. A focus on something not drawn waits a few frames before the app takes it. For background runs, an older run never replaces a page the user asked for later, and the busy line clears only when the last run ends.
 

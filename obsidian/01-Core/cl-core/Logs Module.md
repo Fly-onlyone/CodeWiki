@@ -63,7 +63,7 @@ And 18 more items.
 
 - [[codelore-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
 - [[cl-telemetry]] — from `flush`, `init`, `map_record`
-- [[cl-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `start_in`
+- [[cl-client]] — from `start_in`
 - [[codelore]] — from `main`
 - [[Local Module]] — from `serve_command`
 - [[Paths Module]] — from `migrate_with`

@@ -49,12 +49,12 @@ Defined at the crate root:
 
 - [[Params Module]] — uses `AnswerParams`, `BriefParams`, `CloseParam`, `ContextParams`
 - [[Format Module]] — uses `brief_text`, `close_text`, `field`, `impacted_file_text`
-- [[Bridge Module]] — uses `CLOSE_OFF`, `OPEN_OFF`, `answered`, `connected_with`
 - [[Review Module (tools)]] — uses `MAX_MODEL_LEN`, `RETIRE_HELD`, `REVIEW_OFF`, `one_line`
-- [[Agents Off Module]] — uses `add`, `file`, `refusal`, `repo_refusal`
-- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`, `save_close`, `save_open`
-- [[Bridge]] — uses `Bridge`, `call`, `call_global`, `screen`
+- [[Bridge Module]] — uses `CLOSE_OFF`, `answered`, `pretty`, `text`
 - [[Guard Module]] — uses `hide_in_contracts`, `hide_in_workspace`, `repo_arg`
+- [[Backend]] — uses `proposal`, `proposals`, `review_proposal`
+- [[Bridge]] — uses `call`, `call_global`, `screen`
+- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 
 ## Tested by
 

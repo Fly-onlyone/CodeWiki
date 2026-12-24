@@ -59,7 +59,6 @@ And 3 more items.
 
 - [[Own Project Tests Module]] — from `a_file_is_read_against_the_call_and_never_on_another_machine`, `a_file_that_changed_since_its_note_was_written_is_stale`, `a_note_of_the_whole_file_speaks_before_one_of_some_of_its_symbols`, `a_patch_gives_the_files_it_updates_once_and_in_order`
 - [[Tool Use Module]] — from `Edited`, `backend_budget_in`, `edit_facts`, `of`
-- [[codelore]] — from `the_legacy_texts_name_the_old_plugin_and_the_renamed_one`
 
 ## Tested by
 
@@ -73,9 +72,11 @@ cargo test -p codelore --test plugins
 
 ## What the tests protect
 
-The tests that hold this code are inline in the own project tests module, and the plugin test file holds one more fact. Inline, they check patch parsing (each updated file once and in order, no hunk line posing as a header), which tools edit for each host, and which commands count as a search, including `cd dir &&`, variables, the call operator and Windows `find` used as a filter. They check the search reminder for both hosts and for the old plugin's tool names, and that a path is read against the call's folder and never on another machine. They check the order in which `choose_note` picks a note, and that `OwnWiki::file_note` answers from the vault alone, marks a note stale when the file changed, treats CRLF as the same file, trusts an empty hash, and gives nothing for a file in the vault or a vault with no notes.
+The tests that hold this code stand in the own project tests module, a test file beside the source, and the plugin test file holds one more fact. The first check patch parsing (each updated file once and in order, no hunk line posing as a header), which tools edit for each host, and which commands count as a search, including `cd dir &&`, variables, the call operator and Windows `find` used as a filter. They check the search reminder for both hosts and for the old plugin's tool names, and that a path is read against the call's folder and never on another machine. They check the order in which `choose_note` picks a note, and that `OwnWiki::file_note` answers from the vault alone, marks a note stale when the file changed, treats CRLF as the same file, trusts an empty hash, and gives nothing for a file in the vault or a vault with no notes.
 
-The plugin test only checks that `LEGACY_CLAUDE_TOOL_PREFIX` has the form of the old plugin and server name. Nothing runs the hook through a real agent. The Codex input shape is checked against what the code assumes, not against Codex itself.
+The plugin test only checks that `LEGACY_CLAUDE_TOOL_PREFIX` has the form of the old plugin and server name. The git test file `crates/cl-wiki/tests/git.rs` is listed because it can reach this module through file dependencies. It calls no function of it and asserts nothing about it: it guards the questions a sync asks git.
+
+Nothing runs the hook through a real agent. The Codex input shape is checked against what the code assumes, not against Codex itself.
 
 Left unprotected: `BACKEND_BUDGET`, `CARDS_PER_CALL`, `FULL_CARDS` and `LINES_PER_CALL` are not asserted here; the tool-use hook uses them.
 

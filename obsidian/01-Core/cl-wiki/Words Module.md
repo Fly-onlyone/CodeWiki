@@ -48,9 +48,9 @@ The safety helpers work like this:
 - [[Ci Module (render)]] — from `cut`, `list_and`, `node_label`, `quoted`
 - [[Stages Module]] — from `file_notes`, `startup_flow_notes`, `unit_notes`
 - [[Plan Module]] — from `module_title`
-- [[Render Module]] — from `formats_lists_and_labels`
 - [[Test Notes Module]] — from `own_tests`
 - [[Suites Module]] — from `suites`
+- [[Tally]] — from `names_up_to`
 
 ## Tested by
 
@@ -69,18 +69,18 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin the helpers on examples. `title_case` gives `Hash`, `Note Lifecycle` and `Cw Core`, so both separators are treated alike. `title_safe` keeps ordinary names whole (spaces inside, `%`, a lone `$`, Japanese, emoji, the Persian and family-emoji joiners) and changes a name only for a backtick, a line break or direction mark, `%%`, or two dollar signs. `path_span` leaves ordinary paths alone, including the `.github/workflows` path and a path with a colon, and changes the ones that could break a note. `count` and `join_and` have one example each for one, two and three items.
+The inline tests pin the helpers on examples. `title_case` gives `Hash`, `Note Lifecycle` and `Cl Core`, so both separators are treated alike. `title_safe` keeps ordinary names whole (spaces inside, `%`, a lone `$`, Japanese, emoji, the Persian and family-emoji joiners) and changes a name only for a backtick, a line break or direction mark, `%%`, or two dollar signs. `path_span` leaves ordinary paths alone, including a workflow path and a path with a colon, and changes the ones that could break a note. `count` and `join_and` have examples only.
 
-The pipeline suites run the generator end to end and use the helpers only through the notes that come out. Their `run_settled` helper lints every generated note in strict mode, checks that every link resolves and that a second run writes nothing, so a helper that produced a broken title or span would fail there. The explained-note, test-suite and move tests assert on exact note text and names, such as module titles, `Pricing Module (store)` style titles of notes that move between packages, and the counts and lists in suite notes. They do not feed in names with backticks or hidden marks. The agent-docs suite checks the routing table written into the briefing and does not call these helpers on odd names.
+The pipeline suites run the generator end to end and use the helpers only through the notes that come out. Their `run_settled` helper lints every generated note in strict mode, checks that every link resolves and that a second run writes nothing, so a helper that produced a broken title or span would fail there. The workflow and odd-name tests feed in names with backticks, comment marks and direction marks. The explained-note, test-suite and move tests assert exact note text and names, such as `Pricing Module (store)` for a note that moves to a renamed package.
 
-The health and decisions suites only generate a small wiki as a setup step. Their asserts are about dead code, documentation drift, file scores and decision records, not about how a name is written.
+The health, decisions and agent-docs suites only generate a small wiki as a setup step. They do not assert how a name is written.
 
-Left unprotected: `count(0, ...)`, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, `one_line` and `span` on their own, and nouns with an irregular plural.
+Left unprotected: `count` of zero, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, `one_line` and `span` on their own, and nouns with an irregular plural.
 
 ## Gotchas
 
 - `count` only adds `s`. It cannot make an irregular plural, so a noun must be one that takes a plain `s` (`other language` gives `other languages`).
-- `title_case` keeps the rest of each word as written and treats `-` like `_`, so `cl-core` gives `Cw Core`.
+- `title_case` keeps the rest of each word as written and treats `-` like `_`, so `cl-core` gives `Cl Core`.
 - `title_safe` changes `%` and `$` only when the name holds `%%` or at least two `$`. A name with one of each stays as it is.
 - Invisible characters that make up ordinary names stay; `is_hidden_mark` removes only the others, such as direction marks.
 - All the helpers are `pub(crate)`. Code outside the crate cannot call them.

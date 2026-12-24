@@ -33,7 +33,7 @@ Declared as `pub enum Reporting`.
 ## Used by
 
 - [[cl-telemetry]] — from `MODE`, `choose`, `reporting`
-- [[Settings Pages Module]] — from `Fixture`, `Model`
+- [[Settings Pages Module]] — from `Model`
 
 ## Tested by
 

@@ -75,14 +75,14 @@ Defined at the crate root:
 
 ## Depends on
 
-- [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_READ`
 - [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_MANIFESTS`
-- [[Proposal Module]] — uses `Inferred`, `Offer`, `Proposal`, `create`
-- [[Generate Module]] — uses `CARRIED`, `Links`, `MOVED`, `Moved`
+- [[Generate Module]] — uses `CARRIED`, `Links`, `MOVED`, `NoteInput`
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
 - [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNIT_FILES`, `MAX_UNREACHED`
-- [[Git Module]] — uses `at_head`, `changed`, `head_commit`, `history_paths`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
+- [[Filemap Module]] — uses `MAX_FILES_LISTED`, `folder`, `folder_summary`, `home_summary`
+- [[RenderCtx]] — uses `composition`, `dep_bullets`, `entry_label`, `link`
+- [[Words Module]] — uses `count`, `join_and`, `one_line`, `path_span`
 
 ## Used by
 
@@ -118,9 +118,9 @@ Left unprotected: no test runs the commands the test map writes, so a command ca
 ## Gotchas
 
 - `commands`, `gone`, `level`, `rustscan`, `words` and `workflows` are private modules. Use them through the public modules that wrap them. `zones` is public. `explain`, `ci` and `test_notes` are not modules of the crate root: they are private children of `render`.
-- `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template. It is 4 now: version 4 renamed the product in the notes from CodeWiki to CodeLore, so every note was rewritten once.
+- `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template. It is 4: version 4 renamed the product in the notes from CodeWiki to CodeLore.
 - `KeptGone`, `LintRuleCount` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved, and which lint rules warned. They are part of `Report`. `Report` also lists the explained notes now behind the code, keeps those their owner edited apart (`behind_edited`) because no agent's queue lists them, and carries a `summary` of sentences that the command line, the MCP tool and the app all print.
-- The manifest gives the two sibling crates `cl-embed` and `cl-illustrate` an explicit version (now `0.11.1`) next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
+- The manifest gives the two sibling crates `cl-embed` and `cl-illustrate` an explicit version next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
 - `cl-illustrate` is listed twice: once as a normal dependency with a version, and once under `[dev-dependencies]` with a path only. Tests use the second entry, so it needs no version bump.
 - `serde` is built with the `rc` feature. The test map keeps one list of paths for many files as a shared `Arc` slice and still saves it as JSON, which needs that feature.
 - A sync logs where its time went: `reindex` and `generate_with` each end with one Info line of stage times. `scripts/sync-scale.ps1` reads them by their wording.

@@ -48,12 +48,11 @@ Members:
 
 - [[Settings Module (cl-server)]] — from `change`, `describe`, `listing_problem`, `resolved`
 - [[cl-embed]] — from `from_settings`, `list_models_in`
-- [[Semantic Module]] — from `configure`, `the_slot_takes_another_embedder_while_the_old_one_is_in_use`
-- [[cl-server]] — from `no_model_server`
-- [[cl-wiki]] — from `no_model_server`
+- [[Semantic Module]] — from `configure`
 - [[Commands Module (codelore)]] — from `run`
 - [[Serve Module]] — from `run`
 - [[Host]] — from `Host`
+- [[Slot]] — from `configure`
 
 ## Tested by
 

@@ -40,7 +40,7 @@ There are three ways to write. `store_vectors` inserts rows and deletes every ve
 ## Used by
 
 - [[cl-index]] — from `nearest`, `prune_vectors`, `store_vectors`, `upsert_vectors`
-- [[Semantic Module]] — from `an_index_from_before_the_embedder_was_recorded_still_matches`, `embed_one`
+- [[Semantic Module]] — from `embed_one`
 - [[Run]] — from `store`
 
 ## Tested by

@@ -18,14 +18,14 @@ This module holds what all the language extractors share: [[Python Module]], [[T
 
 The helpers are small. `named` and `field_all` list tree-sitter children. `dotted` and `split_qualified` cut names into segments. `collapse` squeezes a declaration into one line, drops a trailing `{`, `:`, `;` or `=`, and cuts it to 300 characters. `block_doc` reads a doc comment that starts with `/**`. `dedent` strips shared indent. `marker_name` reads a decorator name after `@`.
 
-Path rules: `python_module` hands over to [[PythonRoots]]. `ts_module` is the path without the extension, each segment made a valid identifier by `sanitize`. `java_default_package` and `csharp_default_namespace` use the directory, also through `sanitize`. `sanitize` itself lives in [[Ident Module]]; this module only imports it. `resolve_ts_import` follows a relative TypeScript import by trying the path, then each extension, then an `index` file.
+Path rules: `python_module` hands over to [[PythonRoots]]. `ts_module` is the path without the extension, each segment made a valid identifier by `sanitize` from [[Ident Module]]. `java_default_package` and `csharp_default_namespace` use the directory, also through `sanitize`. `resolve_ts_import` follows a relative TypeScript import by trying the path, then each extension, then an `index` file.
 
 `link_imports` runs once after all files are parsed. It builds the set of repository modules per language, then rewrites each file's imports:
 
 - Python: repository modules first, then modules next to the script, then the standard library list (dropped), else an external package.
 - Java and Kotlin: one shared package set. `java`, `javax`, `jdk`, `sun` (and `kotlin` for Kotlin) are dropped; the rest is external.
-- C#: `global using` lines are spread over every namespace. Platform namespaces (`System`, a few `Microsoft.*`) are dropped. Other outside namespaces are matched to a NuGet id from project files (`nuget_ids`), else named by their root.
-- Go: an import is a whole package. It is a repository package (its segments pass through `sanitize`), dropped as standard library or generated code, or an outside module found from `go.mod` requires or a guess from the host (`GoBuild`).
+- C#: a `global using` of repository code is spread over every namespace; one of a package stays with its file. Platform namespaces (`System`, a few `Microsoft.*`) are dropped. Other outside namespaces are matched to a NuGet id from project files (`nuget_ids`), else named by their root.
+- Go: an import is a whole package. It is a repository package (its segments pass through `sanitize`), dropped as standard library or as a path of a repository module with no such package, or an outside module found from `go.mod` requires or a guess from the host (`GoBuild`).
 
 An external import keeps one segment naming the package, and what it takes goes in the `external` field.
 
@@ -97,11 +97,11 @@ The inline tests in `crates/cl-parse/src/lang.rs` cover the path and text rules:
 - A relative TypeScript import resolves by trying the path, each extension and an `index` file; a non-relative one gives `None`. `ts_module` names a file by its path.
 - `ts_package` names an outside package, and gives none for a Node built-in or an alias such as `@/x`.
 - A C# namespace is mapped to its NuGet package, with platform namespaces left out (`System` is not `Systematic`).
-- `collapse` and the other text helpers clean declaration text.
+- `collapse`, `block_doc` and `dedent` clean declaration and comment text.
 
-`link_imports` has no direct inline test. The `cl-wiki` scan tests hold it from the outside: the pipeline tests scan Go, Java, Kotlin and Python repositories and check the written notes, and the test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a Python test file links to the module it imports, so a wrong name from `python_module` breaks them (their fixtures use `src/shop` and `app` layouts). A failing test says an import was classified differently, but not which language branch did it. The health and explanation tests scan Rust fixtures, which this module does not sort.
+`link_imports` has no direct inline test. The `cl-wiki` scan tests hold it from the outside. The pipeline tests scan C#, Go, Java, Kotlin and Python repositories and check the written notes: which outside packages get an integration note, and that a repository package does not. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a Python test file links to the module it imports, so a wrong name from `python_module` breaks them. A failing test says an import was classified differently, but not which language branch did it. The health, link and explanation tests scan Rust fixtures, which this module does not sort.
 
-Left unprotected: the Python standard library list, the Node built-in list, the Java rule that keeps two segments of an outside package, the Go host guess and `go.mod` requires, `block_doc`, `dedent` and `marker_name` have no test of their own that I found. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
+Left unprotected: no test of its own holds the Python standard library list, the Node built-in list, `marker_name`, or the Go host guess. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
 
 ## Gotchas
 

@@ -64,7 +64,6 @@ And 22 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `checks_only_the_agents_sections_of_an_explained_note`, `finds_dead_code_without_false_alarms`
 - [[Analysis Module (api)]] — from `dead_code`, `doc_drift`, `file_health`
 - [[Refactor Module]] — from `extract_types`, `move_functions`, `split_files`
 - [[Analysis Module]] — from `dead_code`, `doc_drift`, `health`
@@ -90,14 +89,13 @@ Inline tests hold the small readers of the module: the count of parameters witho
 The tests in their own files run the three analyses on fixture repositories:
 
 - dead code: unused private items are found as `Likely` and used ones are not; a private item used through a receiver, a macro, a constant or a private trait called through `&dyn` stays alive; items local to a function are never reported; a method whose name another method of its crate shares is at most `Possible`;
-- test files and a crate's build script are neither dead nor risky code, while an unused function in a module whose name merely ends in `build` is still `Likely`; the security scan finds nothing in test folders;
-- unit tests kept in a separate file credit their module and run with it;
+- unit tests in files of their own and a crate's build script are not dead code, while an unused function in a module whose name merely ends in `build` is still `Likely`;
 - file health: a file gets a score with reasons for what lowered it, and the worst file comes first;
 - a cycle means two sibling files that use each other, not a module with its parent, and not a guessed low-confidence edge;
 - documentation drift: coverage is counted, and dead paths, broken links and changed sources are reported;
 - an explained note is checked only in the sections the agent wrote, and a note that waits to be retired gives one `SubjectGone` finding.
 
-The briefing tests reach the module through the flow that decides what an agent is told.
+The briefing tests reach the module through that last finding.
 
 Unprotected: the `Likely` and `Possible` split for languages other than Rust, the entry points of Go, C#, Kotlin and C, the thresholds of each penalty in a score, and the `MissingSource` kind.
 

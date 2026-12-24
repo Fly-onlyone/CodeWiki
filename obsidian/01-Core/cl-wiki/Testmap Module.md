@@ -18,11 +18,11 @@ Answers three questions about tests, in seven languages: Rust, C#, Go, Java and 
 
 Reachability is the same for every language. Two things differ, and a `TestLanguage` entry holds both: what a test is, and the command that runs it. The static `LANGUAGES` list holds one entry per language.
 
-`gather` reads the facts of a repository (from the index, or from a scan through `test_map_of`) and builds an `Env` of project facts. For each file of a known language, the entry says whether it is test code and which tests it holds. Files kept apart from the code are integration tests; other files with tests are unit tests, and `credits_of` credits a Rust unit-test file beside its module to that module. The entry then derives a command. `gather` also adds what the import graph lacks: a C header and its source merge, and `go_package_groups` builds a `Groups` relation, since Go test files build with every file of their folder without importing it.
+`gather` reads the facts of a repository (from the index, or from a scan through `test_map_of`) and builds an `Env` of project facts. For each file of a known language, the entry says whether it is test code and which tests it holds. Files kept apart from the code are integration tests; other files with tests are unit tests, and `credits_of` credits a Rust unit-test file beside its module to that module. A library root named by the manifest counts as a module file here. `gather` also adds what the import graph lacks: a C header and its source merge, and `go_package_groups` builds a `Groups` relation, since Go test files build with every file of their folder without importing it.
 
-`map_of` numbers the files in path order and runs `TestReach`, a breadth-first search that finds every test file that depends on a source file, with its step count. A group's tests are reached in one step. One step is direct and listed in full. Farther files are indirect: `indirect` names the first 8 (`MAX_LISTED`) and `indirect_total` counts all. A file with functions and no tests reaching it is `untested`.
+`map_of` numbers the files in path order and runs `TestReach`, a breadth-first search that finds every test file that depends on a source file, with its step count. One step is direct and listed in full. Farther files are indirect: `indirect` names the first 8 (`MAX_LISTED`) and `indirect_total` counts all. A file with functions and no tests reaching it is `untested`; a build script never is.
 
-`TestMap::nearest` merges the nearest lists of a set of files. `impacted_tests` sorts the changed paths and hands them to `reached_by`. That function walks from each changed file with `distances`, which expands groups too, and adds the unit-test files kept apart that are credited to the file, at distance 0. It keeps each test file with its smallest distance and the changed files that reach it, and lists changed source files no test reaches. `impacted_tests` sorts nearest first and folds files into commands.
+`TestMap::nearest` merges the nearest lists of a set of files. It takes integration files within `NEAR_HOPS` (3) steps first, and only then unit-test files of other modules. `impacted_tests` sorts the changed paths and hands them to `reached_by`. That function walks from each changed file with `distances`, which expands groups too, and adds the unit-test files credited to the file, at distance 0. `impacted_tests` sorts nearest first and folds files into commands.
 
 ## Items
 
@@ -59,19 +59,19 @@ Submodules: [[C Module (testmap)]], [[Csharp Module (testmap)]], [[Go Module (te
 - [[Model Module]] — uses `Edge`, `FileRecord`
 - [[Workspace Module]] — uses `module_path`, `owning_crate`
 - [[Go Module (testmap)]] — uses `GoTests`, `go_package_groups`
-- [[Detect Module]] — uses `is_test_file`, `references_a_test_framework`
 - [[JsRepo]] — uses `JsRepo`, `read`
+- [[PythonRoots]] — uses `PythonRoots`, `read`
 
 ## Used by
 
-- [[cl-wiki]] — from `a_file_many_tests_reach_through_a_barrel_names_eight_and_counts_all`, `a_python_project_without_pytest_runs_unittest_by_module_name`, `a_test_file_carries_no_suite_note_in_its_json`, `impact_of`
-- [[Suites Module]] — from `Group`, `direct_units`, `file`, `map`
 - [[JvmTests]] — from `JvmTests`, `classes`, `command`, `commands`
 - [[Js Module]] — from `JsTests`, `command`, `commands`, `find_tests`
+- [[Suites Module]] — from `Group`, `direct_units`, `name_notes`, `scripted_tests`
 - [[Csharp Module (testmap)]] — from `CSharpTests`, `command`, `commands`, `is_test_file`
 - [[Go Module (testmap)]] — from `GoTests`, `command`, `commands`, `go_package_groups`
 - [[CTests]] — from `CTests`, `command`, `commands`, `is_test_file`
 - [[PythonTests]] — from `PythonTests`, `command`, `commands`, `is_test_file`
+- [[Repo]] — from `Repo`, `at`, `build`, `new`
 
 ## Tested by
 
@@ -89,32 +89,29 @@ cargo test -p cl-wiki --test testmap
 
 The tests in `crates/cl-wiki/tests/testmap.rs` and its language files build a small fixture repository for each language and hold the promises the wiki and the impact tool rely on:
 
-- Each test file is found with its tests, its kind and the right command to run it, in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, including the package managers' own commands.
-- Source files are mapped to the tests that reach them directly or through other files, and a file no test reaches is listed as untested.
-- In Go, every non-test file of a package reaches the test files of its folder directly, an external `_test` package included, while a package that imports it is one step farther.
-- The tests a change can break are listed nearest first, with commands folded per language.
-- Unit tests kept in a file beside their module are credited to that module and run with it.
+- Test files are found with their tests, kind and command, in Rust, C#, Go, the JVM languages, C++, Python and JavaScript.
+- Source files are mapped to the tests that reach them, and a file no test reaches is listed as untested.
+- A Go package's test files reach its every non-test file directly, and a package that imports it is one step farther.
+- A change lists its tests nearest first, with commands folded per language.
 - The map built from a scan equals the map built from the index, and a test file carries no suite note in its JSON.
-- The nearest test files are the fewest steps away; at most eight are named and the rest are counted, also behind a barrel file. This guards the memory of the map.
+- The nearest test files are the fewest steps away, at most eight are named and the rest counted. Unit tests in a file of their own are near only when no integration file is, also under a library root the manifest names.
 
-The unit tests in `crates/cl-wiki/src/testmap/tests.rs` pin the Rust command for each kind of file, the breadth-first helpers, and that equal lists are stored once. They also compare with the old ways: Go package groups reach what the old package edges reached, and the unit-test files kept apart match a pass over all test files.
+`crates/cl-wiki/tests/test_files.rs` holds that unit tests kept beside a module are credited to it and run with it, that a build script is never untested, and that the check reports each unreached file as a note. The unit tests in `crates/cl-wiki/src/testmap/tests.rs` pin the Rust command for each layout, the graph walks, that equal lists are stored once, and that Go groups reach what the old package edges reached.
 
-Left unprotected: only the languages and layouts the fixtures use. Memory use and run time are not measured. A test the parser cannot see, or one started by a script, is invisible to every test here.
+Left unprotected: only the languages and layouts the fixtures use. Memory use and run time are not measured.
 
 ## Gotchas
 
 - A test file that itself changed is at distance 0.
 - Paths with backslashes are normalised to slashes.
 - `indirect` holds at most 8 paths. Use `indirect_total` for the real count.
-- Go package groups are not edges and are not in the index. Only the map and `impacted_tests` know them, so a query on the edges alone will not show that a Go file reaches its package's tests.
-- Rust: only files directly in a `tests/` folder get an integration command. Helper modules deeper in it get an empty command.
-- Go, Java and Kotlin, and C and C++ fold the names of several tests into one filter. Past 8 names the run is the whole package, module or executable.
-- C#: `--filter` is added only for VSTest projects. A project on Microsoft.Testing.Platform runs whole.
-- Go benchmarks go to `-bench`. A file of benchmarks alone runs with `-run '^$'`, so it runs no test.
+- Go package groups are not edges and are not in the index. A query on the edges alone will not show that a Go file reaches its package's tests.
+- Rust: a file below `tests/` gets an integration command only as part of a test target. A shared helper folder such as `tests/common/` gets an empty command.
+- Go, Java and Kotlin, and C and C++ fold several test names into one filter. Past 8 names the run is wider.
 - A file with only declarations and re-exports is never called untested, because it has no functions.
 - A test file that cannot be read from disk is skipped without an error.
 - The nearest-test data holds numbers that point into `test_files` and is not saved in JSON. A map read back from JSON lists no nearest test files.
-- The map does not know suites. [[Suites Module]] groups the integration test files into notes from this map, and `name_notes` fills each file's `note` afterwards, so a map straight from `test_map` has no suite note for any file.
+- The map does not know suites. [[Suites Module]] groups the integration test files into notes, and `name_notes` fills each file's `note` afterwards.
 
 ## See also
 

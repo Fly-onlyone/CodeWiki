@@ -61,14 +61,14 @@ Submodules: [[Controls Module]], [[Table Module]].
 
 ## Depends on
 
-- [[Table Module]] — uses `CHIP_ROOM`, `PATH_PART_CAP`, `TEXT_FLOOR_CHARS`, `column_floors`
-- [[Doc Module]] — uses `Choice`, `Stat`, `Table`, `chip`
+- [[Table Module]] — uses `draw_row`, `draw_table`, `measured_floors`, `row_keys`
+- [[Doc Module]] — uses `Choice`, `Stat`, `disabled`, `on`
 - [[Controls Module]] — uses `row`, `secret_control`, `select_control`, `setting_row`
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
-- [[Doc]] — uses `Doc`, `heading`, `new`
 - [[Icons Module]] — uses `LOGO`, `color`
 - [[Entrances Module]] — uses `STAGGER_CAP`
 - [[Action]] — uses `Action`
+- [[Block]] — uses `Block`
 
 ## Used by
 

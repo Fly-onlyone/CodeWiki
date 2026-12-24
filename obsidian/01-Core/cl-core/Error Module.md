@@ -36,8 +36,8 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 - [[cl-index]] — from `document_opening`, `documents`, `matches`, `nearest`
 - [[Query Module]] — from `answer`, `check_vault_path`, `context`, `dependency_path`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `brief`
-- [[Semantic Module]] — from `behind`, `built`, `embed`, `embed_documents`
 - [[Sync Module]] — from `apply_renames`, `carry`, `choose_leaving`, `describe_packages`
+- [[Semantic Module]] — from `behind`, `built`, `embed_documents`, `embed_documents_with`
 - [[Service Module]] — from `built`, `index_note`, `index_notes`, `is_stale`
 
 ## Tested by

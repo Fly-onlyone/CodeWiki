@@ -35,13 +35,13 @@ Declared as `pub struct ParsedFile`.
 ## Used by
 
 - [[cl-parse]] — from `resolve`, `resolve_calls`, `resolve_impls`, `resolve_mods`
-- [[C Module]] — from `calls`, `kinds`, `parse`, `parse_c`
-- [[Typescript Module]] — from `call_order`, `parse_typescript`, `parse_typescript_with`, `parsed`
-- [[Cfamily Module]] — from `includes_of`, `merge`, `merged`, `rename_facts`
-- [[Csharp Module]] — from `call_order`, `parse_csharp`, `parsed`, `symbol`
-- [[Go Module]] — from `parse`, `parse_go`, `symbol`
-- [[Kotlin Module]] — from `parse_kotlin`, `parsed`, `symbol`
+- [[Cfamily Module]] — from `includes_of`, `merge`, `rename_facts`
 - [[Scan Module]] — from `Scan`, `parse_other`, `take_symbols`
+- [[Lang Module]] — from `link_imports`, `modules_of`
+- [[Rust Module]] — from `Extractor`, `parse_rust`
+- [[Typescript Module]] — from `parse_typescript`, `parse_typescript_with`
+- [[Sink]] — from `Sink`, `new`
+- [[C Module]] — from `parse_c`
 
 ## Tested by
 
@@ -67,11 +67,11 @@ They hold in place:
 
 - Symbols come back with the right kind, visibility, doc text, signature and attributes. The `cfg(test)` marker lands only on items compiled for tests, never on `cfg(not(test))` or a feature that merely has `test` in its name.
 - `use` lines are flattened to one import per name, with aliases, glob imports and `pub use` kept.
-- Calls keep their path, whether they were method calls, the enclosing type, and the place where they stand. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
+- Calls keep their path, whether they were method calls, the enclosing type and their place. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
 - Impl facts, module declarations, type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The `cl-wiki` tests reach this type through a full scan. The health tests lean on the lists most: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant and a local item in a function not to be reported as dead. A list that lost one of these facts would report live code as dead. The test-map tests, such as those in `crates/cl-wiki/tests/testmap/js_py.rs`, rely on the same lists to link a test file to the code it imports.
+The `cl-wiki` tests reach this type through a full scan. The health tests lean on the lists most: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant and a local item in a function not to be reported as dead. A list that lost one of these facts would report live code as dead. `crates/cl-wiki/tests/pipeline/links.rs` builds `Used by` from the same lists: a method call that matches by name alone makes no user, and a test is no user of the code it tests. The test-map tests rely on the lists to link a test file to the code it imports.
 
 Left unprotected: nothing checks that the extractors of the other languages fill the lists the same way, apart from their own samples, or that a list stays empty for a language that never fills it.
 

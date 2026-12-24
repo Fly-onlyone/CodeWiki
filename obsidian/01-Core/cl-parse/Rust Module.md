@@ -78,18 +78,18 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The ten inline tests parse a sample Rust file, and a few short sources, with `parse_rust`. They hold in place:
+The inline tests parse a sample Rust file, and a few short sources, with `parse_rust`. They hold in place:
 
-- Symbols: kind, visibility (public, `pub(crate)`, private, trait members public), doc text, one-line signature and attribute names for structs, enums, traits, methods, modules, functions and constants.
+- Symbols: kind, visibility (public, `pub(crate)`, private, trait members public), doc text, one-line signature and attribute names.
 - The `cfg(test)` marker lands on `#[cfg(test)]` and `#[cfg(all(test, windows))]` items and on nothing else. `not(test)`, `windows` and a feature named `testing` stay unmarked.
 - `use` trees are flattened with aliases, globs and `pub use`.
 - Calls keep their path, method flag, owner and enclosing type, and their place in the source. Calls and value uses inside macro arguments, such as `format!`, are found, and a name after a dot is not a value.
 - Impl facts, module declarations, type mentions, and the names a constant's value uses. An anonymous `const _` is no symbol; its uses go to the module.
 - Broken source gives the good symbols and sets `has_errors`.
 
-The `cl-wiki` tests reach this module through a scan of fixtures and check the generated wiki. The health tests lean on the extractor most: a constant read only by another constant or by a `const _` assertion, a method called inside `format!`, and a `#[cfg(test)]` constant read in `mod tests` must all count as used, and items local to a function body must be seen. The test map tests, including those in `crates/cl-wiki/tests/testmap/js_py.rs`, check that the map made from the scan equals the map made from the index. A failure there points at a wiki result, not at an extractor rule.
+The `cl-wiki` tests reach this module through a scan of fixtures. The health tests lean on the extractor most: a constant read only by another constant, a method called inside `format!`, and a `#[cfg(test)]` constant read in `mod tests` must all count as used. The separate-test-file tests need unit tests declared as `mod tests;` to be credited to their module, and keep test files out of the dead-code list. The link tests need the calls and `use` lines of two crates to give the right users. A failure in these points at a wiki result, not at one extractor rule.
 
-Left unprotected: a signature cut at its limit, doc text with attributes between lines, the skipping of `mod tests` bodies, odd macro token shapes, `#[serde(default = "...")]` path strings, and unions or macro definitions as symbols have no named check.
+Left unprotected: a signature cut at its limit, doc text with attributes between lines, odd macro token shapes, `#[serde(default = "...")]` path strings, and unions or macro definitions as symbols have no named check.
 
 ## Gotchas
 

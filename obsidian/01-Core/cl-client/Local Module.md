@@ -53,14 +53,14 @@ And 5 more items.
 
 ## Depends on
 
-- [[cl-client]] — uses `BACKEND_FILE`, `certain_pid`, `codelore_binary`, `connect_local`
-- [[Backend]] — uses `Backend`, `answers`, `is_remote`, `new`
-- [[Backend Lock Module]] — uses `HELD_EXIT`, `PID_FILE`, `acquire`
+- [[cl-client]] — uses `BACKEND_FILE`, `codelore_binary`, `start_failure`, `started_in`
+- [[Backend]] — uses `Backend`, `is_remote`, `new`, `shutdown_within`
 - [[Logs Module]] — uses `LOG_DIR_ENV`, `dir`
 - [[Started]] — uses `new`, `runs`
-- [[Starts]] — uses `Starts`, `child_alive`
 - [[Win32 Module (cl-client)]] — uses `end_process_of`
+- [[Backend Lock Module]] — uses `HELD_EXIT`
 - [[Env Module]] — uses `LEGACY_ENV`
+- [[Paths Module]] — uses `DATA_DIR_ENV`
 
 ## Used by
 

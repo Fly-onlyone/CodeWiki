@@ -48,8 +48,8 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries registered bef
 
 - [[Repos Module (api)]] — from `ListedRepo`, `add_repo`, `get_repo`, `git_hook`
 - [[Workspace Module (cl-server)]] — from `open`, `repo_contracts`, `summarize`, `workspace`
-- [[Api Module]] — from `backend_status`, `fixture`, `pending_proposals`, `the_list_of_projects_does_not_wait_to_forget_a_worktree`
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `resume`
+- [[Api Module]] — from `backend_status`, `pending_proposals`
 - [[cl-server]] — from `serve`
 - [[Repo (api)]] — from `open`
 

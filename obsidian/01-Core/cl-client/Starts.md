@@ -42,8 +42,8 @@ Members:
 
 ## Used by
 
-- [[Local Module]] — from `STARTS`, `a_replacement_stops_the_hung_backend_first`, `end`, `ends_soon`
 - [[cl-client]] — from `alive_in`, `connect_local`, `probe_in`, `replace_in`
+- [[Local Module]] — from `STARTS`, `lock`, `spawn_claimed`, `starts`
 
 ## Tested by
 

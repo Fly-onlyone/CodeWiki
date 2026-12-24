@@ -39,11 +39,9 @@ The lock is the operating system's, taken through `File::try_lock`. It is not th
 
 ## Used by
 
-- [[Local Module]] — from `a_backend_that_finds_the_lock_held_hands_over_to_the_holder`, `a_held_lock_means_adopting_not_starting`, `a_hung_backend_left_by_an_ended_program_is_ended_by_its_certain_process`, `a_hung_backend_this_program_did_not_start_is_not_replaced`
 - [[cl-client]] — from `alive_in`, `certain_pid`
-- [[codelore]] — from `a_second_serve_is_refused_while_the_first_holds_the_lock`, `hold_the_lock`
 - [[Serve Module]] — from `lock`, `lock_in`
-- [[codelore-mcp]] — from `a_busy_backend_is_kept`
+- [[Local Module]] — from `found_lock_held`
 - [[Starts]] — from `step`
 
 ## Tested by

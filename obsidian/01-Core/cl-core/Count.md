@@ -31,12 +31,12 @@ Members:
 
 ## Used by
 
-- [[Briefing Module]] — from `Explain`, `FIFTY`, `explain_for`, `stop`
+- [[Briefing Module]] — from `Explain`, `explain_for`, `stop`, `stop_launch`
 - [[Auto Explain Module]] — from `DEFAULT`, `PRESETS`, `load_count`, `save_count`
-- [[Settings Pages Module]] — from `Fixture`, `Model`, `count_choices`
-- [[Live Module]] — from `the_waiting_page_says_whether_agents_explain_by_themselves`, `waiting_page`
+- [[Settings Pages Module]] — from `Model`, `count_choices`
 - [[codelore-app]] — from `AppView`
 - [[Repos Module (app)]] — from `read_auto_explain`
+- [[Live Module]] — from `waiting_page`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 

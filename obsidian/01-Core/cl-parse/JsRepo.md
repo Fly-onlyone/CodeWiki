@@ -52,7 +52,6 @@ Members:
 
 ## Used by
 
-- [[Jsbuild Module]] — from `a_package_that_two_workspaces_list_belongs_to_the_first`, `a_specifier_names_the_longest_member_and_the_later_of_two_with_one_name`, `a_workspace_lists_its_members_and_names_their_entries`, `the_nearest_config_applies_and_references_change_nothing`
 - [[Scan Module]] — from `Scan`, `parse_other`, `read`
 - [[Discover Module]] — from `Ctx`, `add_group`, `new`
 - [[Testmap Module]] — from `Env`, `gather`
@@ -84,7 +83,7 @@ The tests in `crates/cl-parse/src/jsbuild/tests.rs` build a `JsRepo` from a list
 - Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry and Bun.
 - `parse_pnpm_workspace` is tested alone, in block and flow form.
 
-The wiki pipeline tests run `resolve_import` end to end. A React project links its modules through the `@/` and `~lib/` aliases of a `tsconfig.json` that extends a preset, and a pnpm workspace links `web` to `@acme/ui` by name. The same tests check the pnpm, Yarn classic, Yarn Berry and Bun commands and locked versions in the notes. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that each package's tests run through its own manager. The other fixtures hold no `package.json`, and the health and explanation tests check nothing about build files.
+The wiki pipeline tests run `resolve_import` end to end. A React project links its modules through the `@/` and `~lib/` aliases of a `tsconfig.json` that extends a preset, and a pnpm workspace links `web` to `@acme/ui` by name. The same tests check the pnpm, Yarn classic, Yarn Berry and Bun commands and locked versions in the notes. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that each package's tests run through its own manager. The other fixtures hold no `package.json`, and the health, link and explanation tests check nothing about build files.
 
 Left unprotected: `jsconfig.json`, which is read only where no tsconfig stands, and a Yarn Berry decision from `.yarnrc.yml` have no test. A pnpm project told only by `pnpm-workspace.yaml`, with no field and no lock file, is not checked either.
 

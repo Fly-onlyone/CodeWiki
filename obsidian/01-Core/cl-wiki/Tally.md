@@ -59,9 +59,9 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the file map reach `Tally` directly. `language_sentences` checks `language_names` (`Swift and AXAML`, and `Lua, Ruby, SQL, and 2 other languages`, where a tie in file count is broken by name) and `folders` (two folders for four files), and the home sentence built from them, including the six-name list. Other inline tests check totals through the map: a folder's total covers the folders with notes below it (six files in a folder that holds three itself), and a unit's total counts every file folded into it.
+The inline tests of the file map reach `Tally` directly. They check `language_names` (`Swift and AXAML`, and `Lua, Ruby, SQL, and 2 other languages`, where a tie in file count is broken by name) and `folders` (two folders for four files), and the home sentence built from them, including the longer list that names all the languages. Other inline tests check totals through the map: a folder's total covers the folders with notes below it (six files in a folder that holds three itself), and a unit's total counts every file folded into it.
 
-The pipeline tests generate whole wikis for repositories that a parser maps. The suites for explanations, health, decisions, agent docs, test suites, JavaScript and Python units, and moves (a type or package moving between crates, a note being kept or retired after its code is gone) reach `Tally` only if a fixture has files of an unmapped language. None of them asserts a total, so the moves tests say nothing about it.
+The pipeline tests generate whole wikis for repositories that a parser maps. The suites for explanations, health, decisions, agent docs, test suites, JavaScript and Python units, and moves reach `Tally` only if a fixture has files of an unmapped language. None of these asserts a total, so the move tests say nothing about it.
 
 Left unprotected: no test counts lines for a tally alone, and no test shows the five-language cut of the `Holds` line.
 

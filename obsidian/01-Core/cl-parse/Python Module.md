@@ -63,19 +63,19 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The six inline tests parse one sample Python file and a few short sources with `parse_python`.
+The inline tests parse a sample Python file and a few short sources with `parse_python`.
 
 They hold in place:
 
-- Symbols: the module symbol with its docstring and dotted signature, functions, nested functions, classes with their base list, methods, and a `type` alias. Names with one leading underscore and functions nested in functions are private, while `__repr__` stays public. A decorated method's range covers its decorator.
-- The `__main__` guard attribute lands on the module symbol only for a real top-level `if __name__ == "__main__":` block.
-- Imports are flattened: plain, aliased, `from` imports, globs and relative imports resolved against the package, with a different start for an `__init__.py`. `import os.path` gives both `os` and `os.path`.
-- Calls: a bare name is a plain call, `self.x()` is a method call on the enclosing class, a call through an imported module is a path, and a call on a local value or a chained result is a method call of unknown type. A call knows its byte offset and comes out in source order.
+- Symbols: the module with its docstring and dotted signature, functions, nested functions, classes with their base list, methods, and a `type` alias. Names with one leading underscore and nested functions are private, while `__repr__` stays public. A decorated method's range covers its decorator.
+- The `__main__` guard attribute lands on the module of a file with a top-level main block, and not on a file with another `if`.
+- Imports are flattened: plain, aliased, `from`, glob and relative imports resolved against the package, with a different start for an `__init__.py`.
+- Calls: a bare name is a plain call, `self.x()` is a method call on the enclosing class, a call through an imported module is a path, and a call on a local or chained value has an unknown receiver. A call knows its byte offset.
 - A name rebound inside a function is not a reference to the module-level one.
-- Plain base classes become inheritance facts, in order, and `metaclass=Meta` gives none.
+- Plain base classes become inheritance facts, and `metaclass=Meta` gives none.
 - Broken source sets `has_errors`.
 
-The `cl-wiki` tests reach this code through full scans and assert on the generated wiki, not on Python facts. The pipeline tests check a Python `src` layout end to end. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` read pytest and unittest files through this parser: `test_` functions and `Test*` classes are found, a helper class and `conftest.py` are not tests. The health and explanation tests scan Rust fixtures only.
+The `cl-wiki` tests reach this code through scans and check the generated wiki or the test map. The pipeline tests check that a Python `src` layout is one unit whose imports resolve to note links, and that an explained note moves with its module when a new build file changes the module path. The test map tests check which names in pytest and unittest files count as tests. The health and link tests scan Rust fixtures, so they say nothing about Python.
 
 Left unprotected: `Generic[T]` as a base, async functions, lambdas, comprehensions and `match` statements.
 

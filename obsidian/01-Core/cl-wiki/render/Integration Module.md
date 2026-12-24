@@ -16,9 +16,9 @@ This module draws the text of two kinds of note: an integration, which is an ext
 
 ## How it works
 
-`render_integration` writes four sections. `What it does` comes from the package description if one was read. `Used for` counts the files that import the package and lists the notes whose modules import it, most files first, with the imported names, capped by `MAX_LISTED` and `MAX_NAMES`. `Configuration` reads each build file's declaration and joins build files that ask for the same thing on one line. A version, a locked version, features and "without its default features" are shown. Texts that contain a backtick are left out so they cannot break the Markdown.
+`render_integration` writes its sections from the recorded imports and build files. `What it does` comes from the package description if one was read. `Used for` counts the files that import the package and lists the notes whose modules import it, most files first, with the imported names, capped by `MAX_LISTED` and `MAX_NAMES`. `Configuration` reads each build file's declaration and joins build files that ask for the same thing on one line. A version, a locked version, features and "without its default features" are shown. Texts that contain a backtick are left out so they cannot break the Markdown.
 
-`render_pattern` writes `When to apply` with links to existing implementors, `The pattern` with a code fence, `Why` from the trait's full doc comment, and `See also`. `pattern_skeleton` chooses the skeleton by language: Python, Java, Kotlin, Go, C#, C and C++, TypeScript and JavaScript, and Rust as the fallback. For a class (not an interface), the Kotlin, C# and C++ skeletons list only what may be overridden: `open`, `abstract`, `virtual`. Private methods and constructors are skipped.
+`render_pattern` writes `When to apply` with links to existing implementors, `The pattern` with a code fence, `Why` from the trait's full doc comment, and `See also`. `pattern_skeleton` chooses the skeleton by language: Python, Java, Kotlin, Go, C#, C and C++, TypeScript and JavaScript, and Rust as the fallback. A Go interface gets methods, and a Go struct is embedded. For a class (not an interface), the Kotlin, C# and C++ skeletons list only what may be overridden: `abstract`, `open` or `override` in Kotlin, `abstract` or `virtual` in C#, `virtual` in C++. Private methods are skipped, except in the Go and Rust skeletons.
 
 ## Items
 
@@ -52,18 +52,20 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The JavaScript and Python tests read the integration notes of `react` and `requests` and check the build-file lines, the locked versions and the user counts. Explained integration and pattern notes are also run through the plan in the explained-note tests, which care about their place and their behind marks, not their text. The moves tests build their fixtures from a Rust workspace with no outside package, so they reach this module only through a whole run.
+The pipeline tests render integration notes and check them. They hold that the note lists who imports the package with the imported names, that two build files that ask for different things give two lines, that locked versions and versions from a version catalog show, and that a package description appears only when one is known and is then kept. The standard library gets no integration note.
 
-The health test builds a wiki for a small fixture with an internal crate dependency only, so it produces no integration note and adds nothing here.
+Pattern skeletons are pinned in the language tests: the full C# and Go interface stubs, and the opening lines of the Java and Kotlin stubs.
 
-I found no test that pins the exact shape of a per-language skeleton. A change to the Python, Java, Go, Kotlin, C#, C++ or TypeScript output would not be caught by a named test.
+The moves tests build from a Rust workspace with no outside package, and the health and agent-docs fixtures import none, so they add nothing here.
+
+Left unprotected: the Python, C++, TypeScript, JavaScript and Rust skeletons, the Go struct embedding, the rule that a class stub lists only what may be overridden, and the caps on users, names and build files.
 
 ## Gotchas
 
 - Names or manifest texts with a backtick are dropped, not escaped.
 - Skeleton bodies are placeholders (`todo!()`, `TODO()`, `NotImplementedException`) and are not meant to compile as a finished type.
-- Lists are capped (`MAX_LISTED`, `MAX_NAMES`, `MAX_MANIFESTS`), so a widely used package shows only its main users.
-- Users are found through the module symbol of each importing file; a file with no module symbol or no linked owner note is not named, though it still counts in the file total.
+- The users, names and build files of an integration note are capped (`MAX_LISTED`, `MAX_NAMES`, `MAX_MANIFESTS`), so a widely used package shows only its main users. The Rust skeleton has no cap on methods.
+- Users are found through the module symbol of each importing file. A file with no module symbol or no linked owner note is not named, though it still counts in the file total.
 - A Go struct pattern is taken on by embedding it, a Go interface by writing methods.
 
 ## See also

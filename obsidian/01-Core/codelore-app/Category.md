@@ -33,8 +33,8 @@ Members:
 ## Used by
 
 - [[codelore-app]] — from `Page`, `open_settings`, `open_startup_view`, `settings_categories`
-- [[Settings Pages Module]] — from `every_category_has_a_page_under_its_own_name`, `page`, `typing_chooses_only_in_selects_whose_choice_stays_on_this_machine`
 - [[Palette Module]] — from `Command`, `actions`
+- [[Settings Pages Module]] — from `page`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 

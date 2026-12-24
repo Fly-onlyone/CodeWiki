@@ -53,23 +53,23 @@ And 8 more items.
 
 ## Depends on
 
-- [[Testmap Module]] — uses `FileTests`, `ImpactedTestFile`, `TestCase`, `TestFile`
+- [[Testmap Module]] — uses `ImpactedTestFile`, `TestFile`, `TestMap`
 - [[Units]] — uses `Units`, `index_of_file`
 - [[cl-core]] — uses `VAULT_DIR`
 - [[Vault Meta Module]] — uses `NAMES`
 - [[Filemap Module]] — uses `MAX_FILES_LISTED`
 - [[Words Module]] — uses `title_safe`
-- [[Language]] — uses `Language`
-- [[NoteEntry]] — uses `NoteEntry`
+- [[VaultMeta]] — uses `VaultMeta`
+- [[TestKind]] — uses `TestKind`
 
 ## Used by
 
 - [[cl-wiki]] — from `file_link`, `protects`, `suite`
 - [[Analysis Module (api)]] — from `impacted_tests`, `test_map`
 - [[Stages Module]] — from `suite_notes`, `testing_note`
-- [[Testing Module]] — from `impacted_tests`, `tests`
 - [[Plan Module]] — from `Plan`
 - [[Test Notes Module]] — from `tested`
+- [[Testing Module]] — from `impacted_tests`
 
 ## Tested by
 

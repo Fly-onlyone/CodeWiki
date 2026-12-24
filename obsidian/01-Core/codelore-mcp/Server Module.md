@@ -31,7 +31,7 @@ When the agent calls a tool, `call_tool` first copies the bridge and runs `scree
 
 ## Used by
 
-- [[codelore-mcp]] — from `get_info`, `the_instructions_name_the_skill_of_the_plugin_that_started_the_server`
+- [[codelore-mcp]] — from `get_info`
 
 ## Tested by
 

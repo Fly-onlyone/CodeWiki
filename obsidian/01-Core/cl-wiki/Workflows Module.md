@@ -53,12 +53,11 @@ And 9 more items.
 
 - [[Commands Module]] — uses `label_of_line`, `without_prefixes`, `words_of`
 - [[Actions Module]] — uses `Step`
-- [[Scan Module]] — uses `scan_repo`
 - [[Job]] — uses `Job`
 - [[Workflow]] — uses `Workflow`
 - [[RepoFacts]] — uses `RepoFacts`
 - [[Label]] — uses `Label`
-- [[Repo]] — uses `at`
+- [[Units]] — uses `Units`
 
 ## Used by
 
@@ -86,11 +85,11 @@ cargo test -p cl-wiki --test pipeline
 
 The tests inline in the module hold the shell reading: a script is split into the commands a person would run, comments and control words are left out, and a pipe keeps only its first command. They hold the group, `case` and here-document rules, including that a long run of closing parentheses is read in one pass. They hold that a folder over the cap names no unit, that a `cd` moves the lines after it, and that the view finds called workflows, local actions, unused actions and the Dependabot file. Titles are checked against marks, invisible characters and long or wide names.
 
-The pipeline tests that send whole workflow files through the wiki check the notes that come out: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the size limits hold for many names and commands.
+The pipeline tests in `crates/cl-wiki/tests/pipeline/workflows.rs` send whole workflow files through the wiki and check the notes that come out: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the limits on listed jobs, steps and names hold for large files.
 
-The other suites listed reach this code only because they generate a wiki first. One fixture in `crates/cl-wiki/tests/pipeline/js_python_units.rs` has a small workflow file, and its test pins the sentence of the operations note that names it. The move, retire, briefing and explanation tests say nothing about how a workflow is read.
+The other suites listed reach this code only because they generate a wiki first. The move, retire, briefing and explanation tests say nothing about how a workflow is read.
 
-Left unprotected: shell the reader does not model, such as a command built by a variable, and the caps on listed jobs, steps and names, which this module sets and the renderer applies.
+Left unprotected: shell that the reader does not model, such as a command built from a variable.
 
 ## Gotchas
 

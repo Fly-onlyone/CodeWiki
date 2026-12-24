@@ -43,7 +43,6 @@ And 10 more private items with no comment.
 ## Used by
 
 - [[Eval Module]] — from `Evaluator`, `component`, `eval`, `evaluate`
-- [[openui-lang]] — from `json`, `main`
 - [[cl-illustrate]] — from `check`
 - [[Node]] — from `display`
 

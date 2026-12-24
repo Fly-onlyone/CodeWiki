@@ -33,7 +33,7 @@ Declared as `pub struct Workflow`.
 
 ## Used by
 
-- [[Actions Module]] — from `a_typical_pair_of_workflows_reads_as_it_is_written`, `events`, `keys_that_are_sequences_mappings_or_aliases`, `parse_workflow`
+- [[Actions Module]] — from `parse_workflow`, `read`, `too_large`, `workflow_of`
 - [[Scan Module]] — from `WorkflowFile`, `problem_of`
 - [[Workflows Module]] — from `WorkflowItem`, `job_facts`
 - [[cl-wiki]] — from `job_lines`
@@ -58,7 +58,7 @@ cargo test -p cl-wiki --test pipeline
 
 The tests in `crates/cl-parse/src/actions/tests.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that triggers and jobs follow the order of the file. A problem leaves every other field empty and never quotes the file. No value of `env`, `with` or `secrets` appears in the result. A file over the size limit, one with an alias bomb, or one nested too deep gives a problem instead of hanging. Line endings do not change the size limit or the result.
 
-The pipeline tests of `cl-wiki` check what the CI notes make of a `Workflow`: a note for each file with its triggers and jobs, a note that says so when the file cannot be read, links from a job to a script or a called workflow, and the same notes with either line ending. The other test files that reach this type mostly run a sync on repositories with no workflow file.
+The pipeline tests of `cl-wiki` check what the CI notes make of a `Workflow`: a note for each file with its triggers and jobs, a note that says so when the file cannot be read, links from a job to a script or a called workflow, caps on long lists, and the same notes with either line ending. A link test syncs one workflow file but only checks that the home note promises no architecture flows that are not there. Most other test files that reach this type run a sync on repositories with no workflow file.
 
 Some files only share the name: in the explanation tests, the workflow kind of a wiki note is not this struct.
 

@@ -44,7 +44,7 @@ Declared as `pub enum Block`.
 - [[Settings Pages Module]] — from `agent_facts_card`, `agent_projects_card`, `agents_card`, `appearance`
 - [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `server_rows`
 - [[Doc]] — from `Doc`, `flat`, `push`, `walk`
-- [[Doc View Module]] — from `draw`, `draw_card`, `table`
+- [[Doc View Module]] — from `draw`, `draw_card`
 - [[Backend Page Module]] — from `backend`, `job`
 - [[Pages Module]] — from `file_list`
 
@@ -69,9 +69,13 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests in this file build small pages and read them back. They hold in place that a page gives up its headings, tables, words and actions through `Doc` helpers: a table row with a file link and a number reads as plain text, a card is opened out so its body counts, a card's chips show in the words, and a heading comes first. A row's aside actions are listed after the row's own action, in order. They also check that backticks in backend text mark code and that an unclosed backtick still shows its text.
+The tests in this file build small pages and read them back: headings, tables, words and actions, with a card opened out so its body counts and its chips show in the words. They also check that backticks in backend text mark code and that an unclosed backtick still shows its text.
 
-What they leave open: only a few block kinds are built here (text, table, card, rows). Switch, select, field, secret, choices, progress, logo and search are exercised in the page tests of other modules, if at all. The test helper `Doc::words` has a branch for each block, but no test here feeds it a settings block. The drawing of any block is not tested here, and adding a variant to the enum fails no test until a match on it is missing.
+The page tests hold which blocks a page is made of. Home has its logo, search field and rows in that order and no search without projects. Settings pages show each switch, select, field and secret with its state and, when locked, the reason. A running embedding job shows its progress and a cancel button, and a failed or finished one says so. Proposal and sync pages show alerts, a diff as a code block, and counts. The waiting page lists rows with why each note waits.
+
+The drawing tests hold how a page is cut into strips: a long table becomes one strip for each row, a table inside a card stays whole, and a live update keeps the reader's place. They also hold the least width of each table column and when the table scrolls sideways.
+
+Left open: no test draws a block on screen, so how a switch, a select, a progress bar or the logo looks is unchecked. The test helper `Doc::words` has a branch for each block, and adding a variant to the enum fails no test until a match on it is missing.
 
 ## Gotchas
 

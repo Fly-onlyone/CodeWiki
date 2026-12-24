@@ -79,7 +79,7 @@ Submodules: [[Stages Module]].
 - [[Moves Module]] — from `carry_moves`, `follow_units`, `requalify_names`
 - [[Render Module (render)]] — from `Dirs`, `in_dir`, `new`
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render`
-- [[Render Module]] — from `new`, `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
+- [[Adopt Module]] — from `planned_path`
 
 ## Tested by
 
@@ -98,18 +98,19 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Two inline tests sit in `crates/cl-wiki/src/plan.rs`. One pins `is_test_path`: whole path segments such as `tests` and `benches` mark a test, a similar name does not. The other builds a repository of several units in several languages and checks that `Repo::module_count` and `Repo::top_modules`, which read a list built once, agree with a pass over all symbols for every unit.
+Two inline tests sit in `crates/cl-wiki/src/plan.rs`. One pins `is_test_path`: whole path segments such as `tests` mark a test, a similar name does not. The other checks, on a repository of several units in several languages, that `Repo::module_count` and `Repo::top_modules`, which read a list built once, agree with a pass over all symbols.
 
 The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it:
 
 - which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm, Python and Go fixtures;
 - that a second run of an unchanged repository plans the same notes under the same names;
-- that a note an agent explained keeps its place when the ranking would drop it, while a note nobody explained follows the ranking;
-- that notes follow their subject when a type moves between crates or a package is renamed, that a moved note never takes a name another note owns, and that a move with two possible ends carries nothing;
-- that suite notes are planned per folder, per big test file and for tests beside the code, that a suite lists at most forty files, and that a test file split into modules keeps its note;
+- that an explained note keeps its place when the ranking would drop it, while an unexplained one follows the ranking;
+- that notes follow their subject when a type moves or a package is renamed, a moved note never takes a name another note owns, and a move with two possible ends carries nothing;
+- that a subject whose id changes while its file stays does not count as moved, and a module whose file stays is not taken for a new namesake;
+- that suite notes are planned per folder, per big test file and for tests beside the code, list at most forty files, and survive a split into module files;
 - that a crate with no tests of its own says whether tests of another crate lie within three steps.
 
-The health, decisions and agent-docs suites use the plan only as the source of the notes they work on.
+The health, decisions and agent-docs suites use the plan only as the source of their notes.
 
 Left unprotected: the numeric caps on modules, types, integrations and patterns, and the cut rule that drops the rest. Startup flow limits are checked only on small fixtures, and the rules for C and C++ headers and .NET build files only where a fixture happens to use them.
 

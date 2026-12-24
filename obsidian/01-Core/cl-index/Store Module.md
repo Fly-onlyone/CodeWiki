@@ -69,18 +69,18 @@ cargo test -p cl-wiki --test refactor
 
 ## What the tests protect
 
-The inline tests use an in-memory `Index` and one temporary file. They hold in place that facts written come back equal in every table this module owns, and that writing twice replaces and does not duplicate. A symbol attribute with a comma or an empty attribute survives the round trip through the JSON column. `find_symbols` puts an exact name first and treats `_` as a plain character. Meta values are replaced, and metrics come back as stored. Data in a file is still there after reopening it.
+The inline tests use an in-memory `Index` and one temporary file. They hold in place that facts written come back equal in every fact table this module owns, and that writing twice replaces and does not duplicate. A symbol attribute with a comma or an empty attribute survives the round trip through the JSON column. `find_symbols` puts an exact name first and treats `_` as a plain character. Meta values are replaced, and metrics come back as stored. Data in a file is still there after reopening it.
 
 The report tests of [[Tests of cl-wiki]] (agent briefing, session briefing, contracts, coverage, decisions, git history, health and refactoring) only use the store as a fixture, so they would show a broken read as a wrong report. The health tests also read `edges` back and expect the stored confidence of a guessed call to be low.
 
-Unprotected: the fallback of an unknown symbol or edge kind, an `attrs` text that does not decode, the rounding of `x` and `y` between f64 and f32, the order guaranteed for `edges_from` and `edges_to`, and a failure halfway through a write, which should keep the old rows.
+Unprotected: the fallback of an unknown symbol or edge kind, an `attrs` text that does not decode, the order guaranteed for `edges_from` and `edges_to`, and a failure halfway through a write, which should keep the old rows.
 
 ## Gotchas
 
 - `SYMBOL_COLUMNS` and the column order of the `symbols` table must match `symbol_from_row` by position. Change one, change all.
-- Metrics are written as f64 and `x` and `y` are read back as f32, so tiny rounding is possible.
+- `x` and `y` of the metrics are `f32` in memory and `REAL` in the database. They are converted on the way in and out.
 - `db` takes a `&'static str`, so a context message cannot be built at run time.
-- An unknown kind or confidence in a row never fails the read: it becomes a function or a reference, so a bad value hides instead of showing.
+- An unknown symbol or edge kind in a row never fails the read: it becomes a function or a reference, so a bad value hides instead of showing.
 
 ## See also
 

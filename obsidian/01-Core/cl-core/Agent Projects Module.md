@@ -44,9 +44,8 @@ The MCP bridge calls `open_allowed` and `close_allowed` at every call. Both go t
 
 ## Used by
 
-- [[codelore-mcp]] — from `close_project`, `close_project_does_not_register_a_path_to_remove_it`, `close_project_needs_a_repo`, `close_project_refuses_a_kept_folder`
 - [[codelore-app]] — from `reload_agent_projects`, `run_agent_settings_action`
-- [[Settings Pages Module]] — from `new`
+- [[codelore-mcp]] — from `close_project`, `open_project`
 - [[Settings View Module]] — from `new`
 - [[Bridge]] — from `call`
 
@@ -72,7 +71,11 @@ The inline tests use a temporary data folder and hold the promises of the two sw
 - A damaged file means off for both switches, even for opening, whose default is on. A broken file never gives an agent more than the owner chose.
 - A saved switch reads back as saved, saving one leaves the other file alone, and no draft file stays behind.
 
-What they leave unprotected: the callers. No test here proves that the MCP bridge asks `open_allowed` and `close_allowed` at every call, or that the app's settings page writes the files. A failed write in `save_open` or `save_close` is not tested.
+The tests of the MCP bridge hold what the switches mean for an agent. With opening off, no tool adds a folder to the list, neither by path nor for the folder the agent runs in. A listed project still answers by path, id or name, and so does a folder inside its checkout. A linked git worktree or a nested repository that is not listed does not. Closing is refused until the owner turns it on, and turning it on works while the bridge is running.
+
+The tests of the app's settings pages check that the Repositories page shows both switches with their defaults, that each control asks for the opposite state, and that the page says closing deletes nothing on disk.
+
+What they leave unprotected: no test shows that using a control in the app writes the file. The bridge is not tested with a damaged file. A failed write in `save_open` or `save_close` is not tested.
 
 ## Gotchas
 

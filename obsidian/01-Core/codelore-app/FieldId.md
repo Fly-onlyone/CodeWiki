@@ -34,7 +34,7 @@ Members:
 ## Used by
 
 - [[codelore-app]] — from `commit_settings_field`, `commit_settings_fields`, `connect_remote`, `forget_saved_note`
-- [[Settings Pages Module]] — from `Fixture`, `Model`, `entry`, `field`
+- [[Settings Pages Module]] — from `Model`, `entry`, `field`, `secret`
 - [[Settings View Module]] — from `State`, `new`
 - [[Doc View Module]] — from `Controls`
 - [[Controls Module]] — from `secret_control`

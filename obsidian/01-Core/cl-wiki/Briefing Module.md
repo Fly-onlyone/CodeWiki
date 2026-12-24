@@ -59,22 +59,20 @@ Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 
 ## Depends on
 
-- [[cl-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Hook Briefed Module]] — uses `folder_key`, `within`
 - [[Proposal Module]] — uses `Proposal`, `list`
 - [[Explanations Module]] — uses `MAX_LIMIT`, `waiting_counts`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[VaultMeta]] — uses `live_notes`, `load`
 - [[Counts]] — uses `Counts`, `total`
+- [[cl-core]] — uses `VAULT_DIR`
 - [[Env Module]] — uses `plugin_name`
 
 ## Used by
 
-- [[cl-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_review_is_ordered_only_for_auto_review_in_a_fresh_plain_session`, `a_review_is_ordered_only_for_proposals_no_reviewer_held`
 - [[Tool Use Module]] — from `edit_facts`, `host_of`, `of`, `other_project_hook`
 - [[Edit Module]] — from `edit_paths`, `resolve_file`, `search_reminder`
 - [[Hook Module]] — from `session_start_hook`, `stop_hook`
-- [[codelore]] — from `the_legacy_texts_name_the_old_plugin_and_the_renamed_one`
 - [[Own Project Tests Module]] — from `the_legacy_notice_is_one_quoted_line_under_an_information_label`
 - [[HookPlace]] — from `at`
 

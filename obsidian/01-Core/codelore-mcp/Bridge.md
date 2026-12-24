@@ -45,7 +45,7 @@ Members:
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_session_in_a_folder_that_holds_a_kept_one_is_refused`, `an_id_or_name_naming_a_kept_repo_is_refused_after_one_lookup`, `call_refuses_a_kept_repo_reached_by_the_name_fallback`, `call_refuses_a_kept_repo_that_screen_could_not_look_up`
+- [[codelore-mcp]] — from `call_tool`, `close_project`, `decide_proposal`, `get_answer`
 
 ## Tested by
 

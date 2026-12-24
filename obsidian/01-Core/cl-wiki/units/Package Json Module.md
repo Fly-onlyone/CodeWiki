@@ -27,7 +27,6 @@ A JavaScript or TypeScript package describes itself in a `package.json`. This mo
 ## Used by
 
 - [[Discover Module]] — from `Part`, `part_of`
-- [[Units Module]] — from `reads_package_json`
 
 ## Tested by
 

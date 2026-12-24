@@ -40,9 +40,9 @@ Submodules: [[Analysis Module]], [[Check Module]], [[Decisions Module (commands)
 
 ## Used by
 
-- [[Testing Module]] — from `coverage`, `impacted_tests`, `tests`
 - [[Workspace Module (commands)]] — from `all_contracts`, `contracts`, `workspace`
 - [[Analysis Module]] — from `refactor`, `security`
+- [[Testing Module]] — from `coverage`, `impacted_tests`
 - [[codelore]] — from `main`
 
 ## Tested by

@@ -63,7 +63,9 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` run `CTests` against CMake fixtures. They hold that tests are named as each framework names them (`Circle.Area` for GoogleTest, the title for Catch2, the case name for Boost.Test), that tests CTest discovers get an anchored `ctest -R` regex (an unanchored one for a parameterized test), that a plain `add_test` program is named by its registration, and that Catch2 and Boost.Test executables get their own filters. They also hold that a folder with no build file has no command, that many tests in one run fall back to the whole `ctest` or the whole executable, and that a header nothing includes is untested.
+The C and C++ tests of the map run `CTests` against CMake fixtures. They hold that tests are named as each framework names them (`Circle.Area` for GoogleTest, the title for Catch2, the case name for Boost.Test). Tests CTest discovers get an anchored `ctest -R` regex, and a parameterized test gets an unanchored one. A plain `add_test` program is named by its registration, and Catch2 and Boost.Test executables get their own filters. A folder with no build file has no command. Many tests in one run fall back to the whole `ctest` or the whole executable. A header nothing includes is untested.
+
+The tests of unit tests in their own files and of build scripts use Rust fixtures only, so they do not run this code path for C.
 
 Unprotected: the doctest filter, and the whole-`ctest` fallback for a Catch title with a quote or bracket. A title with a comma is checked only as a name, not as a command.
 

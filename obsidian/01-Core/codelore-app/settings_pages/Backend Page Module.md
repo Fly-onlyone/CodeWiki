@@ -38,8 +38,8 @@ This module builds two parts of the settings window as lists of `Block`s, the ap
 
 ## Used by
 
-- [[Settings Pages Module]] — from `a_failed_job_says_why`, `a_running_job_shows_how_far_it_is_and_can_be_cancelled`, `page`
 - [[codelore-app]] — from `take_embed_job`
+- [[Settings Pages Module]] — from `page`
 - [[Embedder Module]] — from `search`
 - [[Settings View Module]] — from `job_ended`
 

@@ -38,7 +38,7 @@ Members:
 
 ## Used by
 
-- [[Semantic Module]] — from `EMBEDDER`, `configure`, `the_slot_takes_another_embedder_while_the_old_one_is_in_use`
+- [[Semantic Module]] — from `EMBEDDER`, `configure`
 
 ## Tested by
 

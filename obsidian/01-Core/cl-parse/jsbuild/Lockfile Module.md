@@ -54,11 +54,11 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-No test feeds a reader its own text. The tests that reach this module are the `cl-wiki` pipeline tests, and they hold the end result: a locked version shows up beside the range the project asks for.
+No test feeds a reader its own text. The `cl-wiki` pipeline tests reach the readers through whole scans and hold the end result: a locked version shows up beside the range the project asks for.
 
-The tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` build small repositories and read the integration note of a package. A pnpm workspace has a lock file with two importers, and each package's note must show its own range and its own locked version (`18.2.0` for one, `18.3.1` for the other). A Yarn 1 file, a Yarn Berry file and a `bun.lock` each pin one version of `express`, and the note must say it. A binary `bun.lockb` must give no locked version at all.
+The tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` build small repositories and read the integration note of a package. A pnpm workspace has a lock file with two importers, and each package's note must show its own range and its own locked version. A Yarn 1 file, a Yarn Berry file and a `bun.lock` each pin one version of `express`, and the note must say it. A binary `bun.lockb` must give no locked version at all.
 
-The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` put tiny lock files beside a `package.json` and check which command runs a test file. They show which manager the files point to and assert no locked version. The other `cl-wiki` tests (health, test files, the C, C++, C# and Go test maps, the pipeline on Rust fixtures) scan fixtures with no JavaScript lock file.
+The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` put tiny lock files beside a `package.json` and check which command runs a test file. They show which manager the files point to and assert no locked version. The other `cl-wiki` tests (health, links, separate test files, the C, C++, C# and Go test maps, the pipeline on Rust fixtures) scan fixtures with no JavaScript lock file.
 
 Left unprotected: `package-lock.json` has no test, so `npm_lock` and its version 1 form are never run. An unsupported lock version that must give nothing, the pnpm short form `react: 18.2.0`, and a pnpm file with no `importers` are not checked either.
 

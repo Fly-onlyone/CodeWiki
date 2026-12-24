@@ -46,7 +46,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[cl-embed]] — from `a_server_lists_with_its_token_and_path`, `a_server_that_does_not_answer_is_an_error_naming_it`, `an_ollama_model_whose_details_fail_is_still_listed`, `list_models_in`
+- [[cl-embed]] — from `list_models_in`
 - [[OpenAiEmbedder]] — from `check_listed`
 
 ## Tested by

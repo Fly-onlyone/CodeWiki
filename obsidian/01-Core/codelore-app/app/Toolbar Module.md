@@ -35,7 +35,6 @@ Buttons that open a menu are wrapped in an anchor that records their bounds, so 
 ## Used by
 
 - [[codelore-app]] — from `fit_search_hint`, `toolbar`, `toolbar_end`
-- [[App Module]] — from `the_search_hint_shortens_with_its_field_and_is_never_cut`, `the_toolbar_gives_up_labels_before_it_runs_past_its_edge`
 
 ## Tested by
 

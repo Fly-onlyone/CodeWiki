@@ -26,7 +26,7 @@ Declared as `pub struct Hit`.
 
 ## Used by
 
-- [[Semantic Module]] — from `Ranked`, `a_search_of_one_kind_is_not_shared`, `all_kinds`, `kinds_of`
+- [[Semantic Module]] — from `Ranked`, `nearest`, `ranked`, `search`
 - [[cl-index]] — from `matches`, `nearest`, `search`, `search_tiered`
 - [[Search Module]] — from `tier`
 - [[Query Module (api)]] — from `search`

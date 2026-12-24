@@ -40,7 +40,6 @@ Members:
 - [[Edges Module]] — from `Found`, `add`
 - [[Model Module]] — from `Edge`
 - [[Store Module]] — from `edge_from_row`
-- [[Scan Module]] — from `edge_of`
 - [[Resolver]] — from `Resolver`
 
 ## Tested by

@@ -44,7 +44,7 @@ Two small helpers carry the rest: `field` gives a string under a key or an empty
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_brief_tells_an_agent_what_is_its_own`, `a_cut_note_says_what_was_left_out`, `a_note_of_something_gone_says_so_first`, `a_sync_says_what_became_of_notes_of_code_that_is_gone`
+- [[codelore-mcp]] — from `close_project`, `decide_proposal`, `get_contracts`, `get_impacted_tests`
 - [[Review Module (tools)]] — from `held_text`, `proposal_subject`, `proposal_text`, `proposals_text`
 - [[ClaimIds]] — from `hold`, `settle`
 - [[Projects Module]] — from `close_listed`

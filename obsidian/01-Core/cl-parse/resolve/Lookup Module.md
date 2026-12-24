@@ -58,7 +58,7 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/resolve/tests.rs` hold the promise that the grouped bare-name lookup gives exactly the answer of the plain scan. One test compares `scan_bare_name` and `by_bare_name`, the second ask coming from the cache, across seven languages, several modules (some with extra colons), many names and both values of `private_here`. The cases include private, public and crate-wide methods, a crate the caller cannot reach, a function that `accept` rejects, and a symbol in an integration test. A test in `crates/cl-parse/src/resolve/tests/growth.rs` does the same for C and C++ callers, with walks kept and with almost no room for them.
+The tests in `crates/cl-parse/src/resolve/tests.rs` hold the promise that the grouped bare-name lookup gives exactly the answer of the plain scan. One test compares `scan_bare_name` and `by_bare_name`, the second ask coming from the cache, across several languages, several modules (some with extra colons), many names and both values of `private_here`. The cases include private, public and crate-wide methods, a crate the caller cannot reach, a function that `accept` rejects, and a symbol in an integration test. A test in `crates/cl-parse/src/resolve/tests/growth.rs` does the same for C and C++ callers, with walks kept and with almost no room for them.
 
 Other tests count work: a TypeScript method name that every class declares is scanned once, and a Rust or C++ one costs about the caller's own module per call, not every symbol. A C# test counts the namespaces tried for each name and checks that the index gives the same answers as trying all of them.
 

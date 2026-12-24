@@ -46,8 +46,8 @@ Declared as `pub struct NoteEntry`.
 ## Used by
 
 - [[Explanations Module]] — from `agent_sections`, `all_waiting`, `changed_since_sync`, `count`
-- [[cl-wiki]] — from `apply_action`, `entry`, `entry_by_id`, `entry_of`
 - [[VaultMeta]] — from `VaultMeta`, `by_path`, `load`, `notes_for_source`
+- [[cl-wiki]] — from `apply_action`, `propose_change`, `update_behind`
 - [[Generate Module]] — from `fresh_entry`, `keep_placed_pictures`, `weave_kept`
 - [[Query Module]] — from `find_entry`, `info`, `title_of`
 - [[Lifecycle Module]] — from `action`, `state`
@@ -82,10 +82,11 @@ The wiki and API tests use entries through real syncs, briefs, submits and answe
 - A file with CRLF line endings, or a hash of raw bytes from an older version, does not put a note behind.
 - A submit whose record cannot be saved puts the note back as it was.
 - A note its owner edited gets a proposal, and approving it keeps the owner's `body_hash`.
+- An input recorded in `rejected_inputs` is not proposed again.
 - A test file that starts to reach a note makes it wait as incomplete, through `tested`.
 - `gone` is checked through the retire and move cases.
 
-Unprotected: `rejected_inputs`, `cited`, `illustration` and `model` as fields on their own, and a hand-edited `body_hash`.
+Unprotected: the `commit` field of an entry.
 
 ## Gotchas
 

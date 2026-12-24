@@ -28,7 +28,6 @@ C# project files (`.csproj`, `Directory.Packages.props`) are XML, and CodeLore n
 
 - [[Manifests Module]] — from `central_version`, `package_references`
 - [[Csharp Module (testmap)]] — from `command`
-- [[Units Module]] — from `reads_the_xml_of_project_files`
 - [[Detect Module]] — from `references_a_test_framework`
 - [[Discover Module]] — from `add_group`
 - [[Deps Module]] — from `csharp_deps`

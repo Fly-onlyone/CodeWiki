@@ -55,25 +55,25 @@ And 15 more items.
 
 ## Depends on
 
-- [[cl-index]] — uses `document_opening`, `documents`, `replace_documents`, `search_tiered`
+- [[cl-index]] — uses `document_opening`, `documents`, `search_tiered`, `upsert_vectors`
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
-- [[Index]] — uses `Index`, `meta`, `open_in_memory`, `set_meta`
-- [[LocalEmbedder]] — uses `LocalEmbedder`, `default`, `embed_one`
+- [[Index]] — uses `Index`, `meta`, `set_meta`
 - [[Slot]] — uses `Slot`, `configure`, `new`
-- [[Resolved]] — uses `Resolved`, `from_parts`
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
+- [[Search Module]] — uses `PINNED_TIERS`
+- [[Vectors Module]] — uses `VectorRow`
 
 ## Used by
 
 - [[Run]] — from `Run`, `finish`, `plan`, `progress`
-- [[cl-server]] — from `no_model_server`, `serve`, `waits`
 - [[Embed Job Module]] — from `after_update`, `embed_repo`, `resume`
 - [[Service Module]] — from `index_note`, `index_notes`, `reindex`
 - [[Slot]] — from `configure`, `get`
-- [[cl-wiki]] — from `no_model_server`
+- [[cl-server]] — from `serve`
 - [[Query Module (api)]] — from `search`
 - [[Commands Module (codelore)]] — from `run`
+- [[Commands Module (commands)]] — from `search`
 
 ## Tested by
 

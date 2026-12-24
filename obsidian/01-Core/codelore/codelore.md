@@ -48,14 +48,13 @@ Defined at the crate root:
 
 ## Depends on
 
-- [[cl-illustrate]] — uses `MAX_CALLOUTS`, `MAX_CALLOUT_TEXT`, `MAX_PICTURES`, `MAX_SOURCE`
-- [[Lint Module]] — uses `CONCEPT_MAX_WORDS`, `INTEGRATION_MAX_WORDS`, `MAX_WORDS`, `MIN_WORDS`
 - [[cl-telemetry]] — uses `DSN_ENV`, `init`, `send_test_report`, `sending`
-- [[Paths Module]] — uses `APP_FOLDER`, `LEGACY_APP_FOLDER`, `data_dir`, `move_legacy_folders`
-- [[Agents Off Module]] — uses `refusal`, `repo_refusal`, `unreadable`
-- [[Env Module]] — uses `LEGACY_ENV`, `plugin_name`, `remove_own_in`
-- [[Explanations Module]] — uses `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
-- [[Backend Lock Module]] — uses `HELD_EXIT`, `acquire`
+- [[Paths Module]] — uses `data_dir`, `move_legacy_folders`
+- [[Hook Module]] — uses `HookEvent`, `run`
+- [[Logs Module]] — uses `init_console`
+- [[Agents Module]] — uses `run`
+- [[Commands Module (codelore)]] — uses `run`
+- [[Serve Module]] — uses `lock`
 
 ## Used by
 

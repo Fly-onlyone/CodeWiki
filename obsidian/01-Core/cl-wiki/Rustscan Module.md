@@ -20,7 +20,7 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 
 `find_tests` then scans the masked code for attributes. `classify` sorts them: a test attribute (`test`, `tokio::test`, `rstest`, `test_case`), a `cfg(test)` attribute, or other. For a hit it skips further attributes, walks the item header to its body or semicolon using `matching` for brackets, and records the byte range as a test region. For test attributes it also finds the function name with `fn_name` and saves a [[TestFn]]. An inner attribute `#![cfg(test)]` marks the rest of the file.
 
-The module also holds a few helpers about paths, which need no scan. `is_test_path` says whether a path is test code: a `tests`, `benches` or `examples` folder, or a unit-test file. `is_unit_test_file` finds Rust unit tests kept apart from their module (`src/net/tests.rs`, or any file under `src/net/tests/`), using `tested_module_dir`. `unit_test_parent` names the file of the module such a file tests, given a function that says which files exist: `net.rs`, else `net/mod.rs`, and the crate root for `src/tests.rs`. `build_script` gives the path of a crate's `build.rs`.
+The module also holds helpers about paths, which need no scan. `is_test_path` says whether a path is test code: a `tests`, `benches` or `examples` folder, or a unit-test file. `is_unit_test_file` finds Rust unit tests kept apart from their module (`src/net/tests.rs`, or any file under `src/net/tests/`), using `tested_module_dir`. `unit_test_parent` names the file of the module such a file tests, given a function that says which files exist: `net.rs`, else `net/mod.rs`. For `src/tests.rs` it is the crate root: first the library file a manifest names (collected by `lib_roots`), then `lib.rs`, then `main.rs`. `build_script` gives the path of a crate's `build.rs`.
 
 ## Items
 
@@ -89,13 +89,13 @@ The inline tests hold the promises of the scanner:
 - test functions and test-only regions are found: `#[test]`, an async test with an extra attribute, items under `cfg(test)` and `cfg(all(test, ...))`; code under `cfg(not(test))` and an ordinary function are not in a test;
 - a test attribute written inside a string is no test;
 - whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`;
-- unit-test files are test paths and credit the module they test, while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not; the build script path is right for the root and a crate folder.
+- unit-test files are test paths and credit the module they test, a named library file before `main.rs`, while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not; the build script path is right for the root and a crate folder.
 
-The test-map tests (`crates/cl-wiki/tests/testmap.rs`) pin the found test names and lines from fixture crates. The security and contracts tests show that a comment or a test router is never read as code.
+The test-map tests (`crates/cl-wiki/tests/testmap.rs`) pin the found test names and lines from fixture crates. `crates/cl-wiki/tests/test_files.rs` holds that unit tests in files of their own credit their module and run with it, and that they and a build script are no dead code. The security and contracts tests show that a comment or a test router is never read as code.
 
-The health, coverage, refactor and briefing tests reach the scanner only when they index or generate a Rust fixture. The briefing tests check the text of the session briefing, the counts of waiting notes and proposals, and the stale-wiki rules. Their fixtures hold a test file, but they assert nothing a scanner rule decides. A failure there is not a failure of this module.
+The health, coverage, refactor and briefing tests reach the scanner only when they index or generate a Rust fixture, so a failure there is not a failure of this module.
 
-Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` have no case I could name. The scan is lexical, so macros that generate tests are outside what any test claims.
+Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case`. The scan is lexical, so macros that generate tests are outside what any test claims.
 
 ## Gotchas
 

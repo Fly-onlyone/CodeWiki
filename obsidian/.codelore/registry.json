@@ -595,6 +595,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codelore_app::app::editing",
+    "path": "01-Core/codelore-app/app/Editing Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codelore_app::editor",
     "path": "01-Core/codelore-app/Editor Module.md",
     "kind": "concept"

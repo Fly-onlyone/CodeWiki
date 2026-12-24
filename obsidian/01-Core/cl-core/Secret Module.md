@@ -43,7 +43,6 @@ Submodules: [[Platform Module]].
 
 - [[Remote Module]] — from `save_in`, `token_in`
 - [[Settings Module (cl-server)]] — from `apply`, `describe`
-- [[codelore]] — from `a_saved_backend_on_this_machine_is_asked`
 - [[Resolved]] — from `saved_secret`
 - [[Settings]] — from `set`
 
@@ -70,7 +69,7 @@ On other systems, `available` is false and `protect` and `unprotect` fail.
 
 On every system, an empty secret and an empty or non-hex stored text are refused. The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
 
-One test of the hook suite, in `crates/codelore/tests/hook/worktree_backend.rs`, uses `protect` on Windows to write a saved backend token into `remote.json`, then checks that the hook reads it back and asks that backend on this machine. It shows the token round trip works for a caller outside the module. It is not compiled on other systems.
+One test of the hook suite, in `crates/codelore/tests/hook/worktree_backend.rs`, uses `protect` on Windows to write a saved backend token into `remote.json`, then checks that the hook reads it and asks that backend on this machine. It shows the token round trip works for a caller outside the module. It is not compiled on other systems.
 
 The server tests in `crates/cl-server/tests/api/settings.rs` save an API key through the settings endpoint and check that it never appears in an answer or in the file in clear.
 

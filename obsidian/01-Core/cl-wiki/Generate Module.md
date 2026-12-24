@@ -62,17 +62,16 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 - [[Plan Module]] — uses `Plan`, `Planned`, `plan`
 - [[Note Module]] — uses `TESTS_SECTION`, `split`
 - [[Adopt Module]] — uses `adopt_existing`, `read_optional`
-- [[Sources Module]] — uses `changed_sources`, `file_hash`
 - [[Manifests Module]] — uses `NoPackageInfo`, `PackageInfo`
+- [[NoteKind]] — uses `NoteKind`, `agent_sections`
 
 ## Used by
 
-- [[cl-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_moved_note_named_after_its_old_package_takes_the_new_name`, `a_note_an_older_sync_carried_takes_its_new_folders_name`, `a_second_sync_of_a_tested_repository_writes_nothing`
+- [[cl-wiki]] — from `apply_action`, `input_of`, `propose_change`, `sync_note`
 - [[Sync Module]] — from `choose_leaving`, `finish`, `judge_hand_notes`, `render_drafts`
 - [[Moves Module]] — from `carry_moves`, `rename`
 - [[Report]] — from `Report`, `summarize`
 - [[Service Module]] — from `run_update`
-- [[Update Module (commands)]] — from `report_breaks_the_lint_warnings_down_one_line_a_rule`
 
 ## Tested by
 
@@ -93,12 +92,12 @@ cargo test -p cl-wiki --test pipeline
 
 The suites that list this module run the whole generator against temporary repositories, so they hold the engine's promises end to end:
 
-- A first run writes every planned note, and a second run of an unchanged repository writes nothing, a tested one included. The same test pins `TEMPLATE_VERSION` at 4 in the manifest.
+- A first run writes every planned note, and a second run of an unchanged repository writes nothing, a tested one included. A test also pins `TEMPLATE_VERSION` at 4 in the manifest.
 - A hand-edited note gets a proposal and is never overwritten. A rejected proposal is not made again.
-- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A move with two possible ends carries nothing. A moved note never takes a name another note owns, and a note named after its old package takes the new package's name, with the links an agent wrote to it.
+- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A move with two possible ends carries nothing. A subject that only gets a new id in the same file does not count as moved, and a module whose file stays is not taken for a new namesake. A moved note never takes a name another note owns, and a note named after its old package takes the new package's name, with the links an agent wrote to it.
 - A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal; the next sync queues no second one.
 - Notes that tests reach get their tests recorded; a listed file that stops reaching a note does not make it behind.
-- CRLF files and raw byte hashes do not cause false changes.
+- CRLF line ends change no test fact.
 - The report breaks lint warnings down by rule, and an older report still reads.
 - The health tests change the source and check that drift is reported.
 

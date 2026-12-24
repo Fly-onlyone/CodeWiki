@@ -62,7 +62,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Api Module]] — from `routes`, `syncs_that_wait_together_run_once`
+- [[Api Module]] — from `routes`
 - [[Notes Module (api)]] — from `write_explanation`
 
 ## Tested by

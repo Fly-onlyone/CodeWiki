@@ -64,7 +64,6 @@ And 2 more items.
 
 - [[Sync Module]] — from `finish`, `render_drafts`
 - [[Words Module]] — from `path_span`, `span`
-- [[codelore]] — from `note_style_skill_follows_the_lint`
 - [[Doctext Module]] — from `clean_line`
 - [[Submit Module]] — from `faults`
 - [[Explain Module]] — from `label`

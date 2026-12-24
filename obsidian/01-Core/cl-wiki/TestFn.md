@@ -48,9 +48,9 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cl-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines (`adds` on line 8, `waits` on line 12, the line of `fn`, not of the attribute), in source order, an `#[ignore]` attribute between them does not hide one, helpers inside the test module are no records, and a `#[test]` written inside a string literal produces no record.
+`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cl-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines (the line of `fn`, not of the attribute), in source order. An `#[ignore]` attribute between them does not hide one, helpers inside the test module are no records, and a `#[test]` written inside a string literal produces no record.
 
-The test-map tests in `crates/cl-wiki/tests/testmap.rs` check the same records through a fixture workspace. They expect the names of the tests of each file (`squares`, `square_area` and `zero_side`, and `runs` under `#[tokio::test]`), the line of one test, and the total of four tests. The briefing, contracts, coverage, health, refactor, security and test-file tests only build a fixture and scan it; they never assert on a `TestFn`.
+The test-map tests in `crates/cl-wiki/tests/testmap.rs` check the same records through a fixture workspace: the test names of each file, a test under `#[tokio::test]` included, the line of one test and the total. The test-file tests in `crates/cl-wiki/tests/test_files.rs` hold that the tests of a file kept apart from its module are counted for that module, so a lost record would change the count. The briefing, contracts, coverage, health, refactor and security tests only build a fixture and scan it; they never assert on a `TestFn`.
 
 Left unprotected: the `rstest` and `test_case` attributes, and the rule that a function with the same name and line is stored once. No test names them.
 

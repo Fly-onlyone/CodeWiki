@@ -21,10 +21,10 @@ The crate is a library with eight modules, all declared in its root. The root re
 
 1. [[Note Module]] parses a note into title, summary, sections and links, and defines [[NoteKind]].
 2. [[Manifest Module]] stores the bookkeeping for every note, loaded as [[VaultMeta]]. The folder is `.codelore/`, or `.codewiki/` in a vault made before the rename.
-3. [[Registry Module]] holds the unique note names and resolves links. It also keeps an index by note id, so that finding a note by id is one lookup and not a scan of every entry. The index is rebuilt on load and is not part of the stored file.
+3. [[Registry Module]] holds the unique note names and resolves links. It also keeps an index by note id, so that finding a note by id is one lookup. The index is rebuilt on load and is not part of the stored file.
 4. [[Lint Module]] checks a note's style.
 5. [[Lifecycle Module]] turns a note's state into an action: keep, regenerate, merge or propose.
-6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone. A reviewer can hold a pending proposal for a person.
+6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone. A reviewer can hold a pending proposal for a person, and a decided retire proposal records which of its notes stayed.
 7. [[Explanation Module]] splits a note between the rules' sections and an agent's sections and weaves them back together. It also rewrites the links in an agent's text: a link to a removed note becomes plain words, and a link to a renamed note takes the new name.
 8. [[Migrate Module]] backs the `codelore migrate-vault` command.
 

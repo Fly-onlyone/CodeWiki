@@ -138,7 +138,7 @@ The diagram leaves out dev-dependencies and build-dependencies. The app, `codelo
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. See [[From Push to Release]] for the weekly check of newer releases.
 - The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`.
 - The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.1.0 plus a few additions. Drop it, or copy the new release and patch it again, when `gpui-kit` is bumped.
-- A dependency with both a path and a version must keep that version equal to the target crate's own (0.11.1 now). Raise them together.
+- A dependency with both a path and a version must keep that version equal to the target crate's own, which is the workspace version. Raise them together.
 - [[cl-mermaid]] has one normal dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout.
 - The icon build scripts of `codelore`, `codelore-mcp` and `legacy-names` break if `crates/codelore-app/resources` moves.
 - [[legacy-names]] is not published. Its three program names are the ones an installed CodeWiki 0.10 knows, so do not rename them.

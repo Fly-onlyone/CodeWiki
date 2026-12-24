@@ -28,8 +28,7 @@ Declared as `pub struct ServerConfig`.
 
 ## Used by
 
-- [[cl-server]] — from `config`, `router`, `serve`, `shutdown_route_ends_serve`
-- [[Api Module]] — from `fixture`
+- [[cl-server]] — from `router`, `serve`, `state`
 - [[Serve Module]] — from `run`
 - [[Inner]] — from `Inner`
 

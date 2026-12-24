@@ -43,7 +43,6 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 
 ## Used by
 
-- [[Scan Module]] — from `assert_same_edges`, `edge_of`, `file`, `scans_fixture_repository`
 - [[Index]] — from `edges`, `edges_from`, `edges_to`, `files`
 - [[Analyze Module]] — from `DEPENDENCY_KINDS`, `holds`, `of`
 - [[Health Module]] — from `doc_drift`, `folders_of`, `of`
@@ -51,6 +50,7 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 - [[Repo]] — from `Repo`, `build`, `calls_from`
 - [[cl-parse]] — from `resolve`, `resolve_uses`
 - [[Edges Module]] — from `Found`, `add`
+- [[Scan Module]] — from `assert_same_edges`, `file`
 
 ## Tested by
 

@@ -36,7 +36,6 @@ Takes the verified zip from [[Download Module]], unpacks it into a staging folde
 ## Used by
 
 - [[cl-update]] — from `install`
-- [[legacy-names]] — from `the_version_is_the_line_the_old_updater_reads_and_nothing_runs`
 
 ## Tested by
 

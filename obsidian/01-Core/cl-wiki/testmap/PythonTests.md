@@ -55,7 +55,9 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-`PythonTests` is tested only through the Python cases in `crates/cl-wiki/tests/testmap/js_py.rs`. They show that tests are named as `test_place` and `TestOrders::test_add`, that `conftest.py` and a class that is no `Test*` class give no tests, and that the pytest command that runs them is exact, with the tool wrapper `uv.lock` names. A project without pytest runs `unittest` by module name. Many tests run by file and then whole. A project below the root is entered first, and `poetry.lock` wraps the unittest line. A wrong command would fail those exact-string checks.
+`PythonTests` is tested only through the Python cases of the test map. They show that tests are named as `test_place` and `TestOrders::test_add`, that `conftest.py` and a class that is no `Test*` class give no tests, and that the pytest command is exact, with the tool wrapper `uv.lock` names. A project without pytest runs `unittest` by module name. Many tests run by file and then whole. A project below the root is entered first, and `poetry.lock` wraps the unittest line. A wrong command would fail those exact-string checks.
+
+The near-test and unit-test-file tests use other languages, so they add nothing here.
 
 Left unprotected: a unittest file when the scan found no module symbol, which gives an empty command, and the caching of project settings by folder. No test sets those up.
 

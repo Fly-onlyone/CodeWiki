@@ -52,7 +52,6 @@ Members:
 
 ## Used by
 
-- [[cl-wiki]] — from `a_c_project_gets_a_full_vault`, `a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted`, `a_cpp_project_gets_a_full_vault`, `a_csharp_solution_gets_a_full_vault`
 - [[Sync Module]] — from `carry`, `choose_leaving`, `covered_files`, `drop_unexplained_pictures`
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
@@ -60,6 +59,7 @@ Members:
 - [[Submit Module]] — from `Undo`, `apply`, `submit`, `take`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Edit Module]] — from `OwnWiki`, `file_note`, `open`
+- [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
 
 ## Tested by
 

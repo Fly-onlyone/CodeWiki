@@ -49,7 +49,6 @@ Missing projects get their own "Folder not found" section, with a Remove button,
 
 ## Used by
 
-- [[Live Module]] — from `a_project_says_how_many_worktrees_it_has_and_an_open_worktree_whose_it_is`, `an_exact_entry_gets_a_short_marker`, `an_exact_entry_under_a_parent_entry_is_kept_by_the_parent`, `home`
 - [[codelore-app]] — from `home_doc`, `home_matches`, `home_shows_search`, `palette_matches`
 - [[Repos Module (app)]] — from `listed`
 

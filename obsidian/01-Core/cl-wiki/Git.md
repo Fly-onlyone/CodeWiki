@@ -78,10 +78,11 @@ The retire and move tests of the pipeline suite make real git repositories and p
 - a note about deleted code waits in one retire proposal once the deletion is committed, and stays while it is not;
 - a note about a placeholder under a folder that is gone waits, and not when the folder's deletion is uncommitted or the folder still exists;
 - a note changed after its last commit is not deleted, because git does not hold it as it is;
+- approving while git is out of reach deletes nothing, says so and leaves the proposal waiting;
 - when a file moves, the note follows it;
 - without git, written work stays.
 
-The briefing tests reach one such case: a hand-written note whose committed code is gone waits to be retired. The plugin, agent-docs, decisions, health and explanation suites run syncs and submits where no subject is gone, so a break in this view would not show there.
+The briefing tests reach one such case: a hand-written note whose committed code is gone waits to be retired. The agent-docs, decisions, health and explanation suites run syncs and submits where no subject is gone, so a break in this view would not show there.
 
 Unprotected: the once-only caching of each answer (a test would not notice a git command run twice), the condition that a note's picture must also be held by git, and `changed` being `None` outside a repository.
 

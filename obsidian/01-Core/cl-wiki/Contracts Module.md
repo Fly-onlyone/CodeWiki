@@ -59,7 +59,6 @@ And 15 more items.
 
 ## Used by
 
-- [[cl-wiki]] — from `client`, `matches_the_client_to_the_server`, `scan`, `server`
 - [[Workspace Module (cl-server)]] — from `WorkspaceContractsView`, `repo_contracts`, `workspace_contracts`
 - [[Repos Module (api)]] — from `repo_contracts`
 - [[Workspace Module (commands)]] — from `contracts`

@@ -27,7 +27,6 @@ Declared as `pub struct UseImport`.
 ## Used by
 
 - [[Lang Module]] — from `external`, `link_csharp`, `link_go`, `link_jvm`
-- [[Resolve Module]] — from `World`, `use_line`
 - [[Sink]] — from `import`, `import_external`
 - [[Rust Module]] — from `flatten_use`
 - [[ParsedFile]] — from `ParsedFile`
@@ -52,9 +51,9 @@ cargo test -p cl-wiki --test testmap
 
 `UseImport` is plain data, so no test targets it alone. The Rust extractor's inline test of `use` declarations holds the shape: a braced `use` becomes one `UseImport` for each name with its full path, and a glob import has `glob` set with the module as its path.
 
-The `cl-wiki` tests reach this type only through whole scans. The pipeline tests (`crates/cl-wiki/tests/pipeline.rs` and `crates/cl-wiki/tests/pipeline/explained.rs`) scan a fixture whose binary writes `use engine::book::OrderBook;` and whose book module writes `use crate::pricing::Price;`. They check that the generated notes link to the types those imports name, and that every link of the vault resolves. One test checks that an integration note for an outside crate lists each file that imports a name from it, so the outside use of a Rust `use` is held too. The part `crates/cl-wiki/tests/pipeline/js_python_units.rs` indexes JavaScript, TypeScript and Python projects and checks that imports through tsconfig aliases and a Python `src` layout still link to the file that defines the name. The test-map tests, among them `crates/cl-wiki/tests/testmap/js_py.rs`, follow imports from a test file to the code it reaches. The health tests need a braced Rust import to work: a binary crate writes `use shapes::{Shape, Square}`, and if those names did not resolve, `Square` and `Shape` would be reported as dead code. The briefing and test-file tests scan small crates as setup and assert nothing about imports.
+The `cl-wiki` tests reach this type only through whole scans. The pipeline tests scan a fixture whose binary writes `use engine::book::OrderBook;`. They check that the generated notes link to the types those imports name, and that every link of the vault resolves. One test checks that an integration note for an outside crate lists each file that imports a name from it, so the outside use of a Rust `use` is held too. The link tests need `use data::store::Store` in one crate to make its caller a user of that type. The part `crates/cl-wiki/tests/pipeline/js_python_units.rs` checks that imports through tsconfig aliases and a Python `src` layout link to the file that defines the name. The test map tests follow imports from a test file to the code it reaches. The separate-test-file tests use `use crate::store::keep;` in a test file of its own and check that it counts for that module. The health tests need a braced import to work: if `use shapes::{Shape, Square}` did not resolve, both types would be reported as dead code. The briefing tests assert nothing about imports.
 
-Left unprotected: the `external` field has no direct check; the rewrite of an outside package into a package name plus what the file takes is only seen through scan results. The `public` flag of a re-export and an alias import in the non-Rust languages are not asserted field by field.
+Left unprotected: the `external` field has no direct check; the rewrite of an outside package into a package name plus what the file takes is only seen through scan results. The `public` flag of a re-export is not asserted beyond the Rust case.
 
 ## Gotchas
 

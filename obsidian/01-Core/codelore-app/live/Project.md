@@ -28,7 +28,6 @@ Declared as `pub struct Project<'a>`.
 
 ## Used by
 
-- [[Live Module]] — from `ALPHA`, `BETA`, `GAMMA`, `a_project_says_how_many_worktrees_it_has_and_an_open_worktree_whose_it_is`
 - [[Home Module]] — from `HomeInput`, `by_recency`, `home_matches`, `project_row`
 - [[Repos Module (app)]] — from `listed`
 

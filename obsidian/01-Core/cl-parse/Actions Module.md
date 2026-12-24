@@ -61,7 +61,7 @@ And 17 more items.
 
 ## Used by
 
-- [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `read_workflows`
+- [[Scan Module]] — from `read_workflows`
 - [[Ci Module (render)]] — from `step_text`
 - [[Workflows Module]] — from `step_lines`
 - [[Job]] — from `Job`
@@ -84,13 +84,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inline in the module hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. No value of `env`, `with` or `secrets` is kept.
+The module's own unit tests hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. No value of `env`, `with` or `secrets` is kept.
 
 They also hold the limits. An empty file, a file with no mapping, a broken file, a duplicate key and a file indented with tabs each give one problem sentence that quotes nothing from the source. A file over the size limit, a file of nested aliases, a deeply nested file and a job with tens of thousands of names are read quickly or refused.
 
 The workflow tests in `crates/cl-wiki/tests/pipeline/workflows.rs` read workflows through the whole wiki run. A note appears with its triggers, jobs and links. An unreadable or empty file still gets a note that quotes nothing of the file. Odd or hostile names do not fail the lint. A file with thousands of names gets a short note, the lists are cut at fixed counts, and line endings change no note. Only `.yml` and `.yaml` files directly in the workflows folder count.
 
-The other listed tests, among them the module moves and the JavaScript and Python units, reach this code only through the dependency graph and read no workflow.
+The link tests in `crates/cl-wiki/tests/pipeline/links.rs` put one workflow file into a small crate, but check only the first sentences of the home note. The other listed tests reach this code only through the dependency graph.
 
 Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and numbers written in base 8 or 2.
 

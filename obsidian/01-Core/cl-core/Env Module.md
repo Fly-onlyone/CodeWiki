@@ -45,14 +45,14 @@ For tests, `remove_own` removes every variable with either prefix, compared in u
 
 ## Used by
 
-- [[codelore]] — from `a_session_of_the_old_plugin_is_ordered_to_launch_its_agent`, `a_session_started_through_the_old_name_is_told_of_the_renamed_plugin`, `a_started_program_moves_only_the_folders_of_its_own_roots`, `bin`
 - [[Logs Module]] — from `dir_in`, `level_in`, `level_set_by_in`
 - [[codelore-app]] — from `main`, `stress_nodes`
-- [[codelore-mcp]] — from `get_info`, `the_bridge_ends_when_its_input_ends`
-- [[Local Module]] — from `a_backend_never_inherits_the_mark_of_a_program_under_an_old_name`, `serve_command`
 - [[Paths Module]] — from `data_dir_in`, `names_legacy_default`
 - [[Settings Module (cl-core)]] — from `key`, `retired_in_use`
-- [[Briefing Module]] — from `a_session_of_the_old_plugin_is_told_to_launch_the_old_plugins_agents`, `plugin_agent`
+- [[Hook Module]] — from `session_start_hook`, `stop_hook`
+- [[Tool Use Module]] — from `backend_budget_in`, `search_facts`
+- [[Backdrop Module]] — from `debug_backdrop`, `new`
+- [[cl-client]] — from `env_remote`
 
 ## Tested by
 

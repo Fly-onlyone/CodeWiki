@@ -75,7 +75,7 @@ tags: [moc, core, codelore-app]
 
 ## Folders
 
-- [[01-Core/codelore-app/app/_index|app]] — 12 notes
+- [[01-Core/codelore-app/app/_index|app]] — 13 notes
 - [[01-Core/codelore-app/doc_view/_index|doc_view]] — 2 notes
 - [[01-Core/codelore-app/live/_index|live]] — 3 notes
 - [[01-Core/codelore-app/resources/_index|resources]] — 1 notes

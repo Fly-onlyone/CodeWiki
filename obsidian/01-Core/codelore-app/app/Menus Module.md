@@ -37,7 +37,6 @@ Each menu has an open flag (or, for the right-click menu, a stored target), a hi
 ## Used by
 
 - [[codelore-app]] — from `recent_menu_rows`, `settings_menu_view`, `theme_menu_view`
-- [[App Module]] — from `open_recent_lists_as_many_as_the_tray`, `open_recent_lists_registered_projects_newest_first_without_the_open_one`
 
 ## Tested by
 

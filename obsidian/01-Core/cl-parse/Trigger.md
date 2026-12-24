@@ -52,7 +52,7 @@ The parser tests in `crates/cl-parse/src/actions/tests.rs` guard the three shape
 
 One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
 
-The pipeline tests of `cl-wiki` check triggers as the notes show them: the list of events with branches, tags and cron in a CI note, the cap that shows only the first events and counts the rest, hostile filter text kept harmless, and the diagram of the push-to-release note, where events that start the same workflows share one box. The other pipeline test files run a sync with no workflow file, so they say nothing about triggers.
+The pipeline tests of `cl-wiki` in `crates/cl-wiki/tests/pipeline/workflows.rs` check triggers as the notes show them: the list of events with branches, tags and cron in a CI note, the cap that shows only the first events and counts the rest, hostile filter text kept harmless, and the diagram of the push-to-release note, where events that start the same workflows share one box. One link test syncs a repository with a `push` workflow but checks only the home note, so it says nothing about triggers.
 
 Left unprotected: a `schedule` whose value is not a list or has an entry without `cron`, and inputs written under an event other than dispatch and call.
 

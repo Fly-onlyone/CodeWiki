@@ -46,7 +46,6 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[cl-server]] — from `state`
-- [[Api Module]] — from `fixture`
 - [[Inner]] — from `Inner`
 
 ## Tested by

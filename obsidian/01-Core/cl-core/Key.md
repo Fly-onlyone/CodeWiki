@@ -33,7 +33,6 @@ Members:
 ## Used by
 
 - [[Settings Module (cl-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
-- [[cl-server]] — from `a_backend_that_starts_behind_tries_once`, `a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text`, `new`, `repo_with_a_hand_edited_note`
 - [[Settings Module (cl-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Resolved]] — from `saved_secret`, `secret_state`, `source`

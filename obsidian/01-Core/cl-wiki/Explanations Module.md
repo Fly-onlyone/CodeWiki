@@ -73,14 +73,14 @@ Submodules: [[Submit Module]].
 
 ## Used by
 
-- [[cl-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_file_with_crlf_line_endings_holds_up_no_note`
 - [[Submit Module]] — from `Review`, `check_base`, `explained`, `file_proposal`
-- [[Briefing Module]] — from `brief_for`, `explain_sentence`, `launch_order`, `no_order_launches_more_writers_at_once_than_the_backend_serves`
+- [[Briefing Module]] — from `brief_for`, `explain_sentence`, `launch_order`, `stop_launch`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `reject_proposal`, `review_proposal`
 - [[Notes Module (api)]] — from `list_explanations`, `read_explanation`, `write_explanation`
-- [[codelore]] — from `batch_and_claim_texts_follow_the_backend`, `skill_describes_the_sections_and_the_numbers`
 - [[Proposals Module]] — from `approve`, `reject`
+- [[cl-wiki]] — from `update_behind`
 - [[Repos Module (api)]] — from `approve_everything`
+- [[Update Module (commands)]] — from `approve_everything`
 
 ## Tested by
 
@@ -106,7 +106,7 @@ The tests under `crates/cl-wiki/tests/explanations/` run the queue-and-submit cy
 - A note its owner edited gets a proposal and is not written; approving or rejecting it does what it says.
 - Pictures follow the sections that are sent, and CRLF line endings do not make a note look behind.
 
-The retire tests decide proposals through this module: approving a retire proposal deletes all but the notes kept, rejecting it keeps them as history, a note changed since the proposal is not deleted, `approve_waiting` approves sync, agent and retire proposals even when one is held, and a batch records who decided. The move tests reach `approve` too. A health test checks that drift looks only at the agent's sections.
+The retire tests decide proposals through this module: approving a retire proposal deletes all but the notes kept, rejecting it keeps them as history, a note changed since the proposal is not deleted, an approval that can delete nothing is an error and the proposal stays pending, `approve_waiting` approves sync, agent and retire proposals even when one is held, and a batch records who decided. The move tests reach `approve` too. A health test checks that drift looks only at the agent's sections.
 
 Unprotected: in these files, no test rejects a sync proposal through this module and checks that its input is recorded. A failed write of the note or pictures file has no test.
 

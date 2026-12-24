@@ -58,7 +58,6 @@ Submodules: [[Lockfile Module]], [[Manager Detect Module]].
 ## Depends on
 
 - [[Lockfile Module]] — uses `bun_lock`, `npm_lock`, `pnpm_lock`, `yarn_lock`
-- [[JsRepo]] — uses `config_for`, `manager_of`, `read`, `resolve_member`
 - [[Manager]] — uses `Manager`
 
 ## Used by
@@ -101,7 +100,7 @@ The tests in `crates/cl-parse/src/jsbuild/tests.rs` hold the readers of build fi
 - The package manager comes from the field, then the lock, then npm, with the strict install command of each.
 - `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format it does not know.
 
-The wiki pipeline tests run it end to end: aliases of a `tsconfig.json`, a pnpm workspace, lock files of pnpm, Yarn and Bun, and the commands in the notes. The JavaScript cases of `crates/cl-wiki/tests/testmap/js_py.rs` check the runner command each manager gets. The other fixtures hold no `package.json`.
+The wiki pipeline tests run it end to end: aliases of a `tsconfig.json`, a pnpm workspace, lock files of pnpm, Yarn and Bun, and the commands in the notes. The JavaScript cases of `crates/cl-wiki/tests/testmap/js_py.rs` check the runner command each manager gets. The other fixtures, those of the link tests included, hold no `package.json`.
 
 Left unprotected: the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes or an unclosed comment. `jsconfig.json` and `.yarnrc.yml` have no test.
 

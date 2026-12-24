@@ -52,7 +52,7 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 
 ## Used by
 
-- [[codelore-mcp]] — from `a_busy_backend_is_kept`, `a_gone_backend_is_replaced_by_the_one_connect_finds`, `a_refusal_from_the_work_reaches_the_agent_as_a_normal_result`, `a_sync_says_what_became_of_notes_of_code_that_is_gone`
+- [[codelore-mcp]] — from `call_tool`, `close_project`, `decide_proposal`, `get_answer`
 - [[Bridge]] — from `call`, `call_global`, `screen`
 - [[Projects Module]] — from `close_listed`, `get_visible`
 - [[Review Module (tools)]] — from `one_line`

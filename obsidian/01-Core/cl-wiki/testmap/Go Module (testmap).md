@@ -42,7 +42,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Testmap Module]] — from `LANGUAGES`, `gather`, `go_groups_reach_what_the_old_package_edges_reach`
+- [[Testmap Module]] — from `LANGUAGES`, `gather`
 
 ## Tested by
 
@@ -55,11 +55,13 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cl-wiki/tests/testmap/csharp_go.rs` use a Go fixture with a package that has an in-package and an external test file, a package that imports it, a package with ten tests, a package with none, and a second module in a folder of its own. They hold the rules of what counts as a test: tests, benchmarks, fuzz targets and examples count, while `TestMain`, a lower-case helper and `Testimony` do not. They hold the commands: `-run` and `-bench` filters, `-C` for a module below the root, and `-run '^$'` for a file of benchmarks alone. Several files of one package fold into one run, and past eight names the package runs whole.
+The Go tests of the map use a fixture with a package that has an in-package and an external test file, a package that imports it, a package with many tests, a package with none, and a second module in a folder of its own. They hold the rules of what counts as a test: tests, benchmarks, fuzz targets and examples count, while `TestMain`, a lower-case helper and `Testimony` do not. They hold the commands: `-run` and `-bench` filters, `-C` for a module below the root, and `-run '^$'` for a file of benchmarks alone. Several files of one package fold into one run, and past the limit of names the package runs whole.
 
-They also hold that every non-test file of a package reaches the package's test files directly, that a package importing another is reached one step farther, and that code no test reaches is untested. The map shows this through the `direct` lists, which are the group's result.
+They also hold that every non-test file of a package reaches the package's test files directly, that a package that imports another is reached one step farther, and that code no test reaches is untested.
 
-Unprotected: `split_go_command` on unusual flag layouts, packages with build tags, and the group rule for a very large package: no test measures its cost.
+The tests about unit tests in files of their own use Rust fixtures only, so they say nothing of Go.
+
+Unprotected: `split_go_command` on unusual flag layouts, packages with build tags, and the cost of the group rule for a very large package.
 
 ## Gotchas
 

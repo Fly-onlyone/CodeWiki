@@ -34,7 +34,7 @@ pub(super) fn job(job: &Value) -> Vec<Block> {
                         "Embedding {}",
                         job["repo"].as_str().unwrap_or("a repository")
                     ),
-                    share: (total > 0).then(|| done as f32 / total as f32),
+                    share: (total > 0).then_some(done as f32 / total as f32),
                     detail: format!("{done} of {total}"),
                     moving: true,
                 },

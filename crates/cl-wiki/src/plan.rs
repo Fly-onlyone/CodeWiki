@@ -129,7 +129,7 @@ pub struct Repo<'a> {
     /// the renderer.
     pub(crate) workflows: WorkflowView<'a>,
     /// The module symbols of each unit, by unit name, in the order of the
-    /// facts; Go packages of tests alone left out. Built when first asked:
+    /// facts; modules of tests alone left out. Built when first asked:
     /// [`Repo::top_modules`] and [`Repo::module_count`] ask once for each
     /// unit, and a pass over every symbol for each would grow with units
     /// times symbols.
@@ -220,7 +220,7 @@ impl<'a> Repo<'a> {
     }
 
     /// The module symbols of the unit named `unit`, in the order of the
-    /// facts, without Go packages of tests alone.
+    /// facts, without modules of tests alone.
     fn modules_of(&self, unit: &str) -> &[&'a Symbol] {
         self.unit_modules
             .get_or_init(|| {
@@ -232,8 +232,10 @@ impl<'a> Repo<'a> {
                     .filter(|s| s.kind == SymbolKind::Module && !self.is_go_test_package(s))
                 {
                     if let Some(index) = self.unit_index(&s.qualified) {
-                        let name = &self.units.list[index].name;
-                        out.entry(name.clone()).or_default().push(s);
+                        let unit = &self.units.list[index];
+                        if !self.is_test_module(unit, s) {
+                            out.entry(unit.name.clone()).or_default().push(s);
+                        }
                     }
                 }
                 out
@@ -324,6 +326,22 @@ impl<'a> Repo<'a> {
     /// package, or a folder of `_test.go` files): no part of the code.
     fn is_go_test_package(&self, module: &Symbol) -> bool {
         Language::from_path(&module.file) == Language::Go && self.is_test(module)
+    }
+
+    /// True for a module of `unit` that holds tests alone, such as a file
+    /// `cart.test.ts`: it is no part of what the unit is made of. A project of
+    /// tests is made of nothing else, and a C# project is one or is not, as a
+    /// whole. A namespace is recorded with the first of its files, so what it
+    /// holds counts as well.
+    fn is_test_module(&self, unit: &Unit, module: &Symbol) -> bool {
+        let of_tests = |file: &str| is_test_file(file) || self.units.is_test(file);
+        !unit.tests
+            && !matches!(unit.language, Language::Rust | Language::CSharp)
+            && of_tests(&module.file)
+            && self
+                .children_of(&module.qualified)
+                .iter()
+                .all(|child| of_tests(&child.file))
     }
 
     /// True for test code, which gets no notes of its own. Generated Go code
@@ -614,6 +632,7 @@ pub(crate) mod tests {
             let of_unit = |s: &&Symbol| {
                 s.kind == SymbolKind::Module
                     && !repo.is_go_test_package(s)
+                    && !repo.is_test_module(unit, s)
                     && repo
                         .unit_of(&s.qualified)
                         .is_some_and(|u| u.name == unit.name)

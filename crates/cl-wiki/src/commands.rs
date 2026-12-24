@@ -2,10 +2,14 @@
 //! files, each with what it does. The operations note prints them in this
 //! order; a step of continuous integration is labelled with the same words.
 
+use std::collections::{BTreeSet, HashSet};
+
 use cl_core::Language;
 use cl_parse::PmInfo;
 
 use crate::plan::Repo;
+use crate::suites::unit_of_file;
+use crate::testmap::TestFile;
 use crate::units::{Unit, is_test_file};
 
 /// What a command does.
@@ -419,8 +423,8 @@ fn unit_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
     }
 }
 
-/// pip installs, the program's first entry point, and pytest when the
-/// repository has Python tests.
+/// pip installs, the program's first entry point, and what runs the tests
+/// when the repository has Python tests.
 fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
     let mut out: Vec<Command> = Vec::new();
     let mut project = None;
@@ -464,9 +468,79 @@ fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
         .iter()
         .any(|f| f.language == Language::Python && is_test_file(&f.path));
     if tested {
-        out.push(Command::new("python -m pytest", Some(Label::Test)));
+        let tests = python_tests(repo, unit);
+        out.extend(
+            tests
+                .into_iter()
+                .map(|line| Command::new(line, Some(Label::Test))),
+        );
     }
     out
+}
+
+/// The commands that run the Python tests of `unit` with the runner the test
+/// map found for them, which the notes of its suites print: `python -m
+/// pytest`, or unittest when that runs every one of them.
+///
+/// The discovery of unittest enters packages only: from the repository root it
+/// finds nothing in a `tests` folder that has no `__init__.py`. So it starts
+/// at the nearest folder above each test file that is no package.
+fn python_tests(repo: &Repo, unit: &Unit) -> Vec<String> {
+    let pytest = || vec!["python -m pytest".to_string()];
+    let tests: Vec<&TestFile> = repo
+        .tests
+        .test_files
+        .iter()
+        .filter(|t| Language::from_path(&t.path) == Language::Python)
+        .collect();
+    if tests.is_empty() {
+        return pytest();
+    }
+    // A test file that no Python unit holds may test any of them. A unit
+    // without a file of its own adds no command: the others run the tests.
+    let own: Vec<&TestFile> = tests
+        .into_iter()
+        .filter(|t| {
+            unit_of_file(&repo.units, &t.path)
+                .map(|index| &repo.units.list[index])
+                .filter(|u| u.language == Language::Python)
+                .is_none_or(|u| u.name == unit.name)
+        })
+        .collect();
+    if own.iter().any(|t| !t.command.contains(" -m unittest ")) {
+        return pytest();
+    }
+    let packages: HashSet<String> = repo
+        .facts
+        .files
+        .iter()
+        .filter(|f| file_name(&f.path) == "__init__.py")
+        .map(|f| dir_of(&f.path))
+        .collect();
+    let runs: BTreeSet<String> = own
+        .iter()
+        .map(|t| {
+            let mut from = dir_of(&t.path);
+            while !from.is_empty() && packages.contains(&from) {
+                from = dir_of(&from);
+            }
+            let mut line = "python -m unittest discover".to_string();
+            if !from.is_empty() {
+                line.push_str(&format!(" -s {}", quote(&from)));
+            }
+            // Discovery takes `test*.py` when no pattern says otherwise.
+            let name = file_name(&t.path);
+            if !name.starts_with("test") {
+                line.push_str(&if name.ends_with("_test.py") {
+                    " -p \"*_test.py\"".to_string()
+                } else {
+                    format!(" -p {}", quote(&name))
+                });
+            }
+            line
+        })
+        .collect();
+    runs.into_iter().collect()
 }
 
 /// The package manager's install, then its `build`, `test`, `lint` and

@@ -454,3 +454,117 @@ fn notes_follow_their_unit_when_the_unit_changes_its_folder() {
     assert!(again.written.is_empty(), "{again:?}");
     assert_eq!(again.link_rate, 1.0);
 }
+
+/// The one-line commands in the notes of a Python package `shop` whose
+/// `tests/` folder holds the files `tests`: what its suite note, its package
+/// note, `Build and Test` and `Testing` say runs them.
+fn python_test_commands(tests: &[(&str, &str)]) -> [String; 4] {
+    let mut files = vec![
+        (
+            "shop/__init__.py",
+            "\"\"\"A small shop.\"\"\"\nfrom .store import Store\n",
+        ),
+        (
+            "shop/store.py",
+            "class Store:\n    \"\"\"Holds items.\"\"\"\n\n    def start(self):\n        return 1\n\n    def load(self):\n        return 2\n\n    def size(self):\n        return 3\n",
+        ),
+    ];
+    files.extend_from_slice(tests);
+    let (_dir, root) = named_repo("poly", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    [
+        "01-Core/shop/Tests of shop.md",
+        "01-Core/shop/shop.md",
+        "05-Operations/Build and Test.md",
+        TESTING,
+    ]
+    .map(|note| read(&vault, note))
+}
+
+/// Tests that only pytest can run must not be handed to unittest, which finds
+/// none of them and says so with success, and no two notes may name another
+/// runner for them.
+#[test]
+fn every_note_names_the_runner_that_runs_the_python_tests() {
+    let bare = "from shop import Store\n\n\ndef test_start():\n    assert Store().size() == 3\n";
+    let notes = python_test_commands(&[("tests/test_store.py", bare)]);
+    assert!(
+        notes[0].contains("Run: `python -m pytest tests/test_store.py::test_start`."),
+        "{}",
+        notes[0]
+    );
+    for note in &notes[1..] {
+        assert!(note.contains("```sh\npython -m pytest\n```"), "{note}");
+    }
+    assert!(notes.iter().all(|n| !n.contains("unittest")), "{notes:?}");
+
+    // Tests in `TestCase` classes alone need nothing but Python. Discovery
+    // starts in their folder: from the root it enters packages only.
+    let case = "import unittest\n\nfrom shop import Store\n\n\nclass StoreTest(unittest.TestCase):\n    def test_size(self):\n        self.assertEqual(Store().size(), 3)\n";
+    let notes = python_test_commands(&[("tests/test_store.py", case)]);
+    assert!(
+        notes[0].contains("Run: `python -m unittest tests.test_store.StoreTest.test_size`."),
+        "{}",
+        notes[0]
+    );
+    for note in &notes[1..] {
+        assert!(
+            note.contains("```sh\npython -m unittest discover -s tests\n```"),
+            "{note}"
+        );
+    }
+    assert!(notes.iter().all(|n| !n.contains("pytest")), "{notes:?}");
+
+    // A `tests` folder that is a package is found from the root, and a file
+    // named the other way round needs its pattern.
+    let notes = python_test_commands(&[
+        ("tests/__init__.py", ""),
+        ("tests/test_store.py", case),
+        ("tests/size_test.py", &case.replace("StoreTest", "SizeTest")),
+    ]);
+    for note in &notes[1..] {
+        assert!(
+            note.contains(
+                "```sh\npython -m unittest discover\npython -m unittest discover -p \"*_test.py\"\n```"
+            ),
+            "{note}"
+        );
+    }
+}
+
+/// A test file is no module of the package: the count and the files under
+/// `Source` hold its code alone.
+#[test]
+fn a_package_counts_its_modules_without_its_test_files() {
+    let (_dir, root) = named_repo(
+        "poly",
+        &[
+            ("web/package.json", "{ \"name\": \"shop-web\" }\n"),
+            (
+                "web/src/cart.ts",
+                "export function cart(): number {\n  return 1;\n}\n",
+            ),
+            (
+                "web/src/price.ts",
+                "import { cart } from \"./cart\";\n\nexport function price(): number {\n  return cart();\n}\n",
+            ),
+            (
+                "web/src/price.test.ts",
+                "import { price } from \"./price\";\n\nit(\"prices\", () => {\n  price();\n});\n",
+            ),
+            (
+                "web/tests/cart.test.ts",
+                "import { cart } from \"../src/cart\";\n\nfunction made() {\n  return cart();\n}\n\nit(\"counts\", () => {\n  made();\n});\n",
+            ),
+        ],
+    );
+    run_settled(&root);
+    let note = read(&root.join("obsidian"), "01-Core/shop-web/shop-web.md");
+    assert!(
+        note.contains("> TypeScript package `shop-web` with 2 modules."),
+        "{note}"
+    );
+    assert!(note.contains("Holds 2 modules under `web`."), "{note}");
+    assert!(!section(&note, "Source").contains(".test.ts"), "{note}");
+}

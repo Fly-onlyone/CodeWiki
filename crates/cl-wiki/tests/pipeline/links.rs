@@ -152,3 +152,45 @@ fn the_home_note_counts_source_files_and_names_no_flow_that_is_not_there() {
         "{home}"
     );
 }
+
+/// A note its owner wrote may have the name of a crate. Its folder need not
+/// have a map, and every note CodeLore writes links the map of its folder:
+/// taken for the note of the crate, such a note failed the linter, and with it
+/// every sync. The crate's note gets a name of its own instead, in its own
+/// folder, and the owner's stays as it is.
+#[test]
+fn a_hand_note_with_the_name_of_a_crate_never_stops_a_sync() {
+    for hand in ["06-Notes/engine.md", "engine.md"] {
+        let dir = fixture();
+        let root = dir.path();
+        let vault = root.join("obsidian");
+        let own = "# engine\n\nMy notes on steam engines.\n";
+        write(&vault, hand, own);
+
+        let report = run(root);
+        assert_eq!(read(&vault, hand), own);
+        assert_eq!(entry_of(root, hand).origin, Origin::Adopted);
+        let note = "01-Core/engine/engine (engine).md";
+        assert_eq!(entry_of(root, note).id, "crate:engine", "{hand}");
+        assert!(read(&vault, note).contains("# engine (engine)\n"));
+        assert_eq!(report.link_rate, 1.0, "{hand}: {report:?}");
+        assert!(run(root).written.is_empty(), "{hand}");
+    }
+}
+
+/// In a folder with a map the note of its owner still stands for the crate.
+#[test]
+fn a_hand_note_beside_a_map_stands_for_the_crate_of_its_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    write(&vault, "06-Notes/_index.md", "# Notes\n\n- [[engine]]\n");
+    write(
+        &vault,
+        "06-Notes/engine.md",
+        "# engine\n\nHow matching works.\n",
+    );
+    run(root);
+    assert_eq!(entry_of(root, "06-Notes/engine.md").id, "crate:engine");
+    assert!(!vault.join("01-Core/engine/engine.md").exists());
+}

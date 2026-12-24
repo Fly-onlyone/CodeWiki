@@ -3,9 +3,9 @@
 //!
 //! A test file is `*.test.*` or `*.spec.*` (any JavaScript or TypeScript
 //! extension), `*.cy.*`, or any source file under `__tests__`, `test`,
-//! `tests`, `e2e` or `cypress`. A test is a `test(...)`, `it(...)` or
-//! `describe(...)` call with a string title, also as `.only`, `.skip` and
-//! `.todo`; the unit of running is the file.
+//! `tests`, `e2e` or `cypress`. A test is a `test(...)` or `it(...)` call with
+//! a string title, also as `.only`, `.skip`, `.each` and the like; a
+//! `describe(...)` only groups them. The unit of running is the file.
 //!
 //! End-to-end specs (Playwright, Cypress) are test files like the others,
 //! but they reach the code through the running app, not through imports. The
@@ -122,80 +122,145 @@ pub(super) fn is_test_path(path: &str) -> bool {
             .any(|d| matches!(*d, "__tests__" | "test" | "tests" | "e2e" | "cypress"))
 }
 
-/// The tests a file's text writes: `test('title'`, `it("title"`,
-/// `describe(\`title\``, with `.only`, `.skip` and `.todo` after the name.
+/// The tests a file's text writes: `test('title'`, `it("title"` and
+/// ``it(`title` ``, with their modifiers (see [`title_after`]). A `describe`
+/// groups tests and is none. Only where no title can be read, because the
+/// file makes them while it runs (`it(c.name, ...)`), do its groups stand for
+/// its tests: a file of tests must stay in the map.
 fn find_tests(text: &str) -> Vec<TestCase> {
+    let tests = titled_calls(text, &["test", "it"]);
+    if tests.is_empty() {
+        titled_calls(text, &["describe"])
+    } else {
+        tests
+    }
+}
+
+/// The calls of the functions `names` with a title, outside comments that
+/// take whole lines.
+fn titled_calls(text: &str, names: &[&str]) -> Vec<TestCase> {
     let mut out = Vec::new();
     let mut in_block = false;
-    for (index, line) in text.lines().enumerate() {
+    let mut next = 0;
+    for (index, line) in text.split_inclusive('\n').enumerate() {
+        let start = next;
+        next += line.len();
         let trimmed = line.trim_start();
-        if in_block {
-            if let Some(end) = trimmed.find("*/") {
-                in_block = false;
-                scan_line(&trimmed[end + 2..], index, &mut out);
-            }
+        if !in_block && trimmed.starts_with("//") {
             continue;
         }
-        if trimmed.starts_with("//") {
-            continue;
-        }
-        if let Some(rest) = trimmed.strip_prefix("/*") {
-            if let Some(end) = rest.find("*/") {
-                scan_line(&rest[end + 2..], index, &mut out);
-            } else {
-                in_block = true;
-            }
-            continue;
-        }
-        scan_line(line, index, &mut out);
+        // Where the code of the line starts: after a block comment it opens
+        // with or stands in.
+        let code = if in_block || trimmed.starts_with("/*") {
+            let opening = if in_block { 0 } else { 2 };
+            let end = trimmed[opening..].find("*/");
+            in_block = end.is_none();
+            let Some(end) = end else { continue };
+            line.len() - trimmed.len() + opening + end + 2
+        } else {
+            0
+        };
+        scan_line(text, start + code..next, names, index, &mut out);
     }
     out
 }
 
-fn scan_line(line: &str, index: usize, out: &mut Vec<TestCase>) {
-    let bytes = line.as_bytes();
+/// Add the titled calls of `names` that start in the part `line` of `text`,
+/// its line number `index`. A title may stand on a later line.
+fn scan_line(
+    text: &str,
+    line: std::ops::Range<usize>,
+    names: &[&str],
+    index: usize,
+    out: &mut Vec<TestCase>,
+) {
+    let bytes = text.as_bytes();
     let is_name = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$' | b'.');
-    for name in ["test", "it", "describe"] {
-        let mut from = 0;
-        while let Some(found) = line[from..].find(name) {
-            let at = from + found;
-            from = at + name.len();
-            if at > 0 && is_name(bytes[at - 1]) {
+    let mut found: Vec<(usize, &str)> = Vec::new();
+    for name in names {
+        for (at, _) in text[line.clone()].match_indices(name) {
+            let at = line.start + at;
+            if at > line.start && is_name(bytes[at - 1]) {
                 continue;
             }
-            let mut rest = &line[at + name.len()..];
-            // `.only`, `.skip`, `.todo` between the name and the call.
-            for modifier in [".only", ".skip", ".todo"] {
-                if let Some(after) = rest.strip_prefix(modifier) {
-                    rest = after;
-                    break;
-                }
-            }
-            let Some(rest) = rest.trim_start().strip_prefix('(') else {
-                continue;
-            };
-            let rest = rest.trim_start();
-            let Some(quote) = rest
-                .chars()
-                .next()
-                .filter(|c| matches!(c, '\'' | '"' | '`'))
-            else {
-                continue;
-            };
-            let Some(end) = rest[1..].find(quote) else {
-                continue;
-            };
-            let title = &rest[1..=end];
-            if !title.is_empty() {
-                out.push(TestCase {
-                    name: title.to_string(),
-                    line: index as u32 + 1,
-                });
+            if let Some(title) = title_after(&text[at + name.len()..]) {
+                found.push((at, title));
             }
         }
     }
     // Calls of one line stand in source order.
-    out.sort_by_key(|t| t.line);
+    found.sort_unstable();
+    out.extend(found.into_iter().map(|(_, title)| TestCase {
+        name: title.to_string(),
+        line: index as u32 + 1,
+    }));
+}
+
+/// The title of a test, from the text behind the name `test` or `it`: past
+/// modifiers such as `.only`, and past the table of cases or the condition
+/// that `.each`, `.for`, `.skipIf` and `.runIf` take first. `None` for any
+/// other member (`test.step`, `test.describe`) and for a title that is no
+/// string on one line.
+fn title_after(mut rest: &str) -> Option<&str> {
+    const MODIFIERS: [&str; 9] = [
+        ".only",
+        ".skip",
+        ".todo",
+        ".fixme",
+        ".fails",
+        ".failing",
+        ".concurrent",
+        ".sequential",
+        ".serial",
+    ];
+    const WITH_ARGUMENT: [&str; 4] = [".each", ".for", ".skipIf", ".runIf"];
+    while let Some(member) = rest.strip_prefix('.') {
+        let end = member.find(|c: char| !c.is_ascii_alphanumeric())?;
+        let (modifier, after) = rest.split_at(end + 1);
+        rest = if MODIFIERS.contains(&modifier) {
+            after
+        } else if WITH_ARGUMENT.contains(&modifier) {
+            // A type may stand before it: `it.each<Case>([`.
+            after_argument(&after[after.find(['(', '`'])?..])?
+        } else {
+            return None;
+        };
+    }
+    let rest = rest.trim_start().strip_prefix('(')?.trim_start();
+    let quote = rest
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '\'' | '"' | '`'))?;
+    let title = &rest[1..=rest[1..].find(quote)?];
+    (!title.is_empty() && !title.contains('\n')).then_some(title)
+}
+
+/// The text behind the argument `text` opens with: a list in parentheses or
+/// a template string. Parentheses in strings do not count.
+fn after_argument(text: &str) -> Option<&str> {
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut chars = text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        match (quote, c) {
+            (Some(_), '\\') => {
+                chars.next();
+            }
+            // Only a template string goes over a line end: an apostrophe in
+            // a comment opens nothing.
+            (Some('\'' | '"'), '\n') => quote = None,
+            (Some(open), c) if c == open => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"' | '`') => quote = Some(c),
+            (None, '(') => depth += 1,
+            (None, ')') => depth = depth.saturating_sub(1),
+            (None, _) => {}
+        }
+        if depth == 0 && quote.is_none() {
+            return Some(&text[at + c.len_utf8()..]);
+        }
+    }
+    None
 }
 
 pub(super) struct JsTests;
@@ -255,7 +320,7 @@ impl TestLanguage for JsTests {
         is_test_path(path)
     }
 
-    /// The titled `test`, `it` and `describe` calls of a test file; none for any other file.
+    /// The titled `test` and `it` calls of a test file; none for any other file.
     fn tests(&self, _: &Env, path: &str, text: &str) -> Vec<TestCase> {
         if is_test_path(path) {
             find_tests(text)
@@ -418,7 +483,39 @@ mod tests {
     fn finds_titled_calls_outside_comments() {
         let text = "import { test, describe } from 'vitest';\n// test('commented', () => {})\ndescribe('cart', () => {\n  it('adds', () => {});\n  it.skip(\"removes\", () => {});\n  test(`has ${x}`, () => {});\n  /* it('block', () => {}) */\n  const latest = () => {};\n  expect(test_helper('x')).toBe(1);\n});\n";
         let names: Vec<String> = find_tests(text).into_iter().map(|t| t.name).collect();
-        assert_eq!(names, ["cart", "adds", "removes", "has ${x}"]);
+        assert_eq!(names, ["adds", "removes", "has ${x}"]);
+    }
+
+    /// A `describe` groups tests and is none. Its tests may be written from
+    /// a table, with the title after it, often lines below.
+    #[test]
+    fn a_describe_is_no_test_and_a_table_of_cases_is_one() {
+        let names = |text: &str| -> Vec<(String, u32)> {
+            find_tests(text)
+                .into_iter()
+                .map(|t| (t.name, t.line))
+                .collect()
+        };
+        let text = "describe('cart', () => {\n  it.each([\n    [1, ')'],\n    [2, 'b'],\n  ])('adds %i', (n) => {});\n  test.only.each`\n    a | b\n    ${1} | ${f(2)}\n  `('sums $a', () => {});\n  it.concurrent(\n    'waits',\n    async () => {},\n  );\n  it.skipIf(slow())('is quick', () => {});\n});\ntest.describe('page', () => {\n  test.step('no test of its own', () => {});\n});\n";
+        assert_eq!(
+            names(text),
+            [
+                ("adds %i".to_string(), 2),
+                ("sums $a".to_string(), 6),
+                ("waits".to_string(), 10),
+                ("is quick".to_string(), 14)
+            ]
+        );
+    }
+
+    /// Titles made while the file runs cannot be read. The file still holds
+    /// tests, so it stays in the map by the names of its groups.
+    #[test]
+    fn a_file_whose_titles_cannot_be_read_is_known_by_its_groups() {
+        let text =
+            "describe('cart', () => {\n  for (const c of cases) it(c.name, () => {});\n});\n";
+        let names: Vec<String> = find_tests(text).into_iter().map(|t| t.name).collect();
+        assert_eq!(names, ["cart"]);
     }
 
     #[test]

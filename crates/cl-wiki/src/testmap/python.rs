@@ -1,4 +1,4 @@
-//! Python tests: pytest, and unittest where a project names no pytest.
+//! Python tests: pytest, and unittest where a project needs no pytest.
 //!
 //! A test file is `test_*.py`, `*_test.py`, or any file under a `tests` or
 //! `test` folder; `conftest.py` is support and holds no test. A test is a
@@ -9,14 +9,21 @@
 //!
 //! The runner is pytest when the project names it: `[tool.pytest.ini_options]`
 //! or any `pytest` in its build files, `pytest.ini`, a `[pytest]` section in
-//! `tox.ini`, `[tool:pytest]` in `setup.cfg`, a `conftest.py`, or the file
-//! importing `pytest`; else `python -m unittest`. The project's own tool runs
-//! it when its files say which: `uv run` (`uv.lock`), `poetry run`
-//! (`poetry.lock` or `[tool.poetry]`), `pdm run` (`pdm.lock`), `hatch run`
-//! (`[tool.hatch.envs`). Commands run from the repository root, or, for a
-//! project below it, after `cd <project folder> &&`, with the paths as that
-//! folder sees them. A `python -m unittest` name is the module's dotted name
-//! as the scan gave it, so the package must be importable from that folder.
+//! `tox.ini`, `[tool:pytest]` in `setup.cfg` or a `conftest.py`. A project
+//! that names none needs it all the same when one of its test files imports
+//! `pytest` or holds a test that is in no `TestCase` class: unittest runs
+//! nothing else, and says so with success. It is then `python -m pytest`,
+//! which finds the package beside the tests without any setup. Every other
+//! project runs `python -m unittest`. The operations note reads the runner
+//! off these commands (`crate::commands`), so that no two notes differ.
+//!
+//! The project's own tool runs it when its files say which: `uv run`
+//! (`uv.lock`), `poetry run` (`poetry.lock` or `[tool.poetry]`), `pdm run`
+//! (`pdm.lock`), `hatch run` (`[tool.hatch.envs`). Commands run from the
+//! repository root, or, for a project below it, after `cd <project folder>
+//! &&`, with the paths as that folder sees them. A `python -m unittest` name
+//! is the module's dotted name as the scan gave it, so the package must be
+//! importable from that folder.
 
 use std::collections::HashMap;
 
@@ -30,10 +37,22 @@ use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 const MAX_NAMES: usize = 8;
 const MAX_FILES: usize = 8;
 
+/// Whether the tests of a project run with pytest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Pytest {
+    /// Nothing asks for it: unittest runs every test.
+    #[default]
+    No,
+    /// No file of the project names it, but a test needs it.
+    Needed,
+    /// A file of the project names it.
+    Named,
+}
+
 /// What a project says about how its tests run.
 #[derive(Debug, Clone, Default)]
 pub(super) struct PyProject {
-    pytest: bool,
+    pytest: Pytest,
     /// `uv run `, `poetry run `, `pdm run ` or `hatch run `; empty for none.
     prefix: &'static str,
 }
@@ -85,7 +104,7 @@ fn read_project(env: &Env, dir: &str) -> PyProject {
             .iter()
             .any(|name| word(&text(name), "pytest"))
         {
-            project.pytest = true;
+            project.pytest = Pytest::Named;
         }
         if project.prefix.is_empty() {
             project.prefix = if env.files.contains(&at("uv.lock")) {
@@ -102,7 +121,31 @@ fn read_project(env: &Env, dir: &str) -> PyProject {
             };
         }
     }
+    if project.pytest == Pytest::No
+        && env
+            .files
+            .iter()
+            .filter(|path| path.ends_with(".py") && is_test_path(path))
+            .any(|path| PythonTests::project_dir(env, path) == dir && needs_pytest(env, path))
+    {
+        project.pytest = Pytest::Needed;
+    }
     project
+}
+
+/// True for a test file unittest cannot run whole: it imports `pytest`, or
+/// holds a test that is no method of a `TestCase` class.
+fn needs_pytest(env: &Env, path: &str) -> bool {
+    let symbols = env.symbols_of(path);
+    let in_test_case = |symbol: &Symbol| {
+        class_of(symbols, symbol).is_some_and(|class| is_unittest_class(symbols, class, 0))
+    };
+    symbols
+        .iter()
+        .any(|s| PythonTests::name_of(symbols, s).is_some() && !in_test_case(s))
+        || env
+            .read(path)
+            .is_some_and(|text| text.contains("import pytest") || text.contains("from pytest"))
 }
 
 /// A path as one shell argument.
@@ -134,6 +177,14 @@ fn is_unittest_class(symbols: &[Symbol], class: &Symbol, depth: usize) -> bool {
     })
 }
 
+/// The class of the file's symbols whose method `symbol` is.
+fn class_of<'s>(symbols: &'s [Symbol], symbol: &Symbol) -> Option<&'s Symbol> {
+    symbols
+        .iter()
+        .find(|s| Some(s.qualified.as_str()) == symbol.parent.as_deref())
+        .filter(|s| s.kind == SymbolKind::Class)
+}
+
 pub(super) struct PythonTests;
 
 impl PythonTests {
@@ -158,10 +209,7 @@ impl PythonTests {
         match symbol.kind {
             SymbolKind::Function => Some(symbol.name.clone()),
             SymbolKind::Method => {
-                let class = symbols
-                    .iter()
-                    .find(|s| Some(s.qualified.as_str()) == symbol.parent.as_deref())
-                    .filter(|s| s.kind == SymbolKind::Class)?;
+                let class = class_of(symbols, symbol)?;
                 (class.name.starts_with("Test") || is_unittest_class(symbols, class, 0))
                     .then(|| format!("{}::{}", class.name, symbol.name))
             }
@@ -198,14 +246,12 @@ impl TestLanguage for PythonTests {
             .collect()
     }
 
-    /// `pytest path/test_x.py::test_a path/test_x.py::TestC::test_m`, or
-    /// `python -m unittest pkg.test_x.TestC.test_m`.
+    /// `pytest path/test_x.py::test_a path/test_x.py::TestC::test_m`, the
+    /// same with `python -m pytest`, or `python -m unittest
+    /// pkg.test_x.TestC.test_m`.
     fn command(&self, env: &Env, path: &str, _: TestKind, tests: &[TestCase]) -> String {
         let dir = Self::project_dir(env, path);
         let project = Self::project(env, dir);
-        let imports_pytest = env
-            .read(path)
-            .is_some_and(|text| text.contains("import pytest") || text.contains("from pytest"));
         let rel = path
             .strip_prefix(dir)
             .map_or(path, |r| r.trim_start_matches('/'));
@@ -214,7 +260,12 @@ impl TestLanguage for PythonTests {
         } else {
             format!("cd {} && ", quote(dir))
         };
-        if project.pytest || imports_pytest {
+        if project.pytest != Pytest::No {
+            let runner = if project.pytest == Pytest::Named {
+                "pytest"
+            } else {
+                "python -m pytest"
+            };
             let ids: Vec<String> = tests
                 .iter()
                 .map(|t| quote(&format!("{rel}::{}", t.name)))
@@ -224,7 +275,7 @@ impl TestLanguage for PythonTests {
             } else {
                 ids.join(" ")
             };
-            return format!("{from}{}pytest {args}", project.prefix);
+            return format!("{from}{}{runner} {args}", project.prefix);
         }
         let Some(module) = env
             .symbols_of(path)
@@ -234,7 +285,6 @@ impl TestLanguage for PythonTests {
         else {
             return String::new();
         };
-        // unittest runs methods of TestCase classes, nothing else.
         let ids: Vec<String> = tests
             .iter()
             .filter_map(|t| t.name.split_once("::"))
@@ -250,7 +300,9 @@ impl TestLanguage for PythonTests {
 
     /// One run for each project and runner, over the tests of every impacted
     /// file in it: past [`MAX_NAMES`] names the files, past [`MAX_FILES`]
-    /// files the whole project.
+    /// files the whole project. unittest names its files however many they
+    /// are: without arguments it looks only into packages, and finds nothing
+    /// in a `tests` folder that is none.
     fn commands(&self, files: &[&ImpactedTestFile]) -> Vec<String> {
         // Head of the command (up to the runner) -> its arguments, in order.
         let mut runs: Vec<(String, bool, Vec<String>)> = Vec::new();
@@ -286,7 +338,7 @@ impl TestLanguage for PythonTests {
                         args = unique(args.iter().map(|a| file_of(a)).collect());
                     }
                 }
-                if args.len() > MAX_FILES {
+                if args.len() > MAX_FILES && !unittest {
                     args.clear();
                 }
                 if args.is_empty() {

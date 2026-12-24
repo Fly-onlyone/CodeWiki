@@ -44,8 +44,9 @@ pub struct NoteInfo {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Explanation {
-    /// A note no agent explains: a map, a glossary entry, a decision, or a
-    /// note that was in the vault before CodeLore.
+    /// A note no agent explains: a map, a glossary entry, a decision, a
+    /// note that was in the vault before CodeLore, or one nobody explained
+    /// before the code it describes went.
     #[default]
     None,
     /// Rules wrote it; no agent has explained it yet.
@@ -200,6 +201,16 @@ pub(crate) fn title_of(entry: &NoteEntry) -> String {
 
 fn info(entry: &NoteEntry, vault: &Path) -> NoteInfo {
     let disk = std::fs::read_to_string(vault.join(&entry.path)).ok();
+    // A note whose code is gone waits for no agent, as in the agents' queue
+    // (`explanations::waits`), and has no code to be behind.
+    let live = entry.gone.is_none();
+    let explanation = match &entry.explained {
+        _ if !entry.kind.explainable() => Explanation::None,
+        Some(_) if live && !entry.behind.is_empty() => Explanation::Behind,
+        Some(_) => Explanation::Explained,
+        None if live && entry.origin == Origin::Generated => Explanation::Waiting,
+        None => Explanation::None,
+    };
     NoteInfo {
         id: entry.id.clone(),
         path: entry.path.clone(),
@@ -208,15 +219,13 @@ fn info(entry: &NoteEntry, vault: &Path) -> NoteInfo {
         origin: entry.origin,
         state: lifecycle::state(entry, disk.as_deref(), false),
         sources: entry.sources.iter().map(|s| s.path.clone()).collect(),
-        explanation: match &entry.explained {
-            _ if !entry.kind.explainable() => Explanation::None,
-            Some(_) if entry.behind.is_empty() => Explanation::Explained,
-            Some(_) => Explanation::Behind,
-            None if entry.origin == Origin::Adopted => Explanation::None,
-            None => Explanation::Waiting,
-        },
+        explanation,
         explained_by: entry.explained.as_ref().and(entry.model.clone()),
-        behind: entry.behind.clone(),
+        behind: if live {
+            entry.behind.clone()
+        } else {
+            Vec::new()
+        },
         gone: entry.gone,
     }
 }

@@ -98,22 +98,86 @@ fn a_python_project_without_pytest_runs_unittest_by_module_name() {
         ("app/calc.py", "def add(a, b):\n    return a + b\n"),
         (
             "tests/test_calc.py",
-            "import unittest\n\nfrom app.calc import add\n\n\nclass Base(unittest.TestCase):\n    pass\n\n\nclass CalcCase(Base):\n    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n\n    def test_sub(self):\n        pass\n\n    def check(self):\n        pass\n\n\ndef test_function_unittest_cannot_run():\n    pass\n",
+            "import unittest\n\nfrom app.calc import add\n\n\nclass Base(unittest.TestCase):\n    pass\n\n\nclass CalcCase(Base):\n    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n\n    def test_sub(self):\n        pass\n\n    def check(self):\n        pass\n",
         ),
     ]);
     let map = testmap::test_map(dir.path(), &index).unwrap();
     assert_eq!(
         names_of(&map, "tests/test_calc.py"),
-        [
-            "CalcCase::test_add",
-            "CalcCase::test_sub",
-            "test_function_unittest_cannot_run"
-        ]
+        ["CalcCase::test_add", "CalcCase::test_sub"]
     );
     let impact = impact_of(&dir, &index, &["app/calc.py"]);
     assert_eq!(
         impact.commands,
         ["python -m unittest tests.test_calc.CalcCase.test_add tests.test_calc.CalcCase.test_sub"]
+    );
+}
+
+/// unittest runs only the methods of `TestCase` classes: for a test function
+/// or a plain `Test*` class it says "Ran 0 tests". One such file is enough
+/// for the whole project to need pytest, which runs its `TestCase` classes
+/// too. No file says how pytest is set up there, so it runs as a module: only
+/// then does it find the package beside the tests.
+#[test]
+fn tests_that_unittest_cannot_run_get_pytest_though_no_file_names_it() {
+    let case = "import unittest\n\nfrom app.calc import add\n\n\nclass CalcCase(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n";
+    let commands = |other: &str| {
+        let (dir, index) = repo(&[
+            ("app/__init__.py", ""),
+            ("app/calc.py", "def add(a, b):\n    return a + b\n"),
+            ("tests/test_calc.py", case),
+            ("tests/test_other.py", other),
+        ]);
+        impact_of(&dir, &index, &["app/calc.py"]).commands
+    };
+    assert_eq!(
+        commands("from app.calc import add\n\n\ndef test_three():\n    assert add(1, 2) == 3\n"),
+        ["python -m pytest tests/test_calc.py::CalcCase::test_add tests/test_other.py::test_three"]
+    );
+    assert_eq!(
+        commands(
+            "from app.calc import add\n\n\nclass TestOther:\n    def test_three(self):\n        assert add(1, 2) == 3\n"
+        ),
+        [
+            "python -m pytest tests/test_calc.py::CalcCase::test_add tests/test_other.py::TestOther::test_three"
+        ]
+    );
+    // A second file of `TestCase` classes changes nothing.
+    assert_eq!(
+        commands(&case.replace("CalcCase", "OtherCase")),
+        [
+            "python -m unittest tests.test_calc.CalcCase.test_add tests.test_other.OtherCase.test_add"
+        ]
+    );
+}
+
+/// Without arguments unittest looks only into packages, so in a `tests`
+/// folder with no `__init__.py` it finds nothing: however many files run,
+/// their modules are named.
+#[test]
+fn many_unittest_files_are_named_and_never_left_to_discovery() {
+    let mut files: Vec<(String, String)> = vec![
+        ("app/__init__.py".into(), String::new()),
+        (
+            "app/calc.py".into(),
+            "def add(a, b):\n    return a + b\n".into(),
+        ),
+    ];
+    for n in 0..9 {
+        files.push((
+            format!("tests/test_n{n}.py"),
+            format!("import unittest\n\nfrom app.calc import add\n\n\nclass Case{n}(unittest.TestCase):\n    def test_add(self):\n        add(1, 2)\n"),
+        ));
+    }
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    let (dir, index) = repo(&borrowed);
+    let named: Vec<String> = (0..9).map(|n| format!("tests.test_n{n}")).collect();
+    assert_eq!(
+        impact_of(&dir, &index, &["app/calc.py"]).commands,
+        [format!("python -m unittest {}", named.join(" "))]
     );
 }
 
@@ -187,7 +251,7 @@ fn a_python_project_below_the_root_is_entered_first() {
     ]);
     assert_eq!(
         impact_of(&dir, &index, &["services/billing/billing/invoice.py"]).commands,
-        ["cd services/billing && poetry run python -m unittest tests.test_invoice"]
+        ["cd services/billing && poetry run python -m pytest tests/test_invoice.py::test_issue"]
     );
 }
 
@@ -228,7 +292,7 @@ fn maps_pnpm_workspace_tests_and_the_commands_that_run_them() {
     let map = testmap::test_map(dir.path(), &index).unwrap();
     assert_eq!(
         names_of(&map, "packages/ui/src/button.test.ts"),
-        ["Button", "renders"]
+        ["renders"]
     );
     assert_eq!(
         names_of(&map, "packages/web/src/app.test.ts"),

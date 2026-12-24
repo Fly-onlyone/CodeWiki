@@ -16,8 +16,8 @@
 //! recorded (`TEST`, `TEST_CASE`, `BOOST_AUTO_TEST_CASE`) and from what CMake
 //! registers with CTest; Python reads the functions and methods the parser
 //! recorded (`python.rs`); TypeScript and JavaScript read the titled calls
-//! of `test`, `it` and `describe` from the file's text (`js.rs`). A language joins the map by adding one entry to
-//! [`LANGUAGES`].
+//! of `test` and `it` from the file's text (`js.rs`). A language joins the
+//! map by adding one entry to [`LANGUAGES`].
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};

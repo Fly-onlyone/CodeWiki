@@ -517,14 +517,16 @@ fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
     let engine = shop_renamed_to_store(root);
 
     let report = run(root);
-    assert_eq!(
-        report.moved,
-        [cl_wiki::Moved {
-            from: SHOP_PRICING.into(),
-            to: STORE_PRICING.into()
-        }],
-        "{report:?}"
-    );
+    // The note of the package itself goes with it.
+    let moves = [
+        ("01-Core/shop/shop.md", "01-Core/store/store.md"),
+        (SHOP_PRICING, STORE_PRICING),
+    ]
+    .map(|(from, to)| cl_wiki::Moved {
+        from: from.into(),
+        to: to.into(),
+    });
+    assert_eq!(report.moved, moves, "{report:?}");
     assert!(!root.join("obsidian").join(SHOP_PRICING).exists());
     assert_named_after_store(root, &report, &engine);
 }
@@ -736,4 +738,378 @@ fn a_note_git_cannot_bring_back_stays() {
     let report = run(dir.path());
     assert_eq!(kept_gone(&report), [(PRICE, cl_vault::Gone::Pending)]);
     assert!(vault.join(PRICE).exists());
+}
+
+const ENGINE: &str = "01-Core/engine/engine.md";
+const MATCHER: &str = "01-Core/matcher/matcher.md";
+const ENGINE_WORKS: &str = "The engine keeps one book for each market and matches as orders come.";
+
+/// Name the package in `folder` `matcher`, and its user with it.
+fn name_the_engine_matcher(root: &Path, folder: &str) {
+    write(
+        root,
+        &format!("{folder}/Cargo.toml"),
+        "[package]\nname = \"matcher\"\ndescription = \"Order matching engine\"\n",
+    );
+    write(
+        root,
+        "crates/cli/Cargo.toml",
+        &format!(
+            "[package]\nname = \"cli\"\n[dependencies]\nmatcher = {{ path = \"../../{folder}\" }}\n"
+        ),
+    );
+    let main = read(root, "crates/cli/src/main.rs").replace("engine::", "matcher::");
+    write(root, "crates/cli/src/main.rs", &main);
+}
+
+fn assert_quiet(report: &Report) {
+    assert!(
+        report.written.is_empty()
+            && report.merged.is_empty()
+            && report.moved.is_empty()
+            && report.removed.is_empty(),
+        "{report:?}"
+    );
+}
+
+/// A crate that only got another name in its manifest is the same crate: its
+/// note, with what an agent wrote in it, takes the new name, and so does a
+/// link of the agent's to it. It did not move, so nothing in it is doubtful
+/// for that.
+#[test]
+fn an_explained_crate_note_follows_its_crate_to_a_new_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    run(root);
+    explain(root, ENGINE, &[("How it works", ENGINE_WORKS)], "");
+    let link = format!("{PRICE_WORKS} The [[engine]] counts in it.");
+    explain(root, PRICE, &[("How it works", &link)], "");
+    name_the_engine_matcher(root, "crates/engine");
+
+    let report = run(root);
+    assert!(
+        report.moved.contains(&cl_wiki::Moved {
+            from: ENGINE.into(),
+            to: MATCHER.into()
+        }),
+        "{report:?}"
+    );
+    assert!(!vault.join(ENGINE).exists(), "{report:?}");
+    let note = read(&vault, MATCHER);
+    assert!(
+        note.contains("# matcher\n") && note.contains(ENGINE_WORKS),
+        "{note}"
+    );
+    let entry = entry_of(root, MATCHER);
+    assert_eq!(entry.id, "crate:matcher");
+    assert!(entry.explained.is_some());
+    assert!(
+        !entry
+            .behind
+            .iter()
+            .any(|line| line.starts_with("its subject moved")),
+        "{:?}",
+        entry.behind
+    );
+    let price = read(&vault, "01-Core/matcher/Price.md");
+    assert!(price.contains("The [[matcher]] counts"), "{price}");
+    assert!(report.kept_gone.is_empty() && report.possible_moves.is_empty());
+    assert_eq!(report.link_rate, 1.0, "{report:?}");
+    assert_quiet(&run(root));
+}
+
+/// What the owner wrote into the note of a crate stays in it as well: the
+/// new facts wait in a proposal, as for every note its owner edited.
+#[test]
+fn a_crate_note_its_owner_edited_follows_the_renamed_crate() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    run(root);
+    let edited = read(&vault, ENGINE).replace("## See also", "My own remark.\n\n## See also");
+    write(&vault, ENGINE, &edited);
+    git(root, &["init", "-q", "-b", "main"]);
+    commit_all(root, "code and wiki");
+    name_the_engine_matcher(root, "crates/engine");
+    commit_all(root, "rename the engine to matcher");
+
+    let report = run(root);
+    assert!(!report.removed.iter().any(|p| p == ENGINE), "{report:?}");
+    assert_eq!(read(&vault, MATCHER), edited);
+    assert!(report.proposed.iter().any(|p| p == MATCHER), "{report:?}");
+}
+
+/// A crate whose folder was renamed with it has another manifest, but git saw
+/// its files move.
+#[test]
+fn a_crate_note_follows_the_files_git_saw_move() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    run(root);
+    explain(root, ENGINE, &[("How it works", ENGINE_WORKS)], "");
+    git(root, &["init", "-q", "-b", "main"]);
+    commit_all(root, "code and wiki");
+    git(root, &["mv", "crates/engine", "crates/matcher"]);
+    name_the_engine_matcher(root, "crates/matcher");
+    commit_all(root, "rename the engine and its folder");
+
+    let report = run(root);
+    let entry = entry_of(root, MATCHER);
+    assert_eq!(entry.id, "crate:matcher", "{report:?}");
+    assert!(read(&vault, MATCHER).contains(ENGINE_WORKS));
+    // Its files are elsewhere: an agent must look again.
+    assert!(
+        entry
+            .behind
+            .iter()
+            .any(|line| line == "its subject moved from `crates/engine/Cargo.toml`"),
+        "{:?}",
+        entry.behind
+    );
+    assert!(!vault.join(ENGINE).exists());
+}
+
+/// The new name of a crate may be another note's. Its own name would name a
+/// crate that is no more, so it takes the name a fresh generation gives it.
+#[test]
+fn a_renamed_crate_whose_name_is_taken_is_told_apart_by_its_folder() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    run(root);
+    explain(root, ENGINE, &[("How it works", ENGINE_WORKS)], "");
+    let own = "# matcher\n\nMy notes on matching.\n";
+    write(&vault, "06-Notes/matcher.md", own);
+    name_the_engine_matcher(root, "crates/engine");
+
+    let report = run(root);
+    let note = read(&vault, "01-Core/matcher/matcher (matcher).md");
+    assert!(note.contains(ENGINE_WORKS), "{report:?}");
+    assert_eq!(read(&vault, "06-Notes/matcher.md"), own);
+    assert_eq!(report.link_rate, 1.0, "{report:?}");
+}
+
+/// A crate that is gone and one that is new, in the same sync, are two crates
+/// for all anyone knows: nothing is carried over, and nothing says that the
+/// one may be the other.
+#[test]
+fn the_note_of_a_removed_crate_does_not_go_to_a_new_one() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    write(
+        root,
+        "crates/shop/Cargo.toml",
+        "[package]\nname = \"shop\"\n",
+    );
+    write(
+        root,
+        "crates/shop/src/lib.rs",
+        "//! The shop.\n\n/// Open the shop.\npub fn open() {}\n",
+    );
+    run(root);
+    let shop = "01-Core/shop/shop.md";
+    explain(root, shop, &[("How it works", SHOP_WORKS)], "");
+    fs::remove_dir_all(root.join("crates/shop")).unwrap();
+    write(
+        root,
+        "crates/bakery/Cargo.toml",
+        "[package]\nname = \"bakery\"\n",
+    );
+    write(
+        root,
+        "crates/bakery/src/lib.rs",
+        "//! The bakery.\n\n/// Bake a loaf.\npub fn bake() {}\n",
+    );
+
+    let report = run(root);
+    assert_eq!(kept_gone(&report), [(shop, cl_vault::Gone::Unsaved)]);
+    assert!(
+        report.moved.is_empty() && report.possible_moves.is_empty(),
+        "{report:?}"
+    );
+    assert!(!read(&vault, "01-Core/bakery/bakery.md").contains(SHOP_WORKS));
+}
+
+/// Several packages can share one manifest, as CMake's targets do. The same
+/// manifest then says nothing of which of them a new one was.
+#[test]
+fn a_manifest_of_several_packages_tells_no_rename() {
+    let cmake = |tools: &[&str]| {
+        let targets: String = tools
+            .iter()
+            .map(|tool| format!("add_executable({tool} {tool}/main.c)\n"))
+            .collect();
+        format!("project(tools C)\n{targets}")
+    };
+    let main = "int step(int x) { return x + 1; }\n\nint main(void) { return step(1); }\n";
+    let (_dir, root) = named_repo(
+        "tools",
+        &[
+            ("CMakeLists.txt", &cmake(&["pack", "send"])),
+            ("pack/main.c", main),
+            ("send/main.c", main),
+        ],
+    );
+    run(&root);
+    let vault = root.join("obsidian");
+    let pack = "01-Core/pack/pack.md";
+    assert_eq!(
+        entry_of(&root, pack).sources[0].path,
+        "CMakeLists.txt",
+        "the two share their manifest"
+    );
+    explain(
+        &root,
+        pack,
+        &[("How it works", "It packs the parcels.")],
+        "",
+    );
+    fs::remove_dir_all(root.join("pack")).unwrap();
+    write(&root, "CMakeLists.txt", &cmake(&["send", "weigh"]));
+    write(&root, "weigh/main.c", main);
+
+    let report = run(&root);
+    assert_eq!(kept_gone(&report), [(pack, cl_vault::Gone::Unsaved)]);
+    assert!(!read(&vault, "01-Core/weigh/weigh.md").contains("parcels"));
+}
+
+/// The word that says where an explanation stands agrees with the agents'
+/// queue, which lists no note whose code is gone: before, the app said of one
+/// that it waits for an agent.
+#[test]
+fn a_note_whose_code_is_gone_waits_for_no_agent() {
+    use cl_wiki::query::{Explanation, read_note};
+    let dir = explained_price();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    let edited = read(&vault, PRICING_MODULE) + "\nMy note.\n";
+    write(&vault, PRICING_MODULE, &edited);
+    change_the_price_comment(root);
+    run(root);
+    let price = read_note(root, PRICE).unwrap().info;
+    assert_eq!(price.explanation, Explanation::Behind);
+    assert!(!price.behind.is_empty());
+
+    remove_pricing(root);
+    let report = run(root);
+    assert_eq!(kept_gone(&report).len(), 2, "{report:?}");
+    let module = read_note(root, PRICING_MODULE).unwrap().info;
+    assert!(module.gone.is_some());
+    assert_eq!(module.explanation, Explanation::None);
+    // Who explained the other is still said, and that it is behind is not:
+    // there is no code left for it to be behind.
+    let price = read_note(root, PRICE).unwrap().info;
+    assert_eq!(price.explanation, Explanation::Explained);
+    assert_eq!(price.explained_by.as_deref(), Some("test-agent"));
+    assert!(price.behind.is_empty(), "{:?}", price.behind);
+    let queue = cl_wiki::explanations::every(root, &[]).unwrap();
+    assert!(
+        queue
+            .notes
+            .iter()
+            .all(|n| n.path != PRICE && n.path != PRICING_MODULE)
+    );
+}
+
+const CLI_FLOW: &str = "00-Architecture/cli Startup Flow.md";
+const TERM_FLOW: &str = "00-Architecture/term Startup Flow.md";
+const FLOW_GOTCHA: &str = "- The program ends without a word when the book is empty.";
+
+/// The fixture with the startup flow of its program explained and committed.
+fn explained_flow() -> tempfile::TempDir {
+    let dir = fixture();
+    run(dir.path());
+    explain(dir.path(), CLI_FLOW, &[("Gotchas", FLOW_GOTCHA)], "");
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    commit_all(dir.path(), "code and wiki");
+    dir
+}
+
+/// The manifest of the package `name` that uses the engine.
+fn write_program(root: &Path, folder: &str, name: &str) {
+    write(
+        root,
+        &format!("{folder}/Cargo.toml"),
+        &format!(
+            "[package]\nname = \"{name}\"\n[dependencies]\nengine = {{ path = \"../engine\" }}\n"
+        ),
+    );
+}
+
+/// The way a program starts is told by the file it starts in, as a package is
+/// by its manifest: under the new name of the package, and where git saw the
+/// file go.
+#[test]
+fn an_explained_startup_flow_follows_the_renamed_program() {
+    for moved in [false, true] {
+        let dir = explained_flow();
+        let root = dir.path();
+        let vault = root.join("obsidian");
+        if moved {
+            git(root, &["mv", "crates/cli", "crates/term"]);
+        }
+        write_program(
+            root,
+            if moved { "crates/term" } else { "crates/cli" },
+            "term",
+        );
+        commit_all(root, "rename the program");
+
+        let report = run(root);
+        assert!(
+            report.moved.contains(&cl_wiki::Moved {
+                from: CLI_FLOW.into(),
+                to: TERM_FLOW.into()
+            }),
+            "{report:?}"
+        );
+        assert!(!vault.join(CLI_FLOW).exists());
+        let note = read(&vault, TERM_FLOW);
+        assert!(
+            note.contains("# term Startup Flow\n") && note.contains(FLOW_GOTCHA),
+            "{note}"
+        );
+        let entry = entry_of(root, TERM_FLOW);
+        assert_eq!(entry.id, "flow:startup:term");
+        assert_eq!(
+            entry
+                .behind
+                .iter()
+                .any(|line| line == "its subject moved from `crates/cli/src/main.rs`"),
+            moved,
+            "{:?}",
+            entry.behind
+        );
+        assert!(report.kept_gone.is_empty() && report.possible_moves.is_empty());
+        assert_eq!(report.link_rate, 1.0, "{report:?}");
+        assert_quiet(&run(root));
+    }
+}
+
+/// A program that went and one that came are two, though each has the only
+/// startup flow of its sync.
+#[test]
+fn the_startup_flow_of_a_removed_program_does_not_go_to_a_new_one() {
+    let dir = explained_flow();
+    let root = dir.path();
+    fs::remove_dir_all(root.join("crates/cli")).unwrap();
+    commit_all(root, "drop the program");
+    write_program(root, "crates/bench", "bench");
+    write(
+        root,
+        "crates/bench/src/main.rs",
+        "//! Measures how fast orders are taken.\nuse engine::book::OrderBook;\nuse engine::pricing::Price;\n\n/// Take a thousand orders and one more.\nfn main() {\n    let price = Price::zero();\n    for _ in 0..1000 {\n        let mut book = OrderBook::new();\n        book.insert(price);\n    }\n}\n",
+    );
+
+    let report = run(root);
+    assert_eq!(kept_gone(&report), [(CLI_FLOW, cl_vault::Gone::Pending)]);
+    assert!(
+        report.moved.is_empty() && report.possible_moves.is_empty(),
+        "{report:?}"
+    );
+    let vault = root.join("obsidian");
+    assert!(!read(&vault, "00-Architecture/bench Startup Flow.md").contains(FLOW_GOTCHA));
 }

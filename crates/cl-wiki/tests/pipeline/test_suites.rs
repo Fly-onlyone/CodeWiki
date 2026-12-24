@@ -555,3 +555,177 @@ fn an_explained_note_the_plan_drops_waits_in_a_retire_proposal() {
     assert_eq!(proposal::list(&vault).unwrap().len(), 1);
     assert!(vault.join(BIG).exists());
 }
+
+/// Give the package `engine` the name `matcher` where it is: its manifest and
+/// the code that uses it change, and no file moves.
+fn rename_engine_to_matcher(root: &Path) {
+    write(
+        root,
+        "crates/engine/Cargo.toml",
+        "[package]\nname = \"matcher\"\ndescription = \"Order matching engine\"\n",
+    );
+    write(
+        root,
+        "crates/cli/Cargo.toml",
+        "[package]\nname = \"cli\"\n[dependencies]\nmatcher = { path = \"../engine\" }\n",
+    );
+    for file in [
+        "crates/cli/src/main.rs",
+        "crates/engine/tests/book.rs",
+        "crates/engine/tests/pricing.rs",
+        "crates/engine/tests/big.rs",
+    ] {
+        let text = read(root, file).replace("engine::", "matcher::");
+        write(root, file, &text);
+    }
+}
+
+const MATCHER_SUITE: &str = "01-Core/matcher/Tests of matcher.md";
+const MATCHER_BIG: &str = "01-Core/matcher/Tests of matcher (big.rs).md";
+const MATCHER_PRICE: &str = "01-Core/matcher/Price.md";
+
+/// The suites of the renamed package have its name, in the file and in the
+/// heading, with what an agent wrote, and so has the agent's link to one.
+fn assert_suites_named_after_matcher(root: &Path, report: &Report) {
+    let vault = root.join("obsidian");
+    assert!(
+        read(&vault, MATCHER_SUITE).contains("# Tests of matcher\n"),
+        "{report:?}"
+    );
+    let big = read(&vault, MATCHER_BIG);
+    assert!(
+        big.contains("# Tests of matcher (big.rs)\n") && big.contains(BIG_PROTECTS),
+        "{big}"
+    );
+    let price = read(&vault, MATCHER_PRICE);
+    assert!(price.contains("[[Tests of matcher (big.rs)]]"), "{price}");
+    let old: Vec<String> = notes_of(root)
+        .into_iter()
+        .filter(|(path, text)| path.contains("Tests of engine") || text.contains("Tests of engine"))
+        .map(|(path, _)| path)
+        .collect();
+    assert!(old.is_empty(), "{old:?}");
+    assert_eq!(report.link_rate, 1.0, "{report:?}");
+
+    let again = run(root);
+    assert!(
+        again.written.is_empty()
+            && again.merged.is_empty()
+            && again.moved.is_empty()
+            && again.removed.is_empty(),
+        "{again:?}"
+    );
+}
+
+/// The tested fixture with the suite of `big.rs` explained and linked in the
+/// explanation of `Price`.
+fn linked_big_suite() -> tempfile::TempDir {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(dir.path(), BIG, &[("What it protects", BIG_PROTECTS)], "");
+    let works = format!("{PRICE_WORKS} See [[Tests of engine (big.rs)]].");
+    explain(dir.path(), PRICE, &[("How it works", &works)], "");
+    dir
+}
+
+/// A note keeps its name when only its planned title changes, but the name of
+/// a suite is the name of its package: after a rename it named a package
+/// that is no more.
+#[test]
+fn a_suite_takes_the_new_name_of_its_renamed_package() {
+    let dir = linked_big_suite();
+    rename_engine_to_matcher(dir.path());
+    let report = run(dir.path());
+    assert!(
+        report.moved.contains(&cl_wiki::Moved {
+            from: BIG.into(),
+            to: MATCHER_BIG.into()
+        }),
+        "{report:?}"
+    );
+    assert_suites_named_after_matcher(dir.path(), &report);
+}
+
+/// An older CodeLore left the suites of a renamed package in its new folder
+/// under their old names; the next sync names them after it.
+#[test]
+fn a_suite_an_older_sync_left_with_the_old_package_name_is_named_anew() {
+    let dir = linked_big_suite();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    rename_engine_to_matcher(root);
+    run(root);
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    for entry in meta.notes.values_mut() {
+        let old = read(&vault, &entry.path).replace("Tests of matcher", "Tests of engine");
+        if entry.path.contains("Tests of matcher") {
+            fs::remove_file(vault.join(&entry.path)).unwrap();
+            entry.path = entry.path.replace("Tests of matcher", "Tests of engine");
+        }
+        write(&vault, &entry.path, &old);
+        entry.body_hash = cl_vault::body_hash(&old);
+        entry.input_hash = "rendered by an older sync".into();
+    }
+    meta.save(&vault).unwrap();
+
+    let report = run(root);
+    assert_suites_named_after_matcher(root, &report);
+}
+
+/// The new name of a suite may be another note's: the suite then keeps its
+/// own, which is unique, and the other note is left as it is.
+#[test]
+fn a_suite_keeps_its_name_when_the_new_one_is_taken() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    let vault = root.join("obsidian");
+    let own = "# Tests of matcher\n\nMy notes on matching.\n";
+    write(&vault, "06-Notes/Tests of matcher.md", own);
+    run(root);
+    rename_engine_to_matcher(root);
+    let report = run(root);
+    assert!(
+        vault.join("01-Core/matcher/Tests of engine.md").exists(),
+        "{report:?}"
+    );
+    assert!(vault.join(MATCHER_BIG).exists(), "{report:?}");
+    assert_eq!(read(&vault, "06-Notes/Tests of matcher.md"), own);
+    assert_eq!(report.link_rate, 1.0, "{report:?}");
+}
+
+/// The suite of a folder may pass from one package to another while both
+/// exist. Neither was renamed, so its note keeps its name, as every note
+/// does whose planned title changes.
+#[test]
+fn a_suite_keeps_its_name_while_the_package_in_it_exists() {
+    let test = |package: &str| {
+        format!(
+            "import {{ {package} }} from \"../{package}/src/index\";\n\nit(\"works\", () => {{\n  {package}();\n}});\n"
+        )
+    };
+    let source = |name: &str| format!("export function {name}() {{\n  return 1;\n}}\n");
+    let (_dir, root) = named_repo(
+        "shared",
+        &[
+            ("alpha/package.json", "{ \"name\": \"alpha\" }\n"),
+            ("alpha/src/index.ts", &source("alpha")),
+            ("beta/package.json", "{ \"name\": \"beta\" }\n"),
+            ("beta/src/index.ts", &source("beta")),
+            ("tests/a.test.ts", &test("alpha")),
+        ],
+    );
+    run(&root);
+    let before = entry_by_id(&root, "suite:dir:tests").path;
+    assert_eq!(before, "01-Core/alpha/Tests of alpha.md");
+    for name in ["b", "c"] {
+        write(&root, &format!("tests/{name}.test.ts"), &test("beta"));
+    }
+    let report = run(&root);
+    assert_eq!(
+        entry_by_id(&root, "suite:dir:tests").path,
+        before,
+        "{report:?}"
+    );
+    assert!(report.moved.is_empty(), "{report:?}");
+}

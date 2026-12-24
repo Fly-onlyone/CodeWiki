@@ -28,6 +28,9 @@ use crate::words::title_safe;
 /// other test files: the point where a note's list of files is cut.
 pub const OWN_NOTE_TESTS: usize = crate::filemap::MAX_FILES_LISTED;
 
+/// How the title of a suite starts; the name of its unit's package follows.
+pub(crate) const TITLE: &str = "Tests of ";
+
 /// Where the tests of a suite stand.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
@@ -183,14 +186,14 @@ pub fn suites<'a>(
         let main = main_suite(&out, index);
         for suite in out.iter_mut().filter(|s| s.unit == index) {
             suite.title = if Some(suite.id.as_str()) == main.as_deref() {
-                format!("Tests of {}", title_safe(&unit.package))
+                format!("{TITLE}{}", title_safe(&unit.package))
             } else {
                 let suffix = match &suite.place {
                     Place::File(path) => title_safe(path.rsplit('/').next().unwrap_or(path)),
                     Place::Folder(folder) => title_safe(relative(folder, &unit.dir)),
                     Place::Loose(_) => "beside the code".to_string(),
                 };
-                format!("Tests of {} ({suffix})", title_safe(&unit.package))
+                format!("{TITLE}{} ({suffix})", title_safe(&unit.package))
             };
         }
     }

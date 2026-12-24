@@ -94,7 +94,28 @@ pub(super) fn pinned_ids(meta: &VaultMeta, types: &TypesIn) -> HashSet<String> {
 
 /// Freeze names. Existing notes keep their paths; a planned note that
 /// collides with an adopted note by path or name takes over its entry.
+///
+/// By name it does so only where the adopted note's folder has a map: what a
+/// planned note says links the map of its folder, and a link that leads
+/// nowhere fails the whole run. Elsewhere both stay, and the registry gives
+/// the planned note a name that is free.
 pub(super) fn freeze_names(meta: &mut VaultMeta, notes: &[Planned]) {
+    let maps: HashSet<String> = meta
+        .notes
+        .values()
+        .filter(|e| e.kind == NoteKind::Index)
+        .map(|e| e.path.clone())
+        .chain(
+            notes
+                .iter()
+                .filter(|n| n.kind == NoteKind::Index)
+                .map(planned_path),
+        )
+        .collect();
+    let beside_a_map = |path: &str| {
+        let folder = path.rfind('/').map_or("", |at| &path[..=at]);
+        maps.contains(&format!("{folder}_index.md"))
+    };
     let mut by_path: HashMap<String, String> = meta
         .notes
         .values()
@@ -119,6 +140,7 @@ pub(super) fn freeze_names(meta: &mut VaultMeta, notes: &[Planned]) {
             (!matches!(note.kind, NoteKind::Home | NoteKind::Index))
                 .then(|| by_name.get(&name))
                 .flatten()
+                .filter(|id| meta.notes.get(*id).is_some_and(|e| beside_a_map(&e.path)))
         });
         // Only an adopted note is taken over. When a generated note with
         // another id owns the name (for example a type that moved between

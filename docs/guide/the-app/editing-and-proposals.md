@@ -40,7 +40,7 @@ A proposal waits on the [Review](review.md) page until you approve or reject it.
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Sync**   | An update. The note's code changed, and this is the text CodeLore would have written.                                                       |
 | **Agent**  | A coding agent. It explained a note that you edited, and sent its text and pictures. See [Agent-written notes](../agents/writing-notes.md). |
-| **Retire** | A sync. It lists notes you wrote yourself about code that is gone. See below.                                                               |
+| **Retire** | A sync. It lists notes about code that is gone: those you wrote yourself, and those a coding agent explained. See below.                      |
 
 A sync proposal and an agent proposal for the same note do not replace each other. Only one of them can be written: when you approve one, the other is superseded.
 
@@ -66,7 +66,7 @@ A note describes something in the code. When that is deleted, the note describes
 
 * **A note nobody wrote in** is deleted with its code.
 * **A note with an agent's explanation or your edits** follows its code when the code only moved. The note moves with it, keeps what was written, and waits for an agent to look again. When it is not clear what moved where, nothing is carried over, and the sync says so.
-* **When the code is gone**, such a note is deleted only after the deletion is committed, and only if git holds the note as it is now. So git can always bring it back. Until then the note stays. The details pane says **What it describes is gone from the repository**, and the note counts as no note of the wiki.
+* **When the code is gone**, a note with your edits is deleted only after the deletion is committed, and only if git holds the note as it is now. So git can always bring it back. A note an agent explained is not deleted then: it waits with the notes you wrote yourself. Until then the note stays. The details pane says **What it describes is gone from the repository**, and the note counts as no note of the wiki.
 * **A note you wrote yourself** is about the files it names in backticks, anywhere in its text. When none of them exists any more, CodeLore never deletes it by itself. All such notes wait in one proposal, **Notes about code that is gone**, on the Review page. Untick the notes you want to keep, then approve. The others are deleted. A note you keep, or all of them if you reject, stays as history and is not proposed again.
 * **A note that still names a file that exists**, or names no file at all, is left alone. When a file a note names was only moved, the path in the note is updated.
 

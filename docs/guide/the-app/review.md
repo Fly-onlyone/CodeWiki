@@ -87,7 +87,9 @@ The **Retire** proposal is named **Notes about code that is gone**. It lists eac
 * A ticked note is deleted.
 * Untick a note to keep it as history.
 
-The approve button says what it will do: **Delete 3 notes, keep 1**, for example. When you untick every note, it reads **Keep all as history**. Rejecting also keeps all of them as history.
+The red button says what it will do: **Delete 3 notes, keep 1**, for example. **Keep all as history** deletes none. When you untick every note, it is the only button left.
+
+CodeLore deletes only notes that git can bring back. When it can delete none of them, it says why, and the proposal stays. The usual reasons are a wiki with changes that are not committed, and git installed while CodeLore was running: commit the wiki, or restart CodeLore, and approve again.
 
 A note you keep is not proposed again.
 

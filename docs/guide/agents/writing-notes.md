@@ -34,7 +34,7 @@ Other kinds of note divide the same way. In an integration note the agent writes
 
 Two more kinds are about how the code is tested and built. You find them in the sidebar like any note.
 
-* **Notes about tests.** A note of code has a **Tested by** section. It lists the inline tests, the suites and the test files that reach the code, and the commands that run them, or says that no test does. A note that a test reaches also has **What the tests protect**, which the agent writes. A note that waits only for that section is listed last among the waiting notes.
+* **Notes about tests.** A note of code has a **Tested by** section. It lists the tests written inside the code and in a file beside it, the suites and the test files that reach the code, and the commands that run them, or says that no test does. A note that a test reaches also has **What the tests protect**, which the agent writes. A note that waits only for that section is listed last among the waiting notes.
 * **Suite notes.** A suite note is written for each group of test files and sits beside the notes of its unit. It lists the test files and their tests, and links the notes they protect. The agent writes **What it protects**, **How it works** and **Gotchas**.
 
 ![A suite note, Tests of mathlib: the Source list of test files, the Tests list with each file's tests and the command that runs them, the Protects list and the start of See also](../.gitbook/assets/suite-note.png)
@@ -119,7 +119,7 @@ Which notes are behind the code, and which describe code that is gone, is only f
 * **When a session starts fresh** and the wiki is behind the latest commit while no note waits yet, the briefing orders a sync. Claude Code starts one `note-writer` that syncs first and then explains what waits. Codex calls `sync_wiki` after your first request.
 * **After a commit in a Claude Code session**, at the end of that turn, Claude calls `sync_wiki` once. It starts note-writers only if the sync says that notes wait, and tells you in one line.
 
-The sync removes the notes of code that is gone. A note you wrote or edited is never removed this way: it waits in [Review](../the-app/review.md).
+The sync removes the notes of code that is gone. A note you wrote yourself, or one a coding agent explained, is never removed this way: it waits in [Review](../the-app/review.md). [Editing and proposals](../the-app/editing-and-proposals.md#when-the-code-is-gone) says what happens to a generated note you edited.
 
 One commit is asked for once. Nothing is asked for changes you have not committed, or for a commit that touches only the wiki or files CodeLore never reads, such as those named in `.codeloreignore`.
 

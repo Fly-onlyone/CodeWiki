@@ -8706,8 +8706,8 @@ $global:LASTEXITCODE = 0
     # of now, as it does when the user restarts CodeLore.
     Stop-GuestBackend
     $serve = "`$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + `$env:Path; & '$guestTarget\codelore.exe' serve"
-    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -WorkingDirectory $dir -Arguments "--headless", "powershell.exe", "-NoProfile", "-EncodedCommand",
-        [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($serve)) | Out-Null
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($serve))
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -WorkingDirectory $dir -Arguments "--headless", "powershell.exe", "-NoProfile", "-EncodedCommand", $encoded | Out-Null
     Wait-NewBackend -Not 0 -TimeoutSec 60 | Out-Null
     Start-GuestApp -Arguments $dir, "review:"
     Wait-AppPage -TimeoutSec 20

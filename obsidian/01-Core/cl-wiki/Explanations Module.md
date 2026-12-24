@@ -102,13 +102,13 @@ The tests under `crates/cl-wiki/tests/explanations/` run the queue-and-submit cy
 - The queue lists what waits, in the order behind, never explained, incomplete, and counts the whole vault whatever the filter, limit or claims.
 - A brief gives the tests section only for a note a test reaches, and a submit with that section for any other note is refused.
 - A submission is woven into the note and recorded, and the facts stay as the rules wrote them. A section sent alone keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
-- A submission whose record cannot be saved fails and leaves the note, its pictures and its record as they were.
+- A submission whose record cannot be saved leaves the note, its pictures and its record as they were.
 - A note its owner edited gets a proposal and is not written; approving or rejecting it does what it says.
 - Pictures follow the sections that are sent, and CRLF line endings do not make a note look behind.
 
-The retire tests decide proposals through this module: approving a retire proposal deletes all but the notes kept, rejecting it keeps them as history, a note changed since the proposal is not deleted, an approval that can delete nothing is an error and the proposal stays pending, `approve_waiting` approves sync, agent and retire proposals even when one is held, and a batch records who decided. The move tests reach `approve` too. A health test checks that drift looks only at the agent's sections.
+The retire tests decide proposals through this module: approving a retire proposal deletes all but the notes kept, rejecting it keeps them as history, a note changed since the proposal is not deleted, an approval that can delete nothing is an error and the proposal stays pending, `approve_waiting` approves every kind even when one is held, and a batch records who decided. The move tests check that a note whose code is gone waits in no queue. A health test checks that drift looks only at the agent's sections.
 
-Unprotected: in these files, no test rejects a sync proposal through this module and checks that its input is recorded. A failed write of the note or pictures file has no test.
+Unprotected: no test here rejects a sync proposal through this module and checks that its input is recorded. A failed write of the note or pictures file has no test.
 
 ## Gotchas
 

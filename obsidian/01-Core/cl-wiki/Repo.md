@@ -18,11 +18,11 @@ A read-only index over one scan of the repository. The scan gives flat lists of 
 
 `Repo::new` builds the tables from facts alone, with an empty `Packages` and an empty test map. `Repo::at` also reads manifests from the checked-out folder through one reader function: it finds the units, calls `Packages::read` with the reader, and builds the test map. Both go through `build`, which loops once over symbols (by name, children by parent) and once over edges (outgoing, incoming, and implementors for `Implements` edges). Rank comes from the page rank in the metrics.
 
-The `units`, `packages` and test map fields are public. Code that needs only the units and packages, such as `declared` and `describe` in [[Manifests Module]], takes them as arguments, so it does not need a whole `Repo`.
+The `units`, `packages` and test map fields are public. Code that needs only those, such as `declared` and `describe` in [[Manifests Module]], takes them as arguments, so it does not need a whole `Repo`.
 
 `calls_from` keeps only call edges, orders them by call site and keeps each callee once. `unit_of` finds the unit by symbol, or by Rust path when the symbol is unknown.
 
-`top_modules` and `module_count` are asked once for each unit, and a pass over every symbol for each would grow with units times symbols. So `modules_of` makes one pass the first time it is asked and keeps the result: the module symbols of each unit, in the order of the facts, without Go packages of tests alone. `module_count` counts that list without `__init__` files. `top_modules` for a Rust unit lists the module children of its root; otherwise it takes the cached list and drops the root and modules nested in another module of the unit.
+`top_modules` and `module_count` are asked once for each unit, so `modules_of` makes one pass over the symbols the first time and keeps the module symbols of each unit, in the order of the facts. It leaves out modules that hold tests alone: Go packages of tests, and, for languages other than Rust and C#, a test file such as `cart.test.ts` in a unit that is not a test project (`is_test_module`, which also looks at what the module holds). `module_count` counts that list without `__init__` files. `top_modules` for a Rust unit lists the module children of its root. Otherwise it takes the cached list and drops the root and modules nested in another module of the unit.
 
 `is_test` decides what gets no note. A path with a test segment counts in any language. For languages other than Rust, a test file, a file in a test unit, or generated code also counts.
 
@@ -90,13 +90,13 @@ cargo test -p cl-wiki --test pipeline
 
 `Repo` is held by an inline test in `crates/cl-wiki/src/plan.rs` and by the suites that generate whole wikis for fixture repositories.
 
-The inline test builds a repository of npm packages, a Python package, and a Go folder with a test-only subfolder, and checks that `module_count` and `top_modules` give what a pass over all symbols gives, for every unit. That keeps the cached module list a pure speed-up.
+The inline test builds a repository of npm packages, a Python package, and a Go folder with a test-only subfolder, and checks that `module_count` and `top_modules` give what a pass over all symbols gives. That keeps the cached module list a pure speed-up.
 
-Through the larger suites, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, the calls of a function listed in source order, and test code getting no notes. A Python package without `__init__` files is one unit, a Python `src` layout resolves its imports, and a pnpm workspace gets a unit for each package. Notes follow their unit when it changes folder, when a package is renamed, or when a Python module path changes. The test map built by `Repo::at` shows in the suite notes and `Tested by` sections the pipeline tests check: a crate with no tests of its own says whether tests lie within three steps, and a file of tests beside the code gets a suite note.
+Through the larger suites, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, the calls of a function listed in source order, and test code getting no notes. A package's note counts its modules and lists its files without its test files. A Python package without `__init__` files is one unit, a Python `src` layout resolves its imports, and a pnpm workspace gets a unit for each package. Notes follow their unit when it changes folder, when a package is renamed, or when a Python module path changes. The test map built by `Repo::at` shows in the suite notes and `Tested by` sections: a crate with no tests of its own says whether tests lie within three steps, and a file of tests beside the code gets a suite note.
 
 The health, decisions and agent-docs suites use the repository only as the base of the vault they check.
 
-Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), generated Go code, or a Rust unit's `top_modules`.
+Left unprotected: I found no test that checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts) or generated Go code.
 
 ## Gotchas
 

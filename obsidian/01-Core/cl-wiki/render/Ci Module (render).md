@@ -74,7 +74,7 @@ The inline tests hold the safety promises of the module: a list stops at the nam
 
 The pipeline tests run real workflow files through the wiki and check the note text. They hold the exact text of a normal workflow note, with its triggers, its diagram of `needs`, its job and step bullets and its links. A file that cannot be read still gets a note that does not repeat its content. Hostile names do not break the lint. Thousands of names, very long values, many jobs and many steps give short notes. The guide joins events that start the same workflows, keeps events with different sets apart, counts what it leaves out, and names Dependabot and unused local actions. A script links to its own note, else to the note of its folder or unit.
 
-The health, agent-docs and decisions tests only meet the module through a whole run, on fixtures without workflow files.
+The health, agent-docs, decisions, move, suite and JavaScript and Python tests only meet the module through a whole run, on fixtures that assert nothing about workflow notes.
 
 Left unprotected: which note a target links to when both a suite and a folder note cover it, and the bullet of a job with more targets than the list holds.
 

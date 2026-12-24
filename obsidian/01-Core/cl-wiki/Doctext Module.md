@@ -88,7 +88,7 @@ Inline tests in the module hold its promise that cleaned text always obeys the n
 
 One larger test reaches the module on purpose. The pipeline test of a module note feeds a Rust module comment with a heading, a hidden doctest line and a code span holding an address with a port. It checks that the note shows a label, the doctest without its hidden line, and the address without backticks.
 
-The other large tests (the rest of the pipeline, moves and removals of notes, test-suite notes, explanations, health, agent docs, decisions) reach this module only because they generate and lint whole vaults. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+The other large tests (the rest of the pipeline, moves and removals of notes, test-suite notes, JavaScript and Python units, health, agent docs, decisions) reach this module only because they generate and lint whole vaults. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
 
 Unprotected: the abbreviation list in the sentence cut, and tables.
 

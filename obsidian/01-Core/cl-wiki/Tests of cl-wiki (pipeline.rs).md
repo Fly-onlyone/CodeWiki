@@ -8,15 +8,15 @@ tags: [core, cl-wiki, test-suite]
 
 ## What it protects
 
-This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. A first run writes a linked vault, a second run changes nothing, a source change regenerates only the notes it affects, and a note a person edited gets a proposal and is never overwritten.
+This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. These are end to end tests on fixture repositories. A first run writes a linked vault, a second run changes nothing, a source change regenerates only the notes it affects, and a note a person edited gets a proposal and is never overwritten.
 
-It guards what happens to notes when code moves or goes away. An explanation follows its subject to a new crate, with its picture, and is marked behind. A subject that only gets a new id in the same file is no move. A move with two possible ends carries nothing, and git can name the right end. A moved note never takes a name another note owns. A note nobody wrote in goes with its subject at once; written work waits until the deletion is committed, and without git it stays.
+It guards what happens to notes when code moves or goes away. An explanation follows its subject to a new crate and is marked behind. After a package or program is renamed, its crate, module, suite and startup flow notes take the new name. A subject that only gets a new id in the same file is no move. A move with two possible ends carries nothing. A note nobody wrote in goes with its subject; written work waits until the deletion is committed.
 
-Hand-written notes about deleted code, or whose links all lead nowhere, wait in one retire proposal. Approving can keep chosen notes as history. An approval that cannot delete anything says so and keeps the proposal waiting. A note changed after the proposal is kept. Links to retired notes become plain words.
+Hand-written notes about deleted code, or whose links all lead nowhere, wait in one retire proposal. An approval that cannot delete anything says so and keeps the proposal waiting. Links to retired notes become plain words.
 
-Links between notes are honest: an equal method name alone makes no user, and a test is no user of the code it tests.
+Links between notes are honest: an equal method name alone makes no user, and a test is no user of the code it tests. A hand-written note with the name of a crate never stops a sync.
 
-Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a vault with the right build and test commands. A language without a parser is mapped at file level. Further tests guard the notes about tests and about CI workflows. Odd names must never fail the vault linter.
+Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a vault with the right build and test commands, and all notes name one Python test runner. A package's module count leaves test files out. A language without a parser is mapped at file level. Further tests guard the notes about tests and CI workflows. Odd names must never fail the vault linter.
 
 ## Source
 

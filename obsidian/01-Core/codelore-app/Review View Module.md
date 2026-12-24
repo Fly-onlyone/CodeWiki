@@ -24,13 +24,13 @@ The status poll names what waits in every repository, and new proposals are told
 
 Showing: `show_review` selects the first proposal alone and calls `show_proposal`. That sends a quiet GET for the proposal and remembers it as wanted. When the answer arrives, it is dropped if another proposal was asked for since, or the repository changed. With `Show::InPlace` it is also dropped if the user left the page.
 
-Clicking: `click_review_row` updates the selection and opens the row in place when a click chose a new proposal. `review_clash` warns when a sync and an agent proposal for one note are both selected.
+Clicking: `click_review_row` updates the selection and opens a newly chosen row in place. `review_clash` warns when a sync and an agent proposal for one note are both selected.
 
-Retire proposals: `review_retire` lists the notes the proposal would delete, each with a check box. A ticked note is deleted; an unticked one is kept as history.
+Retire proposals: `review_retire` lists the notes it would delete, each with a check box. When it alone is decided, the red button deletes the ticked notes and the other reads Keep all as history. With every note unticked, only that one shows.
 
-Deciding: `decide_review` takes the ids from `review_targets` and runs `decide` off the UI thread. `decide` uses the proposal's own route for one id and `Backend::decide_proposals` for several. A retire proposal always goes by its own route, which alone takes the notes to keep. When results return, notices are shown, pages of written notes are forgotten in every tab, and `after_decision` picks the next proposal or the empty page.
+Deciding: `decide_review` takes the ids from `review_targets` and runs `decide` off the UI thread. `decide` uses the proposal's own route for one id and `Backend::decide_proposals` for several. A retire proposal being approved goes by its own route, which alone takes the notes to keep. Then notices are shown, pages of written notes are forgotten in every tab, and `after_decision` picks the next proposal or the empty page.
 
-News: `take_proposal_counts` gets the status counts and, from a newer backend, the proposal ids. With ids it asks `review::arrivals`; with counts only, `review::news`. Each repository with news normally gets a toast, never more than what waits. Under approve everything there is none: when news came, the view reads the mode file and asks `review::applied_at_once`, because the backend applies such a proposal just after its sync. With counts only, the queue still loads again. `reload_stale_queue` reloads the open repository's queue when it differs from the ids the status names. It stays out while the app is busy, and a page whose proposal is gone moves to the next one.
+News: `take_proposal_counts` gets the status counts and, from a newer backend, the proposal ids. With ids it asks `review::arrivals`; with counts only, `review::news`. Each repository with news gets a toast, never more than what waits. Under approve everything there is none, because the backend applies a proposal just after its sync. With counts only, the queue still loads again. `reload_stale_queue` reloads the open repository's queue when it differs from the ids the status names, unless the app is busy; a page whose proposal is gone moves to the next one.
 
 ## Items
 
@@ -79,7 +79,7 @@ The other holds `queue_width`: a wide centre pane gives the queue its full width
 
 The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about the review page.
 
-What is unprotected is nearly all of the page. No test draws the queue or the buttons, opens a proposal, decides one, or runs `decide`. The rule that a retire proposal goes by its own route with its kept notes, the order of results, the reload of a stale queue and the news toasts are not checked. The pure rules in `crates/codelore-app/src/review.rs` carry their own tests; the code that joins them to the view is checked only by running the app. `review_queue` lays out its width from `QUEUE_SHARE`, `QUEUE_MIN` and `QUEUE_WIDTH` apart from `queue_width`, so the two can drift apart unnoticed.
+What is unprotected is nearly all of the page. No test draws the queue or the buttons, opens a proposal, decides one, or runs `decide`. The rule that a retire proposal goes by its own route with its kept notes, the order of results, the reload of a stale queue and the news toasts are not checked. The pure rules in `crates/codelore-app/src/review.rs`, such as the wording of the retire button, carry their own tests; the code that joins them to the view is checked only by running the app. `review_queue` lays out its width from `QUEUE_SHARE`, `QUEUE_MIN` and `QUEUE_WIDTH` apart from `queue_width`, so the two can drift apart unnoticed.
 
 ## Gotchas
 

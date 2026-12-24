@@ -16,13 +16,15 @@ Serves the read side of the wiki to the app and to coding agents. The vault hold
 
 ## How it works
 
-`list_notes` loads the vault metadata and turns each entry into a `NoteInfo` through `info`, sorted by path. `info` sets the lifecycle state, the `gone` reason when what the note describes has left the repository, and where the explanation stands. A note kind that is not explainable, and an adopted note nobody explained, get `None`. Otherwise it is `Waiting` (rules wrote it, no agent has), `Explained`, or `Behind` (the entry lists files that changed after the agent wrote).
+`list_notes` loads the vault metadata and turns each entry into a `NoteInfo` through `info`, sorted by path. `info` sets the lifecycle state, the `gone` reason when what the note describes has left the repository, and where the explanation stands.
 
-`read_note_as` finds the entry with `find_entry`. That tries the vault path, then the path with `.md` added, then the note name without case. The found path goes through `check_vault_path`. If the file is gone from disk while its entry is still in the manifest, the answer is a not-found error that says a sync will update the wiki, not an I/O failure. With `View::Whole` it returns the text and the note's pictures, read from the illustration file whose path `cl_illustrate::file_for` gives. With `View::Agent` it runs `agent_view` and returns no pictures. `agent_view` cuts the rule-made `How it works` section from Concept notes only. The cut is skipped when an agent wrote that section.
+A note kind that is not explainable gets `None`. So does a note nobody explained that was adopted or whose code is gone. Otherwise it is `Waiting` (no agent has explained it), `Explained`, or `Behind` (files changed after the agent wrote). A note whose code is gone is never `Behind`, and its reasons are left empty.
 
-`symbol_detail` finds a symbol by qualified or bare name. It collects `depends_on` and `used_by` from dependency edges, including the edges of its methods, drops relations to itself and its own members, then sorts and removes duplicates. It also lists the notes that cite the symbol's file. `context` returns file detail when the target is an indexed path, else symbol detail. `dependency_path` builds a graph of dependency edges and returns the shortest chain. `answer` searches notes and symbols and joins the summaries of up to 3 note hits.
+`read_note_as` finds the entry with `find_entry`: by vault path, then the path with `.md` added, then the note name without case. The path goes through `check_vault_path`. If the file is gone from disk while its entry is still listed, the answer is a not-found error that says a sync will update the wiki. With `View::Whole` it returns the text and the note's pictures, read from the file that `cl_illustrate::file_for` names. With `View::Agent` it runs `agent_view` and returns no pictures. `agent_view` cuts the rule-made `How it works` section from Concept notes only, and keeps it when an agent wrote it.
 
-`status` counts files, symbols, edges, live notes and pending proposals, and compares the vault commit with the head commit.
+`symbol_detail` finds a symbol by qualified or bare name. It collects `depends_on` and `used_by` from dependency edges, including those of its methods, drops relations to itself and its own members, then sorts and removes duplicates. It also lists the notes that cite the symbol's file. `context` returns file detail when the target is an indexed path, else symbol detail. `dependency_path` returns the shortest chain of dependency edges. `answer` searches notes and symbols and joins the summaries of up to 3 note hits.
+
+`status` counts files, symbols, edges, live notes and pending proposals, and asks whether the code has moved past the vault's commit.
 
 ## Items
 
@@ -85,22 +87,24 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests hold two small rules: unsafe vault paths are refused (empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`), and an agent gets a Concept note without its rule-made walk-through, up to the next real heading. A flow note stays whole, and a `How it works` that an agent wrote stays in.
+The inline tests hold two small rules. Unsafe vault paths are refused: empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`. An agent gets a Concept note without its rule-made walk-through, up to the next real heading. A flow note stays whole, and a `How it works` that an agent wrote stays in.
 
-The pipeline tests pin the reading of notes in a generated vault: a note opens by vault path and by bare name; a link by folder path without `.md` opens its map note; a path to no note is an error; and a note that is still listed but whose file is gone gives a not-found error that names the file. The submit tests read a note through `read_note` after an agent wrote it: it is `Explained`, names who explained it, and returns its pictures with the sections they stand in, while a note nobody wrote is `Waiting` with no pictures; once a source changes the note reads `Behind`. The briefing tests run `status` on a fixture: they check that the count of live notes matches the vault, that a note waiting to be retired is not counted as a note of the wiki, and that the same note reads as gone with its reason.
+The pipeline tests pin the reading of notes in a generated vault. A note opens by vault path and by bare name, a link by folder path without `.md` opens its map note, a path to no note is an error, and a listed note whose file is gone gives a not-found error that names the file. The move tests hold that a note about gone code waits for no agent: one nobody explained reads `None`, and an explained one stays `Explained`, keeps its author and shows no reason to be behind.
 
-Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result, and `answer` with its fixed hint text. No test in this crate pins their results.
+The submit tests read a note after an agent wrote it: it is `Explained`, names who explained it, and returns its pictures with their sections, while a note nobody wrote is `Waiting` with no pictures. Once a file it was written from changes, it reads `Behind`. The briefing tests run `status` and check that the count of notes leaves out a note waiting to be retired, and that such a note reads as gone with its reason.
+
+Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbol_detail` (its relations and the removal of self-relations), `context`, `dependency_path` and `answer`. No test I read pins their results.
 
 ## Gotchas
 
 - `write_note` leaves the manifest alone on purpose. The changed hash is what marks the note as human-edited, so CodeLore stops overwriting it. The note must already exist.
 - `check_vault_path` rejects empty paths, `\`, `:`, a leading `/`, empty, `.`, `..` and hidden segments, and anything not ending in `.md`. A bad path gives an invalid error, an unknown note a not-found error.
-- A listed note whose file was deleted outside the app still shows in `list_notes`, but reading it is a not-found error until the next sync. Callers such as the server answer 404 for it.
-- `agent_view` ignores `## ` lines inside code fences. Only Concept notes are cut. Flow and other kinds come back whole.
+- A listed note whose file was deleted outside the app still shows in `list_notes`, but reading it is a not-found error until the next sync.
+- `agent_view` ignores `## ` lines inside code fences. Only Concept notes are cut.
 - `dependency_path` returns an empty list, not an error, when a symbol is not in the graph or no path exists. An unknown name is a not-found error.
 - A note with no summary adds nothing to `answer`. When no note has one, `answer` returns a fixed hint text.
-- A note kept after its subject went still shows in `list_notes`, with its `gone` reason, though it does not count in the status.
-- A note that is explained and has a changed source reads `Behind`; an adopted note nobody explained reads `None`, not `Waiting`.
+- A note kept after its subject went still shows in `list_notes`, with its `gone` reason, though it does not count in the status. It never reads `Waiting` or `Behind`.
+- An adopted note nobody explained reads `None`, not `Waiting`.
 
 ## See also
 

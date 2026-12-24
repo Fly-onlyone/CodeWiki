@@ -10,11 +10,11 @@ tags: [core, cl-wiki, test-suite]
 
 These are the tests of the wiki engine, outside the large pipeline file that has a note of its own. They guard, in groups:
 
-- The agents' queue: what waits and in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. A submission whose record cannot be saved leaves the note and its record as they were. A command block is accepted in `Run it locally` of a workflow note, and a code block in `How it works` of the push-to-release guide is refused. A file with Windows line endings holds up no note.
+- The agents' queue: what waits and in which order, claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. A submission whose record cannot be saved leaves the note and its record as they were. A command block is accepted in `Run it locally` of a workflow note, and a code block in `How it works` of the push-to-release guide is refused. A file with Windows line endings holds up no note.
 - What a submit remembers about the files an explanation was written from: a section sent alone keeps what the others were written from, and a gone file clears when the writer names it in `read`.
-- The test map: which test files reach which source files, in seven languages, the command that runs them, and the tests a change can break. The map from a scan equals the map from the index.
+- The test map: which test files reach which source files, in seven languages, the command that runs them, and the tests a change can break. Python runs through `unittest` only when every test is in a `TestCase` class, else through pytest. The map from a scan equals the map from the index.
 - The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes, and the order to review proposals.
-- Git facts: history across moves and deletions, what is recoverable, and which commits put the wiki behind. Only a change a sync would read does. Reading a repository never takes the lock of git's index, so a commit made at the same moment does not fail.
+- Git facts: history across moves and deletions, what is recoverable, and which commits put the wiki behind. Only a change a sync would read does. Reading a repository never takes the lock of git's index.
 - Analysis: dead code, health scores, cycles, documentation drift, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings.
 - The agent documents the wiki writes into a repository.
 

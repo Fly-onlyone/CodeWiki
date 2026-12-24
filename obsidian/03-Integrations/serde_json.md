@@ -42,24 +42,28 @@ Writing goes the other way with `json!`. Approving the open retire proposal send
 
 ## Auth mode
 
-No sign-in. The only token in these files is the one in the instance line. `new_token` makes it from the randomly seeded hashers of the standard library: 128 bits. The running app writes it to `instance-<key>.txt` in the settings folder, with its port and process id. So it shows that the sender is a launch that can read that folder, nothing more. A line with another token or protocol number gets the answer `no`.
+`serde_json` has no sign-in of its own. Some of the JSON it reads and writes holds tokens and keys.
+
+The backend publishes its address, token and process id in `backend.json`, and the client reads them from there. The token of a backend saved in the app's settings is in `remote.json`, and API keys for embedding servers are in `settings.json`. Both are stored encrypted, with only the last characters readable.
+
+The line one launch of the app sends to the running one carries another token. `new_token` makes it from the randomly seeded hashers of the standard library: 128 bits. The running app writes it to `instance-<key>.txt` in the settings folder, with its port and process id. So it shows that the sender is a launch that can read that folder, nothing more. A line with another token or protocol number gets the answer `no`. See [[Instance Module]].
 
 ## Gotchas
 
-- Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose. A renamed server field then shows as empty text, not as an error. An older backend sends no `behind_edited`, `incomplete` or `claimed`, so those stats are left out or read as 0.
+- Reading a `Value` by index never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose. A renamed server field then shows as empty text, not as an error. An older backend sends no `behind_edited`, `incomplete` or `claimed`, so those stats are left out or read as 0.
 - `as_u64` returns `None` for a negative or fractional number.
-- A page function given the wrong shape, such as a string where a list is expected, yields an empty page.
+- A non-list where a list is expected reads as empty, with no error.
 - `number` prints any value that is not `Null` with `to_string`, so a string shows with its quotes.
 - A search hit of a kind the app does not open gives `None` from `hit_target` and is skipped.
 - `GraphData::from_json` drops edges that are out of range or point at themselves.
-- A proposal with no `kind` is read as a sync's. One with no `id` or `note_path` is left out. An empty `held` object reads as held by "The reviewer" with no reason.
+- A proposal with no `kind` is read as a sync's. One with no `id` or `note_path` is left out. An empty `held` object reads as held by "The reviewer", with "no reason was given".
 - A status answer that omits a repository keeps what the app knew of it.
-- A new field in the embedder section needs `changes_the_embedder` kept in step.
-- `decode` returns `None` for a bad line. The running app logs a warning and answers `no`; the launch retries for ten seconds and then runs by itself.
-- A setting sent to the backend gets its answer later, so its select must not choose by typing. Only selects whose choice stays in the app set `typeahead`.
+- `changes_the_embedder` checks section names. A new settings section that affects the embedder must be added to it.
+- `decode` returns `None` for a bad line. The running app logs a warning and answers `no`; the launch retries for ten seconds, then runs by itself.
+- A setting sent to the backend is answered later, so its select must not choose by typing. Only selects whose choice stays on this machine set `typeahead`.
 - A setting is locked when the backend runs elsewhere, reports `writable` false, or an environment variable sets it. A secret is also locked when `secrets` is `env_only`.
 - The agent switches are not in the `PUT /v1/settings` body. The app saves them as files.
-- `Reference::from_json` panics on a reference theme that is not valid JSON.
+- `Reference::from_json` panics on an invalid reference theme.
 
 ## See also
 

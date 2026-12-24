@@ -95,7 +95,7 @@ cargo test -p cl-wiki --test pipeline
 
 The tests in `crates/cl-parse/src/resolve/tests.rs` hold the glob index and the bare-name lookup, and the scan tests in `crates/cl-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. One scan test holds that a trait imported with `as _` gets no edge from an inferred type `_`, while the import still joins the two files.
 
-The `cl-wiki` tests scan fixtures too, but check the wiki and reports built on the scan. Two of them pin resolver rules. A health test says a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge. A link test says the same for a call on an outside type with the name of a repository method.
+The `cl-wiki` tests scan fixtures too, but check the wiki and reports built on the scan. Two of them pin resolver rules. A health test says a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge. A link test keeps a Low confidence edge for a call on an outside type with the name of a repository method.
 
 The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules, names with colons and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned. They also hold in place:
 

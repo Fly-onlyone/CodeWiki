@@ -84,18 +84,18 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Tests in `crates/cl-wiki/src/manifests.rs` write small build files into temporary folders and pin what is read from them:
+The tests in `crates/cl-wiki/src/manifests/tests.rs` pin what is read from build and lock files:
 
-- the locked version a requirement accepts, and the single-version fall-back;
-- requirements and features from Cargo, including a workspace spec resolved through the root manifest;
-- requirements of other languages: Python, Maven and Gradle, and the libraries of a Kotlin build with its version catalog;
-- NuGet, Go, and C and C++ requirements from their build files;
-- descriptions from the cargo cache, `node_modules` and an unpacked NuGet package;
-- a description found once is kept in `packages.json` and used when the machine no longer has it.
+- the locked version a requirement accepts, the single-version fall-back, and no answer when two versions fit neither;
+- requirements and features from Cargo, a dev dependency among them;
+- requirements of npm, Maven, Gradle and Python files, and a Kotlin build with its version catalog;
+- NuGet references with central versions and the lock file, Go requirements with `replace` and `indirect`, and C and C++ requirements from CMake, vcpkg and Conan;
+- descriptions from the cargo cache, `node_modules`, pnpm's store and an unpacked NuGet package;
+- a description found once is kept in `packages.json`, used when the machine knows nothing, and removed when the package is no longer named.
 
-The pipeline tests run whole vaults. One checks an integration note end to end: each build file shows as its own line with version and features, a vault written with no package information leaves no `packages.json`, a machine that knows `serde` writes the description, and a later run that knows nothing writes the same note. The JavaScript tests build a pnpm workspace and check that each package shows its own range and locked version, that yarn classic, yarn berry and bun lock files give locked versions, that the binary `bun.lockb` gives none, and that a description is read through `node_modules`.
+The pipeline tests run whole vaults. One checks an integration note end to end: each build file shows as its own line with version and features, a vault written with no package information has no `packages.json`, a machine that knows `serde` writes the description, and a later run that knows nothing writes the same note. The JavaScript tests check that each package of a pnpm workspace shows its own range and locked version, that yarn classic, yarn berry and bun lock files give locked versions, that the binary `bun.lockb` gives none, and that a description is read through `node_modules`.
 
-Unprotected: removing a package from `packages.json` when a run no longer names it, and ranges like `>=1, <3`, have no case I could name.
+Unprotected: a `packages.json` that cannot be written, and a Rust manifest that was not read.
 
 ## Gotchas
 

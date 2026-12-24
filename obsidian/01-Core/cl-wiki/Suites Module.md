@@ -93,19 +93,20 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, that a Rust test target split into module files keeps one suite, that a file of forty tests among others gets its own suite while one alone in its folder is not split, how names are split into words, a path with backslashes finding its suite, and which scripts and runner configurations are found and in what order. The repository's own vault and a nested vault's notes are left out, and a plain folder named `obsidian` is ordinary content.
+The tests in `crates/cl-wiki/src/suites/tests.rs` pin how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, that a Rust test target split into module files keeps one suite, and that a file of forty tests among others gets its own suite while one alone in its folder is not split. They also cover paths with backslashes, and which scripts and runner configurations are found. The repository's own vault and a nested vault's notes are left out.
 
 The pipeline tests run a whole sync and show:
 
-- a Python package with a `tests` folder has one suite, and Go tests beside the code get a suite whose name changes when a folder of tests joins them;
-- a suite note lists at most 40 files and says how many more, and has no such line at exactly 40;
-- a test target split into module files keeps its suite note and its explanation, and the crate's own suite then lists the other files only;
-- a suite whose plan is dropped, because one test less joins it to its folder's suite, waits in a retire proposal instead of being deleted;
-- a listed file that stops reaching a note does not make an explained note behind, but an own source in a folder named `testing` still does.
+- a folder of tests gets a suite note beside its unit, and a Python `tests` folder gives one suite;
+- Go tests beside the code get a suite whose name changes when a folder of tests joins them;
+- a suite note lists at most 40 files and says how many more;
+- a test target split into module files keeps its note and explanation;
+- a suite dropped from the plan waits in a retire proposal instead of being deleted;
+- a suite takes the new name of its renamed package, unless that name is taken, and keeps its name while both packages exist.
 
-The moves and removals tests run the module only as part of a sync, and say nothing about suites. The health suite builds on it only by indexing.
+The briefing, explanation and health suites reach this module only through a sync or an index. The explanation tests about line ends and about the tests section assert nothing about how suites are grouped.
 
-What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them.
+What they leave open: layouts of other languages and odd nesting of test folders are checked only where a sample has them.
 
 ## Gotchas
 

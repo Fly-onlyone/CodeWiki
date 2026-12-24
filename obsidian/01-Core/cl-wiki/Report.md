@@ -72,13 +72,13 @@ The tests that run a whole sync check the report as the user sees it:
 - a note its owner edited shows up in `proposed`, and an explanation that is behind shows up in `behind`, or in `behind_edited` when its owner changed the note;
 - notes moved with their subject, also when a package is renamed, are in `moved`, those with two possible ends in `possible_moves`, and those kept although their subject is gone in `kept_gone` with the reason (not committed, not saved, waiting in a retire proposal). A note nobody wrote in is in `removed`;
 - notes their owner wrote show up in `retire`, `partly_gone`, `unjudged` or `repathed`, mended links in `unlinked`, and an overtaken proposal in `superseded`, with summary lines for several of these;
-- the counts of notes never explained and, when there are any, those that lack only the tests section.
+- the counts of notes never explained and of those that lack only the tests section.
 
-The lint breakdown is checked on a fixture: the counts add up to the warning total, each rule names between one and five notes that end in `.md`, and a report saved before the breakdown still reads, with no rules.
+The lint breakdown is checked twice. On a fixture, the counts add up to the warning total, each rule names between one and five notes that end in `.md`, and a report saved before the breakdown still reads, with no rules. A test in `crates/cl-wiki/src/generate/tests.rs` checks that a rule names five notes and counts the rest in `more`.
 
 The health, decisions and agent-docs suites use the sync only to build fixtures and do not read the report.
 
-Left open: the exact wording of most summary lines, the cut at five paths, the `more` count of a lint rule, the `attachments_removed` list, and `mark_approved` for a path no proposal of the run was made for.
+Left open: the exact wording of most summary lines, the cut at five paths in a summary sentence, the `attachments_removed` list, and `mark_approved`, for which I found no test among those I read.
 
 ## Gotchas
 

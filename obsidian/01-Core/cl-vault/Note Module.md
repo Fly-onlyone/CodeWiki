@@ -71,13 +71,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that a `## ` line inside a fence starts no section, that `join` leaves out a section with no body, and that `split` reads a byte order mark and Windows line ends the same. They check that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
+The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that a `## ` line inside a fence starts no section, that `join` leaves out an empty section, and that `split` reads a byte order mark and Windows line ends the same. `parse` finds title, summary, sections, fenced code and both tag list forms, survives a multi-line summary and a missing title, finds links outside code only, marks embeds, and counts only prose as words.
 
-They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section comes before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
+They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
 
 The tests of the `codelore` crate check that the Codex style skill quotes every kind's template, and that a new kind does not compile there until it is sorted in.
 
-The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that suite notes, the `Testing` note and tested code notes have the sections they should, and that the tests section is there only for a note a test reaches. One pins the whole text of the `Build and Test` note for a repository with many build files. For languages with no parser, they check that the file-level project and folder notes are explainable and lint clean. The explanation and briefing tests reach the kinds through the brief and the queue.
+The pipeline tests check that every explainable note of two fixtures splits and joins to itself, and that suite notes, the `Testing` note and tested code notes have the sections they should. A suite note takes the new title of its renamed package, and its list of files stops at a cap. One test pins the whole text of the `Build and Test` note. For languages with no parser, the folder and project notes are explainable and lint clean.
 
 Unprotected: an unclosed fence or frontmatter block, and a byte order mark given to `Note::parse` itself.
 

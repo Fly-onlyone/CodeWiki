@@ -8,7 +8,7 @@ tags: [core, cl-wiki, module]
 
 ## What it does
 
-Teaches the test map about Python tests. It runs pytest when the project names it, and `python -m unittest` otherwise.
+Teaches the test map about Python tests. It runs pytest when the project names it or when its tests need it, and `python -m unittest` otherwise.
 
 A test file is `test_*.py`, `*_test.py`, or any file under a `tests` or `test` folder. `conftest.py` is support and holds no test. A test is a function `test_*`, a method `test_*` of a class `Test*`, or a method `test_*` of a class that derives from a `unittest.TestCase` (any base whose name ends in `TestCase`, also through a base class of the same file).
 
@@ -20,11 +20,13 @@ The project's own tool wraps the command when its files say which: `uv run`, `po
 
 ## How it works
 
-`read_project` walks from the project folder up through its ancestors. It marks the project as pytest when it finds `pytest.ini`, a `conftest.py`, a `[pytest]` section in `tox.ini`, `[tool:pytest]` in `setup.cfg`, `[tool.pytest` in `pyproject.toml`, or the whole word `pytest` (`word`) in `pyproject.toml`, `setup.cfg`, `setup.py`, `Pipfile` or the requirements files. It picks a command prefix from `uv.lock`, `poetry.lock`, `pdm.lock` or hatch environments. The nearest prefix wins. Results are kept per folder in `Env::py_projects`. The project folder itself comes from the Python roots (`PythonRoots`).
+`read_project` walks from the project folder up through its ancestors. It marks the project as naming pytest when it finds `pytest.ini`, a `conftest.py`, a `[pytest]` section in `tox.ini`, `[tool:pytest]` in `setup.cfg`, `[tool.pytest` in `pyproject.toml`, or the whole word `pytest` (`word`) in `pyproject.toml`, `setup.cfg`, `setup.py`, `Pipfile` or the requirements files. It picks a command prefix from `uv.lock`, `poetry.lock`, `pdm.lock` or hatch environments. The nearest prefix wins.
+
+When nothing names pytest, `needs_pytest` looks at every test file of the project. One that imports `pytest`, or holds a test outside a `TestCase` class, makes the whole project need it, because unittest would run nothing there and report success. Such a project runs `python -m pytest`; one that names pytest runs `pytest`. Results are kept per folder in `Env::py_projects`.
 
 [[PythonTests]] builds the command. For pytest it uses ids like `path::Class::test`. Past 8 ids it names the file. For unittest it uses the dotted module name from the scan, `pkg.mod.Class.method`.
 
-`is_unittest_class` reads the bases from the class signature and follows a base of the same file up to 4 levels. `split_command` and `words` read a command back into a head and arguments, so many files can be merged into one run. When a file is named whole, the ids inside it are dropped. `file_of` and `unittest_module` turn an id back into its file or module.
+`is_unittest_class` reads the bases from the class signature and follows a base of the same file up to 4 levels. `split_command` and `words` read a command back into a head and arguments, so many files can be merged into one run. `file_of` and `unittest_module` turn an id back into its file or module.
 
 ## Items
 
@@ -74,18 +76,18 @@ cargo test -p cl-wiki --test testmap
 
 This module has no inline tests. The Python tests of the map build fixture projects and check the exact commands.
 
-They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected by pytest, and that every Python test counts as an integration test. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project with no pytest runs `python -m unittest` by module name, and a `TestCase` class that derives from another class of the same file is found. A plain function in such a file is listed as a test but left out of the command, because unittest cannot run it. A file with many tests is named whole while another keeps its ids, and with many files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
+They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected, and that these tests count as integration tests. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project whose tests are all `TestCase` methods runs `python -m unittest` by module name, also through a base class of the same file. One test function or plain `Test*` class in another file turns the whole project to `python -m pytest`. Many unittest files are named, never left to discovery. Many pytest tests are named by file, and with many files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
 
-The nearest-test and unit-test-file tests use other languages, so they add nothing here.
+A shared test checks that the map from a scan equals the map from the index, on a Python fixture too.
 
-Left unprotected: the `pdm run` and `hatch run` wrappers, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, and the quoting of odd paths. A change in those would pass these tests.
+Left unprotected here: the `pdm run` and `hatch run` wrappers, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, an `import pytest` as the only reason, and the quoting of odd paths.
 
 ## Gotchas
 
-- Past 8 names a run names the files. Past 8 files it runs the whole project.
+- The need for pytest is decided for the whole project, not for one file.
+- Past 8 names a run names the files or modules. Past 8 files a pytest run takes the whole project. A unittest run keeps its module names.
 - A unittest name is the module's dotted name as the scan gave it, so the package must be importable from the project folder.
-- Unittest runs only methods of `TestCase` classes. A plain `Test*` class counts for pytest, not for unittest.
-- A file that imports `pytest` is run with pytest even when the project names none.
+- Unittest runs only methods of `TestCase` classes.
 - A project below the root gets `cd <folder> &&` in front, and paths as that folder sees them.
 
 ## See also

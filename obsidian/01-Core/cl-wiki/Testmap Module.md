@@ -90,13 +90,15 @@ cargo test -p cl-wiki --test testmap
 The tests in `crates/cl-wiki/tests/testmap.rs` and its language files build a small fixture repository for each language and hold the promises the wiki and the impact tool rely on:
 
 - Test files are found with their tests, kind and command, in Rust, C#, Go, the JVM languages, C++, Python and JavaScript.
+- Python runs through `unittest` only when every test is in a `TestCase` class. A test function or a plain `Test` class makes the whole project use pytest.
+- A JavaScript test is named after its `test` or `it` call, and each package manager and runner gets its own command.
 - Source files are mapped to the tests that reach them, and a file no test reaches is listed as untested.
-- A Go package's test files reach its every non-test file directly, and a package that imports it is one step farther.
-- A change lists its tests nearest first, with commands folded per language.
-- The map built from a scan equals the map built from the index, and a test file carries no suite note in its JSON.
-- The nearest test files are the fewest steps away, at most eight are named and the rest counted. Unit tests in a file of their own are near only when no integration file is, also under a library root the manifest names.
+- A Go package's test files reach every non-test file of it directly, and a package that imports it is one step farther.
+- A change lists its tests nearest first, with commands folded per language. Past a limit of names, a run takes the whole file, module or project.
+- The map built from a scan equals the map built from the index.
+- The nearest test files are the fewest steps away, at most eight are named and the rest counted. Unit tests in a file of their own are near only when no integration file is.
 
-`crates/cl-wiki/tests/test_files.rs` holds that unit tests kept beside a module are credited to it and run with it, that a build script is never untested, and that the check reports each unreached file as a note. The unit tests in `crates/cl-wiki/src/testmap/tests.rs` pin the Rust command for each layout, the graph walks, that equal lists are stored once, and that Go groups reach what the old package edges reached.
+`crates/cl-wiki/tests/test_files.rs` holds that unit tests kept beside a module are credited to it and run with it, and that a build script is never untested. The unit tests in `crates/cl-wiki/src/testmap/tests.rs` pin the Rust command for each layout, the graph walks, that equal lists are stored once, and that Go groups reach what the old package edges reached.
 
 Left unprotected: only the languages and layouts the fixtures use. Memory use and run time are not measured.
 

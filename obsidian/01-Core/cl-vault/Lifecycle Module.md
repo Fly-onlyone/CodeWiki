@@ -74,7 +74,9 @@ The inline tests are pure: they build a manifest entry in memory and call `state
 - An unchanged input keeps a note. A changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
 - An explained note that was then changed by hand gets a proposal, not a merge.
 
-The pipeline tests run the same decisions through a real sync: a second run writes nothing, a source change rewrites only the affected notes, a hand-edited note gets a proposal and stays untouched, and an adopted note is never overwritten. The explanation tests check that a sync leaves an explained note alone, and that an explained note its owner edited gets a proposal. The briefing test reads a note waiting to be retired as gone. The health tests use notes only as setup for the drift report. The test-file tests only index a repository to read the test map, dead code and the security scan, and check no note state.
+The pipeline tests run the same decisions through a real sync: a second run writes nothing, a source change rewrites only the affected notes, a hand-edited note gets a proposal and stays untouched, and an adopted note is never overwritten. The tests of moved and removed code add that a note whose subject is gone is left as it is while it is kept, and that the note of a renamed crate that its owner edited keeps the owner's text and gets a proposal.
+
+The explanation tests check that a sync leaves an explained note alone, and that an explained note its owner edited gets a proposal. The briefing test reads a note waiting to be retired as gone. The health tests use notes only as setup for the drift report. The test-file tests only index a repository to read the test map, dead code and the security scan, and check no note state.
 
 Unprotected: that `Merge` really keeps the agent's text. The weave and pipeline tests hold that.
 

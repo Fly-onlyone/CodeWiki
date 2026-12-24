@@ -75,7 +75,7 @@ They hold in place:
 - Plain base classes become inheritance facts, and `metaclass=Meta` gives none.
 - Broken source sets `has_errors`.
 
-The `cl-wiki` tests reach this code through scans and check the generated wiki or the test map. The pipeline tests check that a Python `src` layout is one unit whose imports resolve to note links, and that an explained note moves with its module when a new build file changes the module path. The test map tests check which names in pytest and unittest files count as tests. The health and link tests scan Rust fixtures, so they say nothing about Python.
+The `cl-wiki` tests reach this code through scans. The pipeline tests check that a Python `src` layout is one unit whose imports resolve to note links, and that an explained note moves with its module when a new build file changes the module path. They also check that every note names the same test runner: pytest when unittest cannot run the tests, unittest when all are in `TestCase` classes. The test map tests check which names in pytest and unittest files count as tests. The health and link tests scan Rust fixtures, so they say nothing about Python.
 
 Left unprotected: `Generic[T]` as a base, async functions, lambdas, comprehensions and `match` statements.
 

@@ -65,13 +65,13 @@ The inline tests call `parse_java` on short Java sources and check the symbols a
 
 - Classes, interfaces, enums, records, methods, constructors, `static final` fields, interface constants and enum constants become symbols with the right kind, visibility, signature, Javadoc and annotations. The module is named after the `package`. Plain fields give no symbol.
 - Imports are recorded as written: single, glob and static. A static import also records its class.
-- A call knows where it stands: calls come out in source order, a bare call, `this.x()`, `Type.x()`, a constructor and a call on another receiver are told apart, and a member of the enclosing or a nested type is named in full.
-- Value references keep only capitalised names, and `extends` and `implements` are found, for classes, interfaces and enums.
+- Calls come out in source order. A bare call, `this.x()`, `Type.x()`, a constructor and a call on another receiver are told apart, and a member of the enclosing or a nested type is named in full.
+- Value references keep only capitalised names, and `extends` and `implements` are found.
 - A file with no package is named after its directory.
 
-The wiki pipeline tests in `crates/cl-wiki/tests/pipeline/languages_a.rs` scan a small Java Maven repository and a repository that mixes Java and Kotlin. They check the types, a pattern stub and the Maven commands, that one package holds both languages, and that a call from a Java class to a Kotlin object shows in the module note. That shows `link_imports` in [[Lang Module]] and the resolver at work, not this parser alone. The health, link and explanation tests scan Rust fixtures only, and the Python and JavaScript tests hold no Java file.
+The wiki pipeline tests in `crates/cl-wiki/tests/pipeline/languages_a.rs` scan a Java Maven repository and one that mixes Java and Kotlin. They check the types, a pattern stub and the Maven commands, that one package holds both languages, and that a call from a Java class to a Kotlin object shows in the module note. That shows `link_imports` in [[Lang Module]] and the resolver at work, not this parser alone. One test in `crates/cl-wiki/tests/testmap/js_py.rs` checks that a JVM project with Java files gets the same test map from a scan and from the index. The health, link and explanation tests scan Rust fixtures only, and the Python and JavaScript pipeline tests hold no Java file.
 
-Left unprotected: the visibility of `protected` and package-private members has no assertion of its own beyond the cases in the sample file. Annotation types, compact record constructors, nested generics, and imports of a name that shadows a member have no test. A bare call that should find an inherited method is not followed, and no test pins that limit.
+Left unprotected: the visibility of `protected` and package-private members has no assertion beyond the cases in the sample file. Annotation types, compact record constructors, nested generics, and imports of a name that shadows a member have no test. A bare call to an inherited method is not followed, and no test pins that limit.
 
 ## Gotchas
 

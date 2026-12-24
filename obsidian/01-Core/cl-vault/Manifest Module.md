@@ -78,15 +78,15 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests use a temporary folder as the vault. They hold in place that saved metadata loads back equal, that entries are written sorted by id with empty fields left out, that a vault with no metadata loads as the empty default, that lookups by path and by source find the right entries, and that `body_hash` ignores line endings. A gone note is remembered across a save, and an older line without the field still loads. The `tested` flag is written only when set.
+The inline tests use a temporary folder as the vault. They hold in place that saved metadata loads back equal, that entries are written sorted by id with empty fields left out, that a vault with no metadata loads empty, that lookups by path and source work, and that `body_hash` ignores line endings. A gone note is remembered across a save, and an older line without the field still loads. The `tested` flag is written only when set.
 
-A new vault gets the `.codelore` folder. An old vault with `.codewiki` is read and written in place, with no second folder made.
+A new vault gets the `.codelore` folder. An old vault with `.codewiki` is read and written in place.
 
 A line of an unknown kind is left out and listed with its line number. Loading for change is refused, the file stays untouched, and the message quotes nothing of the parser. A line that is not JSON still fails the load. On Windows a save goes through while another program maps all three files, and leaves no draft behind.
 
-The wiki and server tests reach this module through its users. They run whole syncs, submits and briefs and read the manifest back. A sync does not propose an input again once it is in `rejected_inputs`, and `test_sources` follows the test files a note lists. One submit test makes the save of the record fail and expects the note and its pictures to be put back. The API tests check that a line from a newer version does not hide the other notes.
+The wiki and server tests reach this module through whole syncs, submits and briefs. A sync does not propose an input again once it is in `rejected_inputs`. `test_sources` follows the test files a note lists. The manifest records the template version of a sync. A renamed package gets its suite notes under the new name, also from entries an older sync left. A submit whose record cannot be saved puts the note and its pictures back. The API tests check that a line from a newer version does not hide the other notes.
 
-Unprotected: the content of `registry.json` on its own, a failure on the rename of the second or third file, the "and N more" count, and another schema number.
+Unprotected: the content of `registry.json` on its own, a failed rename of the second or third file, the "and N more" count, and another schema number.
 
 ## Gotchas
 

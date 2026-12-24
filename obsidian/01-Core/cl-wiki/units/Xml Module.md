@@ -43,7 +43,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-No test aims at the three functions directly. The pipeline tests parse real C# project fixtures, so a break would show as wrong packages or references in a C# vault. Not covered: comments, CDATA, namespaces, and attributes with unusual spacing.
+A unit test in `crates/cl-wiki/src/units/tests.rs` aims at the three functions. It holds that `xml_elements` finds both self-closing and paired elements and skips a longer name such as `PackageReferenceGroup`, that `xml_attribute` reads either quote style and does not take `IncludeAssets` for `Include`, and that `xml_element` returns trimmed text.
+
+The pipeline tests that the note's `Tested by` names run whole syncs and assert nothing about XML. Other pipeline tests parse C# project fixtures, so a break would show as wrong packages or references in a C# vault.
+
+Not covered: comments, CDATA, namespaces, an element with no closing tag, and spaces around the equals sign of an attribute.
 
 ## Gotchas
 

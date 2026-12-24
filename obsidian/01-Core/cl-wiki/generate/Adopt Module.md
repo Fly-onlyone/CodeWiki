@@ -69,7 +69,9 @@ One pipeline test is about adoption itself. A repository gets a hand-written hom
 
 The tests in `crates/cl-wiki/tests/pipeline/retire.rs` start from hand-written notes too. They check that a second note with a name that is taken is skipped and both files stay untouched, and that adopted notes are later judged, moved along or proposed for retirement.
 
-The other pipeline tests and the agent-docs test run `adopt_existing` on every sync but start from a vault CodeLore wrote itself, so they adopt nothing. The health test writes a hand-made pattern note with a `## Source` list and generates again, then reads the drift report for that note.
+The move and test-suite tests add a hand-written note whose name a renamed crate or suite would want. The owner's note stays as it is, and the generated note takes or keeps another name.
+
+The other pipeline tests and the agent-docs test run `adopt_existing` on every sync but mostly start from a vault CodeLore wrote itself. The health test writes a hand-made pattern note with a `## Source` list and generates again, then reads the drift report for that note.
 
 Unprotected: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, and the pairing of backtick spans in `cited_sources`.
 

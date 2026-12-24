@@ -71,7 +71,7 @@ cargo test -p codelore-app settings_pages::tests::
 
 The tests in this file build small pages and read them back: headings, tables, words and actions, with a card opened out so its body counts and its chips show in the words. They also check that backticks in backend text mark code and that an unclosed backtick still shows its text.
 
-The page tests hold which blocks a page is made of. Home has its logo, search field and rows in that order and no search without projects. Settings pages show each switch, select, field and secret with its state and, when locked, the reason. A running embedding job shows its progress and a cancel button, and a failed or finished one says so. Proposal and sync pages show alerts, a diff as a code block, and counts. The waiting page lists rows with why each note waits.
+The page tests hold which blocks a page is made of. Home has its logo, search field and rows in that order and no search without projects. Settings pages show each switch, select, field and secret with its state and, when locked, the reason. A running embedding job shows its progress and a cancel button, and a failed one says why. Proposal pages show a diff as a code block, a proposal that was held opens with a warning alert, and the sync page shows counts. The waiting page lists rows with why each note waits.
 
 The drawing tests hold how a page is cut into strips: a long table becomes one strip for each row, a table inside a card stays whole, and a live update keeps the reader's place. They also hold the least width of each table column and when the table scrolls sideways.
 

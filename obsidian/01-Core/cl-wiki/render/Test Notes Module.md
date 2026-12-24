@@ -67,9 +67,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run whole syncs on sample repositories and read the notes. They hold the exact `Tested by` text of a module and a crate, the sentence that counts inline tests and tests in separate files, the two fixed sentences for no test, and the three-step limit between near and far tests. They hold the text of suite notes, their `Protects` links, the cap on listed files, and the exact counts and unreached files of the Testing guide. A sync adds a suite note for a folder, a large file or tests beside the code. It keeps an explained suite note when its test file is split into module files. An explained note that the plan drops waits in a retire proposal. Odd names leave the lint clean, and line ends change nothing.
+The pipeline tests run whole syncs on sample repositories and read the notes. They hold the exact `Tested by` text of a module and a crate, the sentence that counts inline tests and tests in separate files, the two fixed sentences for no test, and the three-step limit between near and far tests. They hold the text of suite notes, their `Protects` links, the `Run:` command for each Python test, the cap on listed files, and the exact counts and unreached files of the Testing guide.
 
-They also hold that a change to a listed test file marks an explanation as behind, that a newly listed file does the same to a written tests section, and that the section goes when no test names the code.
+A sync adds a suite note for a folder, a large file or tests beside the code. It keeps an explained suite note when its test file is split into module files. An explained note that the plan drops waits in a retire proposal. Odd file names leave the lint clean, and line ends change nothing.
+
+They also hold that a change to a listed test file marks an explanation as behind, that a newly listed file does the same to a written tests section, that an explanation without that section only waits as incomplete, and that the section goes when no test names the code.
 
 Left unprotected: the cap on test names for one file, and the caps on protected notes, on unreached files and on unit-test files named for one note.
 

@@ -51,7 +51,7 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cl-wiki/tests/testmap.rs` and its language files build small fixture repositories in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, and check the kind of test files and the commands made from them. They hold that a file under `tests/` or in a test project is `Integration`, that tests inside a source file are `Unit`, and that the command differs by kind (a `--lib` run against a `--test <name>` run).
+The tests in `crates/cl-wiki/tests/testmap.rs` and its language files build small fixture repositories in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, and check the kind of test files and the commands made from them. They hold that a file under `tests/` or in a test project is `Integration`, that tests inside a source file are `Unit`, and that the Rust command differs by kind (a `--lib` run against a `--test <name>` run). The Python tests in `crates/cl-wiki/tests/testmap/js_py.rs` hold that a file in `tests` is `Integration`.
 
 The nearest-test tests hold that `Integration` files come first, that the tests inside another source file are never listed, and that a unit-test file kept apart from another module is listed only when no `Integration` file is near enough.
 

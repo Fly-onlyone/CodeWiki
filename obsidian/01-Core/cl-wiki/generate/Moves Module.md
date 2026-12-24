@@ -8,7 +8,7 @@ tags: [core, cl-wiki, module]
 
 ## What it does
 
-When code moves, its note should move with it. A note's id names its subject and place, so a moved type or module gets a new id, and the old note would look like a note of something gone. This module matches such old notes to the new planned notes, so that what an agent or a person wrote is kept. It also moves the notes of a unit (a crate, package or project) that was renamed or whose folder changed, and it gives a note the name a fresh generation would give it when its old name was made unique with a folder it has left (`Pricing Module (shop)` after the package `shop` became `store`).
+When code moves or a package gets a new name, its note should go along. A note's id names its subject and place, so a moved type or module gets a new id, and the old note would look like a note of something gone. This module matches such old notes to the new planned notes, so that what an agent or a person wrote is kept. It also moves the notes of a unit (a crate, package or project) whose name or folder changed, and renames notes that still carry the old name.
 
 ## Source
 
@@ -16,19 +16,19 @@ When code moves, its note should move with it. A note's id names its subject and
 
 ## How it works
 
-`Run::carry` in the sync step calls three functions, in this order: `carry_moves`, `follow_units`, `requalify_names`. None touches files. They change the manifest and return renames, which the run applies later through `apply_renames`, once the drafts have passed the linter.
+`Run::carry` in the sync step calls three functions in this order: `carry_moves`, `follow_units`, `requalify_names`. None touches files. They change the manifest and return renames, which the run applies with `apply_renames` once the drafts pass the linter.
 
-`carry_moves` handles subjects. It collects new planned notes of kind type, mod or pattern that the manifest lacks, and generated entries that are no longer planned. It groups both by kind and bare name (`movable`). The surest match comes first:
+`carry_moves` handles subjects: types, modules, patterns, packages and startup flows. It groups new planned notes and no longer planned ones by kind and bare name (`movable`). A package and a startup flow have an empty name. `Namesakes::end_of` then looks for each old note's end, surest first:
 
-1. The one planned note is about the same first source file, so only the id changed (a manifest now names that file as the library's root).
-2. git saw a source file of the old note move to one planned note's file.
-3. There is exactly one old and one new candidate. This does not count for a subject that is still where it was: a module whose file exists, or a type its file still declares.
+1. Exactly one new note starts from the same first source file, so only the id changed.
+2. git saw a source file of the old note move into the sources of exactly one new note.
+3. Exactly one old and one new note share kind and name. This does not count for a subject still where it was, nor for one with an empty name.
 
-Anything else carries nothing; if written work would be left behind, the path goes to `report.possible_moves`. A matched entry takes the new id. It takes the new planned file name only when no other note has that name, ignoring case; otherwise `requalified` finds a name, or it keeps its own. An explained note whose subject left its file gets a `CARRIED` line in `behind`. A move is reported only when the note's path changed.
+For an empty name, a shared file says nothing when several packages use it, as the targets of one `CMakeLists.txt` do.
 
-`follow_units` handles units. A generated note whose planned folder under `01-Core/` differs from its recorded one, and whose old folder no planned note still uses, moves to the new folder with its picture.
+If the answer is unclear, or the new place is taken, nothing is carried, and a note with written work goes to `report.possible_moves`. A match takes the new id and, when free, the new planned name. An explained note whose file changed gets a `CARRIED` line in `behind`.
 
-`requalify_names` renames notes in place. A note whose name carries another folder's name in brackets takes the plain name or its own folder's. `rename` refuses a target that is taken or exists on disk.
+`follow_units` moves generated notes out of a `01-Core/` folder that no planned note uses any more. `requalify_names` renames notes in place. Both rename a note whose name carries another folder in brackets, and a suite note named after a package that no longer exists (`Places::renewed`).
 
 ## Items
 
@@ -75,22 +75,23 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests for moved and gone notes protect these promises. An explained note follows its subject to a new crate with its words and its picture, and keeps a reason in `behind` that says its subject moved. A type that moves between crates leaves the vault consistent: the old note is removed and the next runs write nothing. A move with two possible ends carries nothing. When git names the end of a move among several, that one is chosen, and the module note its owner edited moves with its file. A subject that only gets a new id in the same file keeps its explanation, is not marked behind and is not reported as moved. A module whose file stays is not carried to a new namesake elsewhere.
+An explained note follows its subject to a new crate with its words and picture, and `behind` says the subject moved. A type that moves leaves the vault consistent. A move with two possible ends carries nothing; git can name the right one, and a module note its owner edited moves with its file. A new id in the same file keeps the explanation, without a reported move. A module whose file stays is not carried to a namesake.
 
-Name rules are tested too. A moved note never takes a name another note owns. A package renamed with `git mv` gives its notes the new package's name, the explanation stays, and a link an agent wrote follows. A vault that holds the old name in the new folder is repaired on the next sync.
+A renamed crate's note takes the new name, and links to it follow. It is marked as moved only when its files moved. A note its owner edited gets a proposal. A removed crate or program is never carried to a new one, and targets that share one manifest are not taken for renames. A startup flow follows its renamed program.
 
-The JavaScript and Python pipeline tests check that notes follow their unit when its folder changes, with what an agent wrote, and that an explained Python module survives a change of module path.
+Names are covered too: a moved note never takes a name another note owns, suite notes take their renamed package's name, keep their own when that name is taken, and keep it while the old package still exists. Vaults an older sync left half renamed are repaired. The JavaScript and Python tests check that notes follow their unit's folder and a changed module path.
 
-Unprotected: the pattern kind, a target place occupied by a file the manifest does not know, and the case where neither candidate name is free in `requalified`.
+Unprotected: the pattern kind, a target place held by a file the manifest does not know, and the case where neither candidate name is free in `requalified`.
 
 ## Gotchas
 
-- Nothing moves in an ambiguous case. Two old notes and one new, or the reverse, with no file or git evidence, carry nothing.
-- Names are unique across the vault because links resolve by name. A moved note may therefore keep an old name like `Motion Module (mui)` instead of the new planned one.
-- A name that names the note's own folder, a plain title or a counter is never changed by `requalify_names`; Obsidian links depend on stable names.
-- A target path that exists on disk but is unknown to the manifest blocks the move.
+- Nothing moves in an ambiguous case: two old notes and one new, or the reverse, with no file or git evidence, carry nothing.
+- Names are unique across the vault because links resolve by name. A moved note may keep an old name like `Motion Module (mui)`.
+- A plain title, a counter or the note's own folder in brackets is never changed; Obsidian links depend on stable names.
+- A suite is renamed only when its name names a package that no unit has any more. A changed planned title alone does not rename it.
+- A target path that exists on disk blocks the move.
 - The functions return renames only. If the run fails before it writes, no file has moved.
-- `follow_units` and `requalify_names` report a move only when written work is in the note; `carry_moves` reports every path change.
+- `follow_units` and `requalify_names` report a move only when the note holds written work; `carry_moves` reports every path change.
 
 ## See also
 

@@ -62,14 +62,14 @@ cargo test -p cl-wiki --test pipeline
 The inline tests hold the spelling of the commands for each manager:
 
 - a script runs the way each of npm, pnpm, yarn and bun runs one, for the root package, for a workspace member (the filter form, with a scoped name in quotes) and for a package in a folder (`--prefix` for npm, a change of folder for the others);
-- an install follows the lock file, in the folder that holds it: `npm ci`, a frozen pnpm or bun install, `yarn install --immutable` for berry, and a plain `npm install` without a lock file;
+- an install follows the lock file, in the folder that holds it: `npm ci`, a frozen pnpm or bun install, `yarn install --immutable` for berry (the newer yarn), and a plain `npm install` without a lock file;
 - a program runs through the manager's own exec form, for the root, for a member and for a plain package in a folder, and the answer is nothing for a bun workspace member.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the same strings from the other end. They build pnpm, yarn classic, yarn berry and bun repositories with lock files and compare the commands the operations note prints, including the pnpm filter with a quoted scoped name, and that a binary `bun.lockb` gives a plain `bun install`.
+The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the same strings from the other end. They build npm, pnpm, yarn classic, yarn berry and bun repositories and compare the commands the operations note prints. This includes the pnpm filter with a quoted scoped name, and that a binary `bun.lockb` gives a plain `bun install`.
 
-The briefing, explanation, move, retire and other pipeline tests reach this code only as part of generating a wiki, and assert no command from this module.
+The move tests in `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, like the briefing, explanation, retire and other pipeline tests, reach this code only as part of generating a wiki. They assert no command from this module.
 
-Unprotected: the quoting of a folder name with a space, and whether a printed command really runs under the manager: the tests compare text only.
+Unprotected: the quoting of a folder name with a space, and whether a printed command really runs under the manager, since the tests compare text only.
 
 ## Gotchas
 

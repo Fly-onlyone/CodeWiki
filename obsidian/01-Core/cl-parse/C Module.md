@@ -111,7 +111,9 @@ The inline tests (in `crates/cl-parse/src/c/tests.rs`) feed small C and C++ snip
 - A comment above a declaration becomes its doc; a license, a detached comment and a line of slashes do not.
 - Code the grammar cannot read, such as `FT_EXPORT( int )`, still gives its symbols with no parse error.
 
-The wiki tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` build a small C and a small C++ project and check the notes. A header and its source come out as one module, a `typedef struct` as one type, and a class split between header and source as one type with the methods of both. The other listed files use other languages and reach this module only through the dependency graph.
+The wiki tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` build a small C and a small C++ project and check the notes. A header and its source come out as one module, a `typedef struct` as one type, and a class split between header and source as one type with the methods of both.
+
+One test in `crates/cl-wiki/tests/testmap/js_py.rs` also runs a C++ project: it checks that the test map made from a fresh scan equals the one made from the index. It says nothing about single symbols. The other listed files use other languages and reach this module only through the dependency graph.
 
 Left unprotected: macro positions other than the two blanked forms.
 

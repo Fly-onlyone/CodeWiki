@@ -52,7 +52,7 @@ cargo test -p cl-wiki --test pipeline
 
 The inline tests of the commands module check that a command is labelled by its program and first word, that lines with flags, wrappers or a leading `cd` are labelled right, that queries and skipped or build-only Gradle tasks get no label, and that each command printed for sample repositories has the label of its own line, with every kind of label seen.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the command lines of the operations note for React, pnpm, yarn and bun projects. They compare the printed text, so they hold the order and wording of the commands, not their labels.
+The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the command lines of the operations note for React, pnpm, yarn, bun and Python projects. They compare the printed text, so they hold the order and wording of the commands, not their labels.
 
 The other test files, the briefing, explanation, move and retire tests among them, build a vault on fixture projects, so they reach labels only as a side effect and assert nothing about them. A label wrongly set for a rare program is not likely to be caught.
 

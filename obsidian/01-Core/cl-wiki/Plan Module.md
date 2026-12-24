@@ -16,21 +16,21 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 
 ## How it works
 
-`Repo::new` or `Repo::at` builds lookup tables over the scanned facts. `Repo::at` also reads the manifests and builds the test map, which `Repo::new` leaves empty. The modules of each unit are collected once, when `module_count` or `top_modules` first asks.
+`Repo::new` or `Repo::at` builds lookup tables over the scanned facts. `Repo::at` also reads the manifests and builds the test map, which `Repo::new` leaves empty. Each unit's modules are collected once, on first use. The list leaves out modules of tests alone: a Go package of tests, or, outside Rust and C#, a test file in a unit that is no test project. `module_count` also leaves out `__init__` files.
 
 `plan` then adds notes in this order:
 
 1. One crate note per unit.
-2. Module notes for modules that define something. A private inline Rust module needs 3 or more items. Outside Rust a file needs 3 items or 5 nested symbols. Tests and files covered by an adopted note are skipped. The best 300 by rank are kept.
-3. Type notes: per unit, the public types in the top quarter by rank, plus any with 3 or more children or 2 or more implementors, at most 12.
+2. Module notes. A private inline Rust module needs 3 items. Outside Rust a file needs 3 items or 5 nested symbols. Tests and files covered by an adopted note are skipped. The best 300 by rank are kept.
+3. Type notes: per unit, public types in the top quarter by rank, plus any with 3 or more children or 2 or more implementors, at most 12.
 4. Ownership: each symbol is mapped to the nearest enclosing note, else its crate note.
 5. A dependency flow for 2 or more units, and up to 3 startup flows per unit.
 6. Integrations (at most 15), patterns (at most 10), a build note, and notes for source no parser maps.
-7. Test notes: one suite note per group of test files, and one `Testing` note.
-8. CI notes: one per workflow file, and one `From Push to Release` guide.
+7. One suite note per group of test files, and one `Testing` note.
+8. One note per workflow file, and one `From Push to Release` guide.
 9. One `_index` map per folder, then the home note.
 
-Test and CI notes come last among the content notes so existing names stay. Folders come from the `ZONE_*` constants of [[Zones Module]].
+Test and CI notes come last among the content notes so existing names stay.
 
 `pinned` holds the notes an agent explained. Every limit goes through `cut`, which keeps pinned notes past the limit.
 
@@ -103,16 +103,15 @@ Two inline tests sit in `crates/cl-wiki/src/plan.rs`. One pins `is_test_path`: w
 The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it:
 
 - which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm, Python and Go fixtures;
-- that a second run of an unchanged repository plans the same notes under the same names;
+- that a package counts its modules and lists its sources without its test files;
 - that an explained note keeps its place when the ranking would drop it, while an unexplained one follows the ranking;
 - that notes follow their subject when a type moves or a package is renamed, a moved note never takes a name another note owns, and a move with two possible ends carries nothing;
-- that a subject whose id changes while its file stays does not count as moved, and a module whose file stays is not taken for a new namesake;
 - that suite notes are planned per folder, per big test file and for tests beside the code, list at most forty files, and survive a split into module files;
 - that a crate with no tests of its own says whether tests of another crate lie within three steps.
 
 The health, decisions and agent-docs suites use the plan only as the source of their notes.
 
-Left unprotected: the numeric caps on modules, types, integrations and patterns, and the cut rule that drops the rest. Startup flow limits are checked only on small fixtures, and the rules for C and C++ headers and .NET build files only where a fixture happens to use them.
+Left unprotected: the numeric caps on modules, types, integrations and patterns. Startup flow limits are checked only on small fixtures, and the rules for C and C++ headers and .NET build files only where a fixture happens to use them.
 
 ## Gotchas
 

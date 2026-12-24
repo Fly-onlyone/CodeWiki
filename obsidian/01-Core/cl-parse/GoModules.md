@@ -57,7 +57,7 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-An inline test builds a `GoModules` by hand with a root module and a nested one, and checks the three methods:
+An inline test builds a `GoModules` by hand with a root module and a nested one, and checks `package_of` and `folder_of`:
 
 - `package_of` turns a file into a safe, qualified package name: `main.go` at the root is `example_com::app`, and a file under `internal/store` adds the folders.
 - The nearest `go.mod` wins: a file under the nested module is named from the nested module path.
@@ -65,7 +65,7 @@ An inline test builds a `GoModules` by hand with a root module and a nested one,
 - A path outside every module gives `None`, and so does a path that only shares letters with a module path (`example.com/application`).
 - With no module at all, a file is named by its folder, and a root file by `""`.
 
-The tests of the wiki crate reach this type only through a whole scan. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a Go module with a root package and nested ones, and a `go.work` workspace where one module imports the other, and checks that the dependency between the two shows in the flow note. The Go test-map fixture in `crates/cl-wiki/tests/testmap/csharp_go.rs` has a module at the root and a second one in `tools/gen`; it checks that a package that imports another is linked to its tests and that the nested module's tests run from their own folder. The health, link, explanation and Python and JavaScript tests hold no Go module.
+The tests of the wiki crate reach this type only through a whole scan. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a Go module with a root package and nested ones, and a `go.work` workspace where one module imports the other, and checks that the dependency between the two shows in the flow note. The Go test-map fixture, checked in `crates/cl-wiki/tests/testmap/csharp_go.rs`, has a module at the root and a second one in `tools/gen`; it checks that a package that imports another is linked to its tests and that the nested module's tests run from their own folder. One test in `crates/cl-wiki/tests/testmap/js_py.rs` maps that same fixture from a scan and from the index. The health, link, explanation and Python and JavaScript pipeline tests hold no Go module.
 
 Left unprotected: `of` has no direct assertion, and the tie when two modules have equal folders is not tested. Neither is the claim that `package_of` and the name an import turns into stay equal when `sanitize` changes. A change to `sanitize` would pass these tests only if the fixtures hold no odd characters.
 

@@ -52,7 +52,7 @@ cargo test -p cl-wiki --test testmap
 
 The C and C++ tests of the map build a CMake fixture and hold these promises of this module. A C++ test file is mapped to the command that runs it: a regex run through `ctest` for tests CTest knows by name, a test executable with its framework's filter for the rest, and no command when no build file exists. A change to a source reaches the tests that include its header. Several `ctest` regexes fold into one run while each executable keeps its own. Past the limit of names in one run, the whole `ctest` or the whole executable runs.
 
-The shared tests of the map hold the nearest-test rules that every language uses, such as the step limit and the cap on named files. They also check that the map built from a scan equals the map built from the index.
+The shared tests of the map hold the nearest-test rules that every language uses, such as the step limit and the cap on named files. They also check that the map built from a scan equals the map built from the index, on the C++ fixture too.
 
 The tests of unit tests in their own files and of build scripts use Rust fixtures only, so they say nothing of C.
 

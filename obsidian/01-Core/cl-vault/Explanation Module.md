@@ -85,7 +85,7 @@ The pipeline tests of [[Tests of cl-wiki (pipeline.rs)]] run the whole sync on f
 - A section the kind lost moves and its picture goes.
 - A deleted explained note is written by rules again, without the explanation.
 - An explanation follows a type that moves to another crate. A move with two possible ends carries nothing. A type that only gets a new id stays unmarked.
-- When a package is renamed, a link to its note follows the new name.
+- When a crate or a package is renamed, its note keeps the agent's text, and the agent's links to it follow the new name.
 
 Unprotected: the backtick rule for a span opened with two backticks, and a blank agent section.
 

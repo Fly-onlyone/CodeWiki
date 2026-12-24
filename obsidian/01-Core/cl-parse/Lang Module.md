@@ -94,14 +94,14 @@ cargo test -p cl-wiki --test testmap
 The inline tests in `crates/cl-parse/src/lang.rs` cover the path and text rules:
 
 - A Python file is named after its outermost package folder, and a script outside any package is named by its path.
-- A relative TypeScript import resolves by trying the path, each extension and an `index` file; a non-relative one gives `None`. `ts_module` names a file by its path.
+- A relative TypeScript import resolves by trying the path, each extension and an `index` file; a missing file, a path above the root and a non-relative specifier give `None`. `ts_module` names a file by its path.
 - `ts_package` names an outside package, and gives none for a Node built-in or an alias such as `@/x`.
 - A C# namespace is mapped to its NuGet package, with platform namespaces left out (`System` is not `Systematic`).
 - `collapse`, `block_doc` and `dedent` clean declaration and comment text.
 
-`link_imports` has no direct inline test. The `cl-wiki` scan tests hold it from the outside. The pipeline tests scan C#, Go, Java, Kotlin and Python repositories and check the written notes: which outside packages get an integration note, and that a repository package does not. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a Python test file links to the module it imports, so a wrong name from `python_module` breaks them. A failing test says an import was classified differently, but not which language branch did it. The health, link and explanation tests scan Rust fixtures, which this module does not sort.
+`link_imports` has no direct inline test. The `cl-wiki` scan tests hold it from the outside. The pipeline tests scan C#, Go, Java, Kotlin and Python repositories and check the written notes: which outside packages get an integration note, and that a repository package does not. They also scan TypeScript, where an alias of a tsconfig must become a link to a module of the repository. The test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a Python test file links to the module it imports, so a wrong module name breaks them. A failing test says an import was classified differently, but not which language branch did it. The health, link and explanation tests scan Rust fixtures, whose imports this module does not sort.
 
-Left unprotected: no test of its own holds the Python standard library list, the Node built-in list, `marker_name`, or the Go host guess. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
+Left unprotected: no test of its own holds the Python standard library list, `marker_name`, or the Go host guess, and only two names of the Node built-in list are checked. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
 
 ## Gotchas
 

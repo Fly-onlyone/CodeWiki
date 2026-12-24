@@ -59,21 +59,24 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests save a note that is gone and load it back, and load an older line written before the field existed. So a kept note keeps its reason across saves, and an older manifest still opens.
+Inline tests save a gone note and load it back, and load an older line without the field. So a kept note keeps its reason across saves, and an older manifest still opens.
 
 The pipeline tests drive the values through a real sync, with git where it matters:
 
 - A note nobody wrote in goes with its subject at once.
 - Without git, written work stays as `Unsaved`.
 - Written work waits as `Uncommitted` until the deletion is committed, and returns to normal when the file comes back.
-- Once the deletion is committed, a hand-edited note goes. An explained note waits as `Pending` in one retire proposal, and approving it deletes the note and its pictures.
+- After the commit, a hand-edited note goes. An explained note waits as `Pending` in one retire proposal; approving it deletes the note and its pictures.
 - A note edited after the last commit stays as `Unsaved`.
-- A type's explanation moves with it between crates. With two possible ends the old note is kept as `Unsaved`, unless git names the end. A module note whose file stays does not move to a new module of the same name.
+- A type's explanation moves with it between crates. With two possible ends the old note is kept as `Unsaved`, unless git names the end.
+- The note of a removed crate or program is not handed to a new one.
+- A note whose code is gone is in no agent's queue and is not said to be behind.
 - Rejecting a retire proposal, or leaving a note out of an approval, makes it `History`, and it is not proposed again.
+- An approval that can delete nothing, because git is out of reach, leaves the proposal pending.
 
-The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted as a note of the wiki and is read as gone. The explanation tests do not set or check `Gone`.
+The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted and is read as gone.
 
-Unprotected: that each value is shown the same way everywhere. A new value would fall into no branch of the tests until someone adds one.
+Unprotected: that each value is shown the same way everywhere.
 
 ## Gotchas
 

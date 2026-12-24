@@ -48,13 +48,15 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-No test reaches these two items by themselves. The `cl-wiki` tests build JavaScript repositories with lock files and `package.json` files, and they would notice a manager that is clearly wrong.
+No test calls these two items by themselves. They are reached through `JsRepo::manager_of`.
+
+A test in `crates/cl-parse/src/jsbuild/tests.rs` holds that a `packageManager` field wins over a lock file of another manager and reaches the folders below it. Lock files of pnpm, Yarn and `bun.lockb` each name their manager.
 
 The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the install and build commands the wiki prints. A pnpm workspace (a `pnpm-lock.yaml` and a `packageManager` field of `pnpm@9.1.0`) must print `pnpm install --frozen-lockfile` and `pnpm --filter` commands, and no `npm run`. A Yarn 1 lock file, a Yarn Berry one, a `bun.lock` and a binary `bun.lockb` must print `yarn install --frozen-lockfile`, `yarn install --immutable`, `bun install --frozen-lockfile` and plain `bun install`. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` give one test file to a project with no lock file and to projects with each kind, and check the command that runs it: `npx jest`, `yarn jest`, `bun test`, `pnpm run test`.
 
-The health, link, separate-test-file and the C, C++, C# and Go test-map tests, and the pipeline tests on Rust fixtures, have no JavaScript manager evidence, so they only run the scan past this code.
+The health, link, separate-test-file and the C, C++, C# and Go test-map tests, and the pipeline tests on Rust fixtures, have no JavaScript manager evidence.
 
-Left unprotected: the priority when two lock files exist, the `packageManager` field read without a lock file, a field with a hash or a prerelease, and the npm lock names have no check.
+Left unprotected: the priority when two lock files of different managers lie in one folder with no field, a field with a hash or a prerelease, an unknown manager name, and the choice of npm from its own lock files.
 
 ## Gotchas
 

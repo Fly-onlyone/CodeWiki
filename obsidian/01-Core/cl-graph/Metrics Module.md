@@ -62,7 +62,7 @@ The inline tests, one for each function, hold the main promises on tiny graphs.
 - Betweenness peaks at the node every route passes through (with an exact value of 4 in the test) and is zero elsewhere.
 - The shortest path picks the route with fewer edges, and returns `None` when no route exists in that direction.
 
-The wiki tests run these metrics as part of a whole analysis of small repositories. `crates/cl-wiki/tests/refactor.rs` and `crates/cl-wiki/tests/health.rs` rely on the components to find cycles (health expects exactly two sibling files that call each other, and no file made a cycle by a guessed edge), and `crates/cl-wiki/tests/pipeline.rs` generates a whole vault. `agentdocs.rs`, `briefing.rs`, `decisions.rs` and `explanations/submit.rs` only run an update first and never check a metric value.
+The wiki tests run these metrics as part of a whole analysis of small repositories. `crates/cl-wiki/tests/refactor.rs` and `crates/cl-wiki/tests/health.rs` rely on the components to find cycles (health expects exactly two sibling files that call each other, and no file made a cycle by a guessed edge), and `crates/cl-wiki/tests/pipeline.rs` generates a whole vault. `crates/cl-wiki/tests/pipeline/moves_and_gone.rs` analyses a repository again after code moves, is renamed or is removed, but checks only the notes and their links. `agentdocs.rs`, `briefing.rs`, `decisions.rs` and `explanations/submit.rs` also only run an update first and never check a metric value.
 
 What they leave unprotected: the sampling used for graphs over `max_pivots` nodes, the weights in PageRank, the damping and tolerance values, and an out-of-range node number in `shortest_path`. No deep graph is tried, so nothing tests that Tarjan runs without recursion.
 

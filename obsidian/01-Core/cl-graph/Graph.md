@@ -65,7 +65,9 @@ cargo test -p cl-wiki --test refactor
 
 A single inline test pins `from_weighted`: nodes sorted by name, parallel edges merged with summed weights, self loops dropped, `out` and `inc` agreeing, and `undirected` carrying the summed weight. Everything built on a `Graph` leans on those rules, so a failure there would show up as odd ranks or cycles elsewhere.
 
-The wiki tests run the graph on small repositories. `crates/cl-wiki/tests/health.rs` expects two files that call each other to be reported as a cycle, and a guessed edge of low confidence not to make a third file part of one. `crates/cl-wiki/tests/refactor.rs` expects one cycle-breaking suggestion for two files that use each other. `crates/cl-wiki/tests/pipeline.rs` generates a whole vault from a fixture. The other listed files, `agentdocs.rs`, `briefing.rs`, `decisions.rs` and `explanations/submit.rs`, reach the graph only as a side effect of running an update; their checks are about notes, briefings and queues. None of these tests looks at the graph's lists.
+The wiki tests run the graph on small repositories. `crates/cl-wiki/tests/health.rs` expects two files that call each other to be reported as a cycle, and a guessed edge of low confidence not to make a third file part of one. `crates/cl-wiki/tests/refactor.rs` expects one cycle-breaking suggestion for two files that use each other. `crates/cl-wiki/tests/pipeline.rs` generates a whole vault from a fixture.
+
+`crates/cl-wiki/tests/pipeline/moves_and_gone.rs` builds graphs each time it syncs, while types move between crates, packages are renamed and code is removed. Its checks are about where notes end up and whether their links hold. The files `agentdocs.rs`, `briefing.rs`, `decisions.rs` and `explanations/submit.rs` reach the graph the same way, as a side effect of an update. None of these tests looks at the graph's lists.
 
 What they leave unprotected: `from_edges` (kind filter and confidence weight), `id`, `len` and `is_empty` have no test of their own, and no test builds a graph from a name that was not listed in `nodes`.
 

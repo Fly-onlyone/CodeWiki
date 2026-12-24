@@ -109,7 +109,9 @@ They hold in place:
 - Names do not match across languages, and a method name matches only in a crate the caller depends on. A trait imported as `_` is not what an inferred type names.
 - A call edge keeps the place of the first call, and modules that glob each other in a cycle still scan in time.
 - Workflow files are found only directly in `.github/workflows`, in path order. A large or non-text one gets a problem in either line ending.
-- A file that is gone or replaced by a folder is left out. A locked file still fails the scan (Windows only).
+- A gone file, or one replaced by a folder, is left out. A locked file still fails the scan (Windows only).
+
+The `cl-wiki` tests run whole scans and check the notes built from them.
 
 Left unprotected: the source size limit, and a file that vanishes between the size check and the read.
 

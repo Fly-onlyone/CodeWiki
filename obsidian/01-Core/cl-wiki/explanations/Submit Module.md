@@ -69,7 +69,7 @@ The explanation tests check the submit path end to end on fixture wikis. They ho
 
 The briefing test submits one section and checks the line about waiting notes. The health test sends one agent section and checks that documentation drift looks only at the agent's text in an explained note.
 
-The pipeline tests for moved, gone and retired notes mostly weave an explanation by hand with a test helper and do not call `submit`. One retire test approves an agent's proposal, which passes its model name through `agent_name`, but checks nothing about the name.
+The pipeline tests for moved, gone and retired notes mostly weave an explanation by hand with a test helper and do not call `submit`. One retire test approves an agent's proposal, which passes its model name through `agent_name`, but checks nothing about the name. A move test holds that a note about gone code is in no agent's queue.
 
 Unprotected: the exact wording of most issue messages, the trimming and length cap of the agent name, and the undo after a failed write of the note or pictures file. A crash between the note write and the metadata save is not tested either.
 

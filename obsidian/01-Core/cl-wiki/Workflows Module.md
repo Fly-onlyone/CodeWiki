@@ -87,7 +87,7 @@ The tests inline in the module hold the shell reading: a script is split into th
 
 The pipeline tests in `crates/cl-wiki/tests/pipeline/workflows.rs` send whole workflow files through the wiki and check the notes that come out: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the limits on listed jobs, steps and names hold for large files.
 
-The other suites listed reach this code only because they generate a wiki first. The move, retire, briefing and explanation tests say nothing about how a workflow is read.
+The other suites listed reach this code only because they generate a wiki first. The move, JavaScript and Python, retire, briefing and explanation tests say nothing about how a workflow is read.
 
 Left unprotected: shell that the reader does not model, such as a command built from a variable.
 

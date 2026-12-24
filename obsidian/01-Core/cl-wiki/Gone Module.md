@@ -92,14 +92,15 @@ The inline tests hold the small rules: the nearest held folder is the first pare
 The pipeline tests run real syncs, mostly on git repositories, and pin the promise that written work is never lost:
 
 - a note nobody wrote in goes with its subject at once;
-- written work waits until the deletion is committed, and stays when git cannot bring it back or there is no git;
+- written work waits until the deletion is committed, and stays when git cannot bring it back;
 - a note an agent explained is never deleted by a sync: it waits in a retire proposal, and approving deletes it and its pictures;
-- hand-written notes about deleted code wait in one retire proposal; one that also names a living file stays; one whose links all lead nowhere waits, one that links only to maps is not judged;
+- hand-written notes about deleted code wait in one retire proposal; one that also names a living file stays; one whose links all lead nowhere waits;
 - a placeholder path waits only when its folder is gone and the deletion committed;
 - approving can leave notes out, which stay as history; rejecting keeps all; a note edited after the proposal is not deleted; a file that comes back takes its note out;
 - an approval that can delete nothing says so and the proposal waits;
-- links to retired notes become plain words, attachments only they showed go, empty folders go, and dot folders, `_Templates` and `_Attachments` stay;
-- a note follows a file that moved, and a move with several possible ends carries nothing.
+- links to retired notes become plain words, attachments only they showed go, and empty folders go;
+- a note follows a file that moved, a move with several possible ends carries nothing, and the note of a removed crate or program does not go to a new one;
+- a note whose code is gone waits for no agent.
 
 The briefing tests check that a note waiting to be retired is not counted as a note of the wiki. The other suites reach this code only in passing.
 

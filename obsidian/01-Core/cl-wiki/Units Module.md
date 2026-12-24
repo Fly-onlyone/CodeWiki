@@ -77,7 +77,7 @@ The inline tests of this module hold how units are found, language by language, 
 
 They also hold what counts as test code: the file patterns for Python, TypeScript, Java, Kotlin, C#, Go, C and C++, and the C# test attributes.
 
-The pipeline suite in `crates/cl-wiki/tests/pipeline/js_python_units.rs` runs the whole generator and shows units through their notes. A React project is one unit named by its `package.json`, and its `@/` aliases link modules, never packages. A pnpm workspace gets one unit for each package, and `@acme/ui` is a unit, not an outside package. A Python src layout with no `__init__.py` is one unit whose imports resolve. A unit that gains a `name` moves its notes to a new folder, and what an agent wrote goes with them. The move tests do the same for Rust crates: a renamed package keeps its notes and their explanations.
+The pipeline suite in `crates/cl-wiki/tests/pipeline/js_python_units.rs` runs the whole generator and shows units through their notes. A React project is one unit named by its `package.json`, and its `@/` aliases link modules, never packages. A pnpm workspace gets one unit for each package, and `@acme/ui` is a unit, not an outside package. A Python src layout with no `__init__.py` is one unit whose imports resolve. A unit that gains a `name` moves its notes to a new folder, and what an agent wrote goes with them. A package counts and lists its modules without its test files. The move tests check that a renamed Rust package keeps its notes and their explanations.
 
 The retire, explanation and briefing suites only generate a wiki on a small fixture, and check nothing about how units are found.
 

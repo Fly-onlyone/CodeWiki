@@ -79,7 +79,7 @@ The inline tests (in `crates/cl-parse/src/cfamily/tests.rs`) build a `CPlan` fro
 - `include` resolves to a repository file (next to the file, or through a CMake include directory), a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
 - A repository of only vendored code is still parsed.
 
-The wiki tests reach the plan only through the C and C++ projects of `crates/cl-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The other listed wiki tests use fixtures in other languages and touch the plan only through the dependency graph.
+Wiki tests reach the plan through C and C++ projects. The vault tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` show modules, units and build files in the written notes. One test in `crates/cl-wiki/tests/testmap/js_py.rs` checks that a C++ project gets the same test map from a scan and from the index. Neither checks the plan's choices one by one. The other listed wiki tests use fixtures in other languages and touch the plan only through the dependency graph.
 
 Left unprotected: the Conan files are not exercised here, and neither is the order of `include_dirs` across several nested levels. A header whose name two folders share, in different languages, has no test.
 

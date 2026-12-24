@@ -54,7 +54,7 @@ cargo test -p cl-wiki --test testmap
 
 The C# tests of the map use a fixture with two test projects over one library. They hold that only methods with a test attribute are tests (`[Fact]`, `[Theory]`, not a plain method) and are named `Class.method`, that test projects are not source files while the library files are, and that a file the tests do not reach is untested.
 
-They also hold the commands. A project under VSTest gets a `--filter` over the classes of the file. A project without a VSTest host runs whole. Several files of one project fold into one run with the union of their classes, and a changed test file of a project with no filter runs the project. Changes are listed nearest first, and a path written with backslashes is read as with slashes.
+They also hold the commands. A project under VSTest gets a `--filter` over the classes of the file. A project without a VSTest host runs whole. Several files of one project fold into one run with the union of their classes, and a changed test file of a project with no filter runs the project. Changes are listed nearest first, and a path written with backslashes is read as with slashes. A shared test checks that the map from a scan equals the map from the index, on the C# fixture too.
 
 The nearest-test and unit-test-file tests use Rust, TypeScript and C fixtures, so they add nothing specific to C#.
 

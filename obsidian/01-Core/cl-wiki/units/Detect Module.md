@@ -74,7 +74,7 @@ cargo test -p cl-wiki --test testmap
 
 The unit tests in `crates/cl-wiki/src/units/tests.rs` hold the rules directly. They check test file names and folders for Python, TypeScript, Java, C#, Go, Kotlin, C and C++, with names that look alike but are not tests, such as `contest.py` or `Core.Testing`. They check which C# attributes mark a test, and that Java files in a test source set count only for the test map. Through discovery they hold which `main` starts a program in C#, Go and Kotlin: a private one, one with other parameters, one in a test file or a Go package that is not `main` does not.
 
-The testmap tests guard the same rules from outside. Their fixtures only find their test files and run commands because these rules accept them.
+The testmap tests guard the C, C#, Go, Java and Kotlin rules from outside: their fixtures find their test files and run commands because these rules accept them. The Python and JavaScript testmap tests use file rules of their own, so they say little about this module.
 
 The test-files test covers Rust test files kept apart and a build script. It does not exercise the rules of this module. The health tests hold, on Rust fixtures, that test-only items are never reported dead.
 

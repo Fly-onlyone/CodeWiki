@@ -69,7 +69,7 @@ No test builds a `Cmake` by hand. Its methods are reached through `read_cmake`, 
 - `target_of` is checked for a header beside a listed source (it pairs with that source's target), for a header deeper in a target's folder (it falls to that target), and for a file in a folder with no target, which gives `None`.
 - The fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
 
-Wiki tests with a `CMakeLists.txt` check results that depend on the targets. The C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` check which test file a source change reaches through its header, and the commands built from each target. The C and C++ vault tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` check the projects the targets become. Neither calls the `Cmake` methods itself. The other wiki tests use no CMake file.
+Wiki tests with a `CMakeLists.txt` check results that depend on the targets. The C++ test-map tests in `crates/cl-wiki/tests/testmap/c_cpp.rs` check which test file a source change reaches through its header, and the commands built from each target. The C and C++ vault tests in `crates/cl-wiki/tests/pipeline/languages_b.rs` check the projects the targets become. One test in `crates/cl-wiki/tests/testmap/js_py.rs` checks that a CMake project gets the same test map from a scan and from the index. None calls the `Cmake` methods itself. The other listed wiki tests use no CMake file.
 
 Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the rule that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
 

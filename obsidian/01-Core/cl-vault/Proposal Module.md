@@ -8,9 +8,9 @@ tags: [core, cl-vault, module]
 
 ## What it does
 
-The review queue for notes a person edited. CodeLore never overwrites such a note. When new text is ready, a proposal stores it beside the note, with a diff to read. Nothing in the vault changes until a person approves.
+The review queue for changes CodeLore may not make by itself. CodeLore never overwrites a note a person edited. When new text is ready, a proposal stores it beside the note, with a diff to read. Nothing in the vault changes until a person approves.
 
-Three kinds of proposal exist. A sync proposes when the code under a note changed. A coding agent proposes when it explained a note whose owner had edited it. A retire proposal asks to delete notes the owner wrote about code that is gone. All are stored as files and shown in the app and on the command line.
+Three kinds of proposal exist. A sync proposes when the code under an edited note changed. A coding agent proposes when it explained a note whose owner had edited it. A retire proposal asks to delete notes that hold written work, the owner's or an agent's, and that no longer describe anything. All are stored as files and shown in the app and on the command line.
 
 ## Source
 
@@ -22,7 +22,7 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 
 `create` queues a sync's proposal. `create_agent` queues an agent's, named by a hash of the proposed text and pictures, so the same offer twice is one proposal. Both go through `create_as`, which first deletes an older pending proposal of the same note and kind, then writes the files. The record stores `base_hash`, the hash of the note as it was.
 
-`create_retire` takes `Retired` notes, sorted by path, and makes one proposal for all of them, with an id made from their paths and base hashes. Its `.md` lists, per note, the gone paths git held, the gone folders of paths git never held, and links that lead nowhere. The same notes found again return `None`. Different notes replace the proposal. An empty list removes a pending one. `close_retire` records the status, who decided, and in `stayed` the notes that were not deleted. Deleting is the caller's work, since only the caller knows what git holds.
+`create_retire` takes `Retired` notes, sorted by path, and makes one proposal for all of them, with an id made from their paths and base hashes. Its `.md` lists, per note, the gone paths git held, the gone folders of paths git never held, and links that lead nowhere. A note with none of these is listed as one the wiki no longer plans a note for. The same notes found again return `None`. Different notes replace the proposal. An empty list removes a pending one. `close_retire` records the status, who decided, and in `stayed` the notes that were not deleted. Deleting is the caller's work, since only the caller knows what git holds.
 
 `approve` re-reads the note. If its hash is not `base_hash` any more, the proposal becomes `Superseded` and an error asks for a new one. Otherwise it writes the proposed text and marks the proposal `Approved`. `reject` marks it `Rejected`. `supersede` marks a pending proposal overtaken.
 
@@ -101,7 +101,7 @@ The inline tests work on a temporary vault:
 - Who decided is recorded. A hold survives a save, only a pending proposal can be held, and an identical resubmission keeps the hold.
 - Ids that leave the proposals folder are refused.
 
-The wiki suites add the flows around it. A note edited by hand gets a sync proposal with the new facts, the agent's words and the owner's line. A hand-written note about deleted files, or links that all lead nowhere, waits in one retire proposal, as does an explained note whose code is gone once the deletion is committed. Approving deletes such notes and their pictures, and rejecting keeps every note. A note edited after the proposal is not deleted and is listed as stayed. An approval that can delete nothing, because git is out of reach, fails and leaves the proposal pending. A file that comes back takes its note out. A waiting proposal for a note whose subject is gone is overtaken. Approving everything decides all kinds in one call.
+The wiki suites add the flows around it. A note edited by hand gets a sync proposal with the new facts, the agent's words and the owner's line. A hand-written note about deleted files, or whose links all lead nowhere, waits in one retire proposal. So does an explained note whose code is gone once the deletion is committed, and one the wiki no longer plans. Approving deletes such notes, and rejecting keeps every note. A note edited after the proposal is not deleted and is listed as stayed. An approval that can delete nothing, because git is out of reach, fails and leaves the proposal pending. A file that comes back takes its note out. A waiting proposal for a note whose subject is gone is overtaken. Approving everything decides all kinds in one call.
 
 Unprotected: a damaged proposal file, and two people deciding at once.
 

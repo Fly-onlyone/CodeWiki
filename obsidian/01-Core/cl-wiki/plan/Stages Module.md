@@ -70,11 +70,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run full plans over fixture repositories in many languages and read the notes that come out. They check that an explained note keeps its place when ranking would drop it (the pinned ids), also a type that only gets a new id because its file became the library's root. They check that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. The explained-note tests build their explanations by hand and then check that the plan, the proposals and the behind marks still agree. The moves tests plan a type or module in a new crate or a renamed package and check that the old note is matched to the new plan, or leaves, as the case may be; they show the plan's output only through where notes end up.
+The pipeline tests run full plans over fixture repositories in many languages and read the notes that come out. An explained note keeps its place when ranking would drop it (the pinned ids), also a type that gets a new id because its file became the library's root. Workspaces give one unit for each package, and a Python project without `__init__.py` files is one unit. A test file is no module of its package. A package with a `tests/` folder has one suite note, and Go tests beside the code get one of their own. A repository without tests has no testing note. A large test file split into module files keeps its suite note, and an explained suite note the plan drops waits to be retired.
+
+The move tests plan a type or module in a new crate or under a renamed package. They show the plan's output only through where notes end up.
 
 The health test plans a small two-crate fixture and reads the unit note, so it shows that a unit note exists and carries its crate comment. It checks nothing about ranking.
 
-The exact ranking cut-offs and caps are not pinned by name, so a changed threshold is noticed only when a fixture happens to cross it.
+The ranking cut-offs and caps are not pinned by name, so a changed threshold is noticed only when a fixture happens to cross it.
 
 ## Gotchas
 

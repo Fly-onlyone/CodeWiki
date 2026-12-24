@@ -92,16 +92,17 @@ cargo test -p cl-wiki --test pipeline
 
 The suites that list this module run the whole generator against temporary repositories, so they hold the engine's promises end to end:
 
-- A first run writes every planned note, and a second run of an unchanged repository writes nothing, a tested one included. A test also pins `TEMPLATE_VERSION` at 4 in the manifest.
+- A first run writes every planned note, and a second run of an unchanged repository writes nothing. A test also pins the value of `TEMPLATE_VERSION` in the manifest.
 - A hand-edited note gets a proposal and is never overwritten. A rejected proposal is not made again.
-- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A move with two possible ends carries nothing. A subject that only gets a new id in the same file does not count as moved, and a module whose file stays is not taken for a new namesake. A moved note never takes a name another note owns, and a note named after its old package takes the new package's name, with the links an agent wrote to it.
+- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A move with two possible ends carries nothing. A subject that only gets a new id in the same file does not count as moved.
+- A renamed crate, package or program takes its notes, what was written in them and the links to them to the new name. A moved note never takes a name another note owns.
 - A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal; the next sync queues no second one.
 - Notes that tests reach get their tests recorded; a listed file that stops reaching a note does not make it behind.
 - CRLF line ends change no test fact.
 - The report breaks lint warnings down by rule, and an older report still reads.
 - The health tests change the source and check that drift is reported.
 
-Left unprotected: the rule that a style error in one draft stops the whole run, and the wording of the summary lines.
+Left unprotected: the rule that a style error in one draft stops the whole run, and most of the wording of the summary lines.
 
 ## Gotchas
 

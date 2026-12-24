@@ -22,15 +22,15 @@ Selection works like a file list: a plain click selects one row and opens it, Ct
 
 The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else picks the next undecided one (`next_after`), then the first.
 
-A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button.
+A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, and the user can leave some out. `retire_label` words the approve button, and gives none when every note is left out.
 
-`decided_notices` turns results into toasts: a success notice for what went through, and a warning that lists each failure. A retire approval that left notes in place is a warning too.
+`decided_notices` turns results into toasts: a success notice, and a warning that lists each failure. A retire approval that left notes in place is a warning too.
 
-`clash_warning` warns when a sync and an agent proposal for one note are both selected. An approval changes note text on disk: `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
+`clash_warning` warns when a sync and an agent proposal for one note are both selected. `written` lists the notes an approval wrote, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
 
-News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. A backend that only counts is served by `news`. `stale` tells the app to reload the queue when the status names other ids than it holds, once for each answer.
+News is told by proposal id. `arrivals` reports a repository when the newest status answer names a new id, so it also sees a replaced proposal. A backend that only counts is served by `news`. `stale` reloads the queue when the status names other ids than it holds, once for each answer.
 
-`applied_at_once` is true only under approve everything, where the backend applies each proposal just after its sync: the view then tells no new review.
+Under approve everything the backend applies each proposal just after its sync, so `applied_at_once` is true and the view tells no new review.
 
 ## Items
 
@@ -89,7 +89,7 @@ cargo test -p codelore-app live::tests::
 The unit tests in `crates/codelore-app/src/review/tests.rs` work on data in and data out, with no window and no backend. They hold:
 
 - The queue: only pending proposals are listed, in the backend's order. A missing kind means a sync, and an entry with no id is skipped. A held proposal names who held it and why, with a default for each.
-- A retire proposal has a name and a count line of its own, its notes are read from its detail, its approve button says what is deleted and kept, and its toasts have their own words, including for notes that stay.
+- A retire proposal has a name and a count line of its own, its notes are read from its detail, its approve button says what is deleted and kept, there is no approve button when all are kept, and its toasts have their own words.
 - Selection and what a decision acts on: the selection when it holds anything, else the open proposal. What no longer waits is never decided.
 - What opens next after a decision, the clash warning, the exact toasts, which notes an approval wrote, and that their old pages leave the history and other tabs reload.
 - The approve everything line and `applied_at_once` apply to that mode only.

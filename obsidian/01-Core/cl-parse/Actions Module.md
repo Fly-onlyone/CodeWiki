@@ -84,7 +84,7 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The module's own unit tests hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. No value of `env`, `with` or `secrets` is kept.
+The module's own unit tests hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. No value of `env`, `with` or `secrets` is kept. They also check that numbers keep the text they were written with, in base 8, 2 and 16 too.
 
 They also hold the limits. An empty file, a file with no mapping, a broken file, a duplicate key and a file indented with tabs each give one problem sentence that quotes nothing from the source. A file over the size limit, a file of nested aliases, a deeply nested file and a job with tens of thousands of names are read quickly or refused.
 
@@ -92,7 +92,7 @@ The workflow tests in `crates/cl-wiki/tests/pipeline/workflows.rs` read workflow
 
 The link tests in `crates/cl-wiki/tests/pipeline/links.rs` put one workflow file into a small crate, but check only the first sentences of the home note. The other listed tests reach this code only through the dependency graph.
 
-Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and numbers written in base 8 or 2.
+Left unprotected: the exact values of the parser's budget, and the cut of an unknown parser message at 200 characters.
 
 ## Gotchas
 

@@ -97,9 +97,9 @@ The inline tests (in `crates/cl-parse/src/cfamily/tests.rs`) cover the path-and-
 
 They also hold the include reach of `merge`. `within_three` must answer exactly as a plain walk of three levels does, over chains, cycles, a hub and modules that include nothing. A definition behind an umbrella header, with hundreds of headers and sources, must join the declaration of its own header with the defining source listed, and the number of includes followed must stay a small multiple of the number of sources.
 
-End to end tests in `cl-wiki` hold more of the result. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a C project and a C++ project and reads the notes: a header and its source are one module with the source named as implementation, a typedef'd struct is one type, a class declared in a header and defined in a source is one type with the methods of both, and the standard library is no integration. `crates/cl-wiki/tests/testmap/c_cpp.rs` checks that a source is reached through its header.
+End to end tests in `cl-wiki` hold more of the result. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a C project and a C++ project and reads the notes: a header and its source are one module with the source named as implementation, a typedef'd struct is one type, a class declared in a header and defined in a source is one type with the methods of both, and the standard library is no integration. `crates/cl-wiki/tests/testmap/c_cpp.rs` checks that a source is reached through its header. `crates/cl-wiki/tests/testmap/js_py.rs` has one test that also maps a C++ project, and checks that a scan and the index give the same map.
 
-The health, briefing, test-file, link, note-explaining and Python and JavaScript tests use no C or C++ file. `crates/cl-wiki/tests/pipeline/links.rs` checks links between notes of Rust crates only, so it holds nothing about this module.
+The health, briefing, test-file, link, note-explaining and Python pipeline tests use no C or C++ file. `crates/cl-wiki/tests/pipeline/links.rs` checks links between notes of Rust crates only, so it holds nothing about this module.
 
 Left unprotected: the lowering of visibility for macros and statics, the rewrite of calls to renamed symbols, and the fold of a definition into a header of another module when two headers declare the name. A bug there changes notes without any test noticing.
 

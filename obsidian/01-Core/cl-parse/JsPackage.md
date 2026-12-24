@@ -8,7 +8,7 @@ tags: [core, cl-parse]
 
 ## What it does
 
-Holds one `package.json` of the repository that has a name: its folder, its name and its raw JSON. [[JsRepo]] builds one for every `package.json` it can read. The scanner asks a package for its dependencies and for the files a bare import of it may mean.
+Holds one `package.json` of the repository: its folder, its name and its parsed JSON. [[JsRepo]] builds one for every `package.json` it can read as JSON. A file with no `name` gets an empty name, so no import can find it by name. The scanner asks a package for its dependencies and for the files a bare import of it may mean.
 
 ## Source
 
@@ -67,7 +67,7 @@ No test builds a `JsPackage` alone. The tests in `crates/cl-parse/src/jsbuild/te
 - The package manager tests read the `packageManager` field through the package's JSON, and check that the field wins over a lock file.
 - The lock file tests do not go through `dependencies`: they hand a name and a requirement straight to the lock reader.
 
-`dependencies` is checked only from outside. The wiki pipeline tests scan TypeScript, React, pnpm workspace, Yarn and Bun projects, and check that the written integration notes name the declaring file, the declared range and the locked version. The JavaScript test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name. The Rust, C#, Go and C++ fixtures, the health tests and the link tests hold no `package.json`.
+`dependencies` is checked only from outside. The wiki pipeline tests scan TypeScript, React, pnpm workspace, Yarn and Bun projects, and check that the written integration notes name the declaring file, the declared range and the locked version. One of them gives a nameless `package.json` a name and checks that the notes move with the package. The JavaScript test-map tests in `crates/cl-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name. The Rust, C#, Go and C++ fixtures, the health tests and the link tests hold no `package.json`.
 
 Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports`. A string `exports` giving no subpaths is not pinned either.
 

@@ -18,7 +18,9 @@ A repository says how to build and test it in its build files: `Cargo.toml`, `pa
 
 `operations` collects the commands of the operations note: the Cargo ones first when the repository has a crate, then those of each other unit, each line once. For a unit that is not Rust, `unit_commands` reads its build files and entry points, using the package manager helpers for install and for running a script. `unit_tests` gives the commands that run the tests of one unit: `cargo test -p` for a crate, the test commands of `unit_commands` for anything else.
 
-Labelling works on a line, not on a guess. `label_of_line` splits the line into words with `words_of`, which keeps a quoted part as one word. It drops leading `cd <folder> &&` steps; any other `&&`, a `;` or a pipe gives no label, because the line does more than one thing. `label_of_words` then removes what only sets the command up (`without_prefixes`: `NAME=value` words, `!`, and the wrappers `env`, `sudo`, `time`, `nohup` and `xvfb-run` with their flags). It skips flags and the values of flags that take one, steps through wrappers such as `npx`, `uv run` or a package manager's `run <script>` and `exec`, and asks `label_of` with the program and its first word. A line that only asks for `--version` or `--help` gets no label. Gradle tasks are reduced to their last part, so `:app:test` counts as a test.
+For Python, `python_tests` picks the runner the test map found. It prints `python -m pytest` when the map has no Python test file, or when any of the unit's tests needs something other than unittest. Otherwise it prints `python -m unittest discover`. Discovery enters packages only, so the line starts at the nearest folder above each test file that has no `__init__.py`, and adds a pattern for a file whose name does not start with `test`.
+
+Labelling works on a line, not on a guess. `label_of_line` splits the line into words with `words_of`, which keeps a quoted part as one word. It drops leading `cd <folder> &&` steps; any other `&&`, a `;` or a pipe gives no label, because the line does more than one thing. `label_of_words` then removes what only sets the command up (`without_prefixes`: `NAME=value` words, `!`, and wrappers such as `env`, `sudo` and `time` with their flags). It skips flags and the values of flags that take one, steps through `npx`, `uv run` or a package manager's `run <script>` and `exec`, and asks `label_of` with the program and its first word. A line that only asks for `--version` or `--help` gets no label. Gradle tasks are reduced to their last part, so `:app:test` counts as a test.
 
 ## Items
 
@@ -81,11 +83,11 @@ cargo test -p cl-wiki --test pipeline
 
 The inline tests pin down the labelling: a program and its first word give the right label, a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. They also write sample repositories in two layouts and check that every command `operations` prints carries the label of its own line, and that every label (and none) is seen.
 
-The pipeline tests generate whole vaults for sample projects. The ones in `crates/cl-wiki/tests/pipeline/testing_notes.rs` pin the whole text of the operations note, for a repository with many kinds of build file and for a small Cargo workspace, so a change to the order or wording of a command fails them. The ones in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the install, build and test lines of a React project, the pnpm filter lines of a workspace, and the yarn classic, yarn berry and bun install lines, with and without a readable lock file.
+The pipeline tests generate whole vaults for sample projects. The ones in `crates/cl-wiki/tests/pipeline/testing_notes.rs` pin the whole text of the operations note, for a repository with many kinds of build file and for a small Cargo workspace, so a change to the order or wording of a command fails them. The ones in `crates/cl-wiki/tests/pipeline/js_python_units.rs` check the install, build and test lines of React, pnpm, yarn and bun projects. They also check that every note names the same Python test runner: pytest for bare test functions, and unittest discovery, from the right folder and with the right pattern, for `TestCase` classes alone.
 
 The tests of moves, removals and retiring notes, the other pipeline and explanation tests and the briefing tests reach this code only as a side effect of building a vault. They check nothing about labels or commands.
 
-Left open: the table of labels is large, and only the programs the samples use are exercised. A build file shape no sample has, or a new runner or package manager, can give a wrong label or none without any test failing.
+Left open: only the programs the samples use are exercised. A new runner or package manager can give a wrong label or none without any test failing.
 
 ## Gotchas
 

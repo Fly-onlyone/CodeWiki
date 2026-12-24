@@ -90,7 +90,7 @@ The inline unit tests hold how the map is cut: projects under a container folder
 
 The pipeline tests in `crates/cl-wiki/tests/pipeline/unmapped.rs` build Swift, AXAML, Ruby and SQL fixtures and check the map end to end. A repository without a parser gets unit and folder notes that list files with language and line count, and no links between code. The notes of a folder cite that folder's files. A mixed repository keeps its parsed notes unchanged and gains file-level ones, and a few stray files beside parsed code get none. Small folders list their files in the note above. An explained folder note survives when the limit would drop it. A repository with no code in any mapped language keeps its own home sentence, and a second sync writes nothing.
 
-The other suites that list this module use languages with parsers, so they only show that such repositories get no file-level notes.
+The other suites that list this module use languages with parsers, so they assert nothing about the file map.
 
 Left unprotected: the wording of the one-line summaries of units and folders, the file lists cut at the listing limit with their closing line, the pinned unit that survives with fewer files than the minimum, and what happens when a language gains a parser after notes exist for its files.
 

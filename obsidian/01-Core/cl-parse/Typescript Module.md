@@ -76,9 +76,9 @@ They hold in place:
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-Of the `cl-wiki` tests, only `crates/cl-wiki/tests/pipeline/js_python_units.rs` and the test map tests run TypeScript or JavaScript. The first scans a React project whose imports through tsconfig aliases must become links between its modules, not outside packages. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a test file is reached through the imports this parser records, including one workspace package importing another by name. The other pipeline parts and the health tests scan Rust fixtures.
+A scan test in `crates/cl-parse/src/scan/tests/mod.rs` checks the names a file takes from outside packages, a re-export from a package included. In `cl-wiki`, the pipeline tests scan a React project whose imports through tsconfig aliases must become links between its modules, not outside packages, and `crates/cl-wiki/tests/pipeline/languages_a.rs` builds a full wiki for a TypeScript package. The test map tests in `crates/cl-wiki/tests/testmap/js_py.rs` check that a test file is reached through the imports this parser records, including one workspace package importing another by name. The health tests scan Rust fixtures.
 
-Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through the scan. An angle-bracket cast in a plain `.ts` file, `import x = require("…")`, a re-export from a package, and broken source have no check.
+Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through a scan. An angle-bracket cast in a plain `.ts` file, `import x = require("…")` and broken source have no check.
 
 ## Gotchas
 

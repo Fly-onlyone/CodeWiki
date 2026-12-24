@@ -86,21 +86,23 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members. A test beside `Dirs` checks that its folder tables agree with a pass over all notes.
+The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members. They also check that the cached functions of each note and the entry points match a pass over all symbols. A test beside `Dirs` does the same for its folder tables.
 
-The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces:
+The larger suites reach this module through a full generation of fixture repositories and hold the notes it produces:
 
 - a module note opens with the first sentence as its summary, then the rest of the comment under `What it does`;
-- `How it works` lists calls in source order, and `Items` lists every item with signature and comment, counts private items with no comment, and stops at twenty;
-- an integration note says what is imported and at which version each build file asks for it;
-- the `Build and Test` note keeps its whole text, for a repository with every kind of build file and for a plain Cargo workspace, and says `1 package` in the singular;
-- suite notes, `Tested by` sections (which name the files the tests are in) and the `Testing` note carry the facts about tests, and the map of a folder lists the suite;
-- rules draw no pictures, and every note splits into its sections and joins back to itself;
-- a note that moved is rendered under a name no other note has, and the agent's text in it is kept.
+- `How it works` lists calls in source order, and `Items` lists items with signature and comment and stops at twenty;
+- an integration note says what is imported and which version each build file asks for;
+- the `Build and Test` note keeps its whole text for a repository with every kind of build file and for a plain Cargo workspace;
+- a package note counts and lists its modules without its test files;
+- every note names the same runner for Python tests;
+- suite notes, `Tested by` sections and the `Testing` note carry the facts about tests, and a suite note stops at forty files;
+- after a package is renamed, its crate, suite and startup flow notes take the new name in file and heading;
+- rules draw no pictures, and every note splits into its sections and joins back to itself.
 
 The health, decisions and agent-docs suites use the generated vault as a fixture and say little about wording.
 
-Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the reading path and the language-specific wording have no test of their own.
+Left unprotected: most summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note and the reading path have no test I found.
 
 ## Gotchas
 

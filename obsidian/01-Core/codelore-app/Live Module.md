@@ -93,6 +93,7 @@ They hold these promises:
 - File, symbol, search and hotspot pages show what the backend sent, link to it, and drop empty sections.
 - Search hits open notes by their whole vault path, and an unknown kind of hit is skipped. `plain_snippet` is checked on frontmatter, links, tables and cut-off text.
 - Proposal and retire pages say who proposed, who held it, and what approving does.
+- The empty review page says which changes would wait there, and has no button row.
 - The sync and waiting pages count notes behind, never explained and without their tests section, and keep the backend's order.
 - The offline page offers to try again, to open the logs and, for a saved backend, to use the local one.
 - Home lists recent projects first and the rest by name, each with a remove button. The agent button follows the `Kept` state, and `kept_by` lets a parent entry win.

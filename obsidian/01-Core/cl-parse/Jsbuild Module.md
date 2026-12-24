@@ -93,14 +93,14 @@ The tests in `crates/cl-parse/src/jsbuild/tests.rs` hold the readers of build fi
 
 - `parse_jsonc` drops comments and trailing commas, keeps `//` inside a string, takes a byte-order mark, and gives `None` for broken JSON.
 - `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, and honours `baseUrl` for bare names. A relative specifier gives no candidate.
-- `read_tsconfig` follows `extends` through a file and a package in `node_modules`, and skips a missing parent. The file's own `paths` replace inherited ones, and a parent's `baseUrl` is kept.
+- `read_tsconfig` follows `extends` through a file and a package in `node_modules`, and skips a missing parent. The file's own `paths` replace inherited ones.
 - The nearest config applies to a file, and `references` change nothing.
-- Workspace members come from arrays, objects and exclusions. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`, which also runs `resolve_source` and `resolve_js_entry`, including the step from `dist` to `src`.
+- Workspace members come from arrays, objects and exclusions. A package that two workspaces list belongs to the first. A specifier names the longest member name, and of two members with one name the later one.
 - `parse_pnpm_workspace` reads the block and flow forms, and `glob_matches` handles `*` and `**`.
 - The package manager comes from the field, then the lock, then npm, with the strict install command of each.
 - `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format it does not know.
 
-The wiki pipeline tests run it end to end: aliases of a `tsconfig.json`, a pnpm workspace, lock files of pnpm, Yarn and Bun, and the commands in the notes. The JavaScript cases of `crates/cl-wiki/tests/testmap/js_py.rs` check the runner command each manager gets. The other fixtures, those of the link tests included, hold no `package.json`.
+The wiki pipeline tests run it end to end: aliases of a `tsconfig.json`, a pnpm workspace, lock files of pnpm, Yarn and Bun, and the commands in the notes. One of them gives a `package.json` a `name` and checks that the notes move with their unit and keep what an agent wrote. The JavaScript cases of `crates/cl-wiki/tests/testmap/js_py.rs` check the runner command each manager gets.
 
 Left unprotected: the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes or an unclosed comment. `jsconfig.json` and `.yarnrc.yml` have no test.
 

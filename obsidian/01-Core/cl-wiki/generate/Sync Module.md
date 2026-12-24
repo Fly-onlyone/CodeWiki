@@ -16,11 +16,11 @@ A sync run has many steps around the actual writing of notes. This module holds 
 
 ## How it works
 
-Before planning, small helpers read the manifest: `covered_files` maps files that adopted notes already document, so no new module or type note is made for them. `pinned_ids` lists explained notes, which keep their place while their subject exists. It uses `TypesIn`, the types each file declares: a type or pattern still declared in its file under another qualified name is pinned under the new id too. `freeze_names` lets a planned note take over an adopted note's entry when path or name collide. A generated note with another id keeps its entry, so its stale file is cleaned up and the registry picks a different name. `reserve_paths` builds the registry and gives each planned note a path; titles then follow the reserved file names.
+Before planning, small helpers read the manifest. `covered_files` maps files that adopted notes (notes written by hand) already document, so no new module or type note is made for them. `pinned_ids` lists explained notes, which keep their place while their subject exists. It uses `TypesIn`, the types each file declares: a type or pattern still declared in its file under another qualified name is pinned under the new id too. `freeze_names` lets a planned note take over an adopted note's entry when the path collides, or the name collides and the adopted note's folder has a map. Otherwise both stay and the planned note gets a free name. `reserve_paths` builds the registry and gives each planned note a path; titles follow the file names.
 
-Then the `Run` methods: `carry` calls the move logic of [[Moves Module]] in three steps and returns the renames. `describe_packages` asks the manifests what each outside package is. `judge_hand_notes` reads each adopted note, follows moved files when git holds the note, and decides whether it is alive, partly gone or gone. A gone note is only proposed for retirement, never deleted. `render_drafts` renders every note and lints it strictly; errors fail the run (first 20 shown), warnings are counted by rule.
+Then the `Run` methods: `carry` calls the three move steps of [[Moves Module]] and returns the renames. `describe_packages` asks the manifests what each outside package is. `judge_hand_notes` reads each adopted note, follows moved files when git holds the note, and decides whether it is alive, partly gone or gone. A gone note is only proposed for retirement, never deleted. `render_drafts` renders every note and lints it strictly; errors fail the run (first 20 shown), warnings are counted by rule.
 
-`apply_renames` moves files only after the drafts are sound. `choose_leaving` and `remove_leaving` delete notes of vanished subjects, but a note with written work stays until git can restore it and the deletion is committed. An explained note waits in the retire proposal. `drop_unexplained_pictures` removes picture files of notes no agent explained. `supersede_proposals` retires proposals that can no longer apply. `finish` repairs links, removes empty folders, writes the README, saves the manifest, computes the link rate and builds the report's summary.
+`apply_renames` moves files only after the drafts are sound. `choose_leaving` and `remove_leaving` delete notes of vanished subjects, but a note with written work stays until git can restore it and the deletion is committed. An explained note then waits in the retire proposal. `drop_unexplained_pictures` removes picture files of notes no agent explained. `supersede_proposals` retires proposals that can no longer apply. `finish` repairs links, removes empty folders, writes the README, saves the manifest, computes the link rate and builds the report's summary.
 
 ## Items
 
@@ -64,20 +64,23 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run whole syncs and so reach every stage. They hold these promises: a note nobody wrote in goes with its subject at once; written work outlives its subject without git, waits until the deletion is committed, comes back to life if the file returns, and goes once committed; a note git cannot bring back stays; an explained note waits in one retire proposal that cites the file it was written from, and approving it deletes the note and its pictures; an explained note the plan drops for another reason waits there too. Notes that follow a moved subject, or a renamed package, keep what was written in them, and the next run writes nothing. A type whose file becomes the library's root keeps its explanation under its new id. A link of an agent to a removed note becomes plain words, and the link rate stays 1.0. Rules draw no pictures and remove the ones drawn before. An existing hand-written vault is adopted without changes.
+The pipeline tests run whole syncs and so reach every stage. A note nobody wrote in goes with its subject at once. Written work outlives its subject without git, waits until the deletion is committed, comes back to life if the file returns, and goes once committed. A note git cannot bring back stays. An explained note waits in one retire proposal that cites its file, and approving it deletes the note and its picture. An explained note the plan drops for another reason waits there too.
 
-The tests in `crates/cl-wiki/tests/pipeline/retire.rs` hold the judging of hand-written notes: which wait for retirement, which follow a moved file, which stay unjudged, and that a waiting proposal is superseded when its note's subject goes.
+Notes that follow a moved subject or a renamed package keep what was written, and the next run writes nothing. A hand-written note with the new name of a renamed package, in a folder without a map, is left alone, and the generated note gets another name. A type whose file becomes the library's root keeps its explanation under its new id. An agent's link to a removed note becomes plain words, and the link rate stays 1.0. Rules draw no pictures and remove earlier ones. An existing hand-written vault is adopted without changes.
+
+`crates/cl-wiki/tests/pipeline/retire.rs` holds the judging of hand-written notes: which wait for retirement, which follow a moved file, which stay unjudged, how folders and links are cleaned up, and that a waiting proposal is superseded when its note's subject goes.
 
 The health test runs a second sync over a vault with a hand-written note. The decisions and agent-docs tests only sync as setup.
 
-Not protected one by one: the 20-error cut in `render_drafts` and `describe_packages` beyond the one integration note the explained-note test reads.
+Not protected one by one: the 20-error cut in `render_drafts`, and the take-over of an adopted note by name in a folder that has a map.
 
 ## Gotchas
 
 - A sync never deletes an explanation. An explained note whose subject is gone waits in the retire proposal.
+- A planned note takes over an adopted note by name only where that note's folder has a map. A link to a missing map would fail the whole run.
 - `apply_renames` runs only after drafts pass the linter, so a lint error leaves the vault untouched.
 - A missing picture file during a rename is ignored.
-- A hand-written note that names no path is judged by where its links lead. It stays unjudged when links give no clear answer.
+- A hand-written note that names no path is judged by where its links lead. It stays unjudged when the links give no clear answer.
 - Notes kept after their subject went are left out of the link-rate count.
 
 ## See also

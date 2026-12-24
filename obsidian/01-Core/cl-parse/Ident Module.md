@@ -48,15 +48,17 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-`sanitize` has no test of its own: the file holds no inline test, and no test file calls it by name. It is reached only through its callers:
+`sanitize` has no test of its own: its file holds no inline test, and no test file calls it by name. It is reached through its callers, and some of their tests pin its main rule:
 
-- The inline tests of the Go module reader check names such as `example_com::app` and `example_com::gen::cmd`, which exist only because `sanitize` turned dots and slashes into underscores. The Go, Kotlin and Python readers have their own tests for the names they make.
-- The scan tests of the wiki crate (pipeline, test map) run Go, Kotlin, C, C++, Java, C#, Python and JavaScript repositories through a whole scan. The Go fixtures, whose module path `example.com/app` carries dots, link a package to its tests through the sanitized name, and the Python and React pipeline cases name modules from folders. A module name that came out wrong would show there as a missing or misnamed note or a broken link.
-- The briefing, health, test-file, link and explanation tests scan Rust fixtures or only drive the submit path. Rust module names come from file paths without this function, so these tests do not reach its rules.
+- The inline tests in `crates/cl-parse/src/gomod.rs` expect `my_lib` for `my-lib`, and `example_com::app` for the module path `example.com/app`.
+- The inline tests in `crates/cl-parse/src/lang.rs` expect the module `src::my_view` for the file `src/my-view.tsx`.
+- The wiki scan and test-map tests run Go, Kotlin, C, C++, Java, C#, Python and JavaScript repositories. The Go fixtures, whose module path carries dots, link a package to its tests through the sanitized name, and the Python and React pipeline cases name modules from folders. A module name that came out wrong would show there as a missing or misnamed note or a broken link.
 
-So a failing test tells you that some module name changed, not which rule of `sanitize` did it.
+The briefing, health, test-file, link and explanation tests scan Rust fixtures or only drive the submit path. Rust module names come from file paths without this function, so these tests do not reach its rules.
 
-Left unprotected: the rules themselves. Nothing asserts that `my-pkg.v2` gives `my_pkg_v2`, that non-ASCII letters stay, that case is kept, or that an empty segment stays empty. The same-length promise and the fact that two names can collide are also unchecked. A change that keeps ASCII fixtures working, such as dropping non-ASCII letters or trimming underscores, would not be noticed. Since every language reader shares the function, such a change moves names across all of them.
+So a failing test tells you that a dash or a dot no longer becomes an underscore, or only that some module name changed.
+
+Left unprotected: that non-ASCII letters stay, that case is kept, and that an empty segment stays empty. The same-length promise and the fact that two names can collide are also unchecked. A change that keeps ASCII fixtures working, such as dropping non-ASCII letters, would not be noticed. Since every language reader shares the function, such a change moves names across all of them.
 
 ## Gotchas
 

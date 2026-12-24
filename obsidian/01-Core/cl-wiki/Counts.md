@@ -58,9 +58,9 @@ cargo test -p cl-wiki --test pipeline
 
 The tests hold that the counts and the queue agree: what `waiting_counts`, a sync report, the queue and a saved submission report all come from the same rule. They check the three reasons one by one: a tested note that was explained without a tests section counts as incomplete, writing that section alone clears it, a note behind the code that also lacks the section counts as behind, and the order is behind, never explained, incomplete. They check that the count covers the whole vault even when the queue is narrowed, and that a hand-edited note does not count, so a note no agent can write is never announced as waiting. A saved submission reports the numbers as they are after it, and writing a note again with its changed files named clears the behind count. The `incomplete` field is absent from the serialized counts and sync report when it is zero.
 
-The briefing tests show the numbers reach the session briefing, with the line about notes that lack the tests section only when some do. The move tests check that an explained note that follows its subject is listed as behind, with the reason recorded, and that a subject that only got a new id is not. The retire tests and the health tests do not check any of these counts.
+The briefing tests show the numbers reach the session briefing, with the line about notes that lack the tests section only when some do. The move tests check that an explained note that follows its subject is listed as behind, with the reason recorded, and that a subject that only got a new id is not. One of them checks that a note whose code is gone is in no queue and is not said to be behind. The retire tests and the health tests do not check any of these counts.
 
-Left unprotected: `total` is only reached through these paths, with no test aimed at its sum alone. No test in these files checks that a note kept after its code is gone is left out of the queue or the counts. The test that makes a submit fail while saving its record checks the note and the record, not the counts.
+Left unprotected: `total` is only reached through these paths, with no test aimed at its sum alone. The test that makes a submit fail while saving its record checks the note and the record, not the counts.
 
 ## Gotchas
 

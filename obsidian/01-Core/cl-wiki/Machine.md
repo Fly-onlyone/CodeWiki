@@ -68,16 +68,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests in `crates/cl-wiki/src/manifests.rs` build fake cargo caches, `node_modules` folders and NuGet folders in temporary folders, so they never read the real machine. They pin that:
+The manifest tests (`crates/cl-wiki/src/manifests/tests.rs`) build fake cargo caches, `node_modules` folders and NuGet folders in temporary folders. They pin that a description is read from the cargo registry cache and from `node_modules`, that the `node_modules` of a workspace package and pnpm's hoisted store are read, that a NuGet description comes from the `.nuspec` of the unpacked package, and that a description found once is kept in the vault and used when the machine no longer has it (the fall-back that [[Manifests Module]] gives).
 
-- a description is read from the cargo registry cache and from `node_modules`;
-- the `node_modules` of a workspace package and pnpm's hoisted store are read;
-- a NuGet description comes from the `.nuspec` of the unpacked package;
-- a description found once is kept in the vault and used when the machine no longer has it (the fall-back that [[Manifests Module]] gives).
+The pipeline tests build a `Machine` in one case only: the installed description of a package that reads through `node_modules`, with the cargo home left out so the test does not read the real one. The other JavaScript and Python unit tests run generation without package info.
 
-The pipeline tests build a `Machine` in one case only: the installed description of a package that reads through `node_modules`, with the cargo home left out so the test does not read the real one. The JavaScript and Python unit tests run generation without package info.
-
-Unprotected: the choice of the newest copy when no version is locked, the lower-casing of NuGet folder names, the environment lookup for `CARGO_HOME`, `NUGET_PACKAGES`, `USERPROFILE` and `HOME`, more than one registry folder, and an unreadable file are not covered by a case you can name. Languages other than Rust, TypeScript, JavaScript and C# giving nothing is not asserted either.
+Unprotected: the choice of the newest copy when no version is locked, the lower-casing of NuGet folder names, the environment lookup for `CARGO_HOME`, `NUGET_PACKAGES`, `USERPROFILE` and `HOME`, more than one registry folder, and an unreadable file have no case that could be named. Languages other than Rust, TypeScript, JavaScript and C# giving nothing is not asserted either.
 
 ## Gotchas
 

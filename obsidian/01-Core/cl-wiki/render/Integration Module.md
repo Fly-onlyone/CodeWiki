@@ -52,11 +52,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests render integration notes and check them. They hold that the note lists who imports the package with the imported names, that two build files that ask for different things give two lines, that locked versions and versions from a version catalog show, and that a package description appears only when one is known and is then kept. The standard library gets no integration note.
+The pipeline tests render integration notes and check them. The note lists who imports the package with the imported names, and two build files that ask for different things give two lines. Locked versions show from Cargo's neighbours in other languages: pnpm, yarn and bun lock files, the NuGet lock file and `go.sum`; a version from a Gradle catalog shows too. A binary lock file adds no locked version. A package description appears only when one is known, such as from the installed package in `node_modules`, and is then kept. The standard library gets no integration note, and another package of the same repository is no integration.
 
 Pattern skeletons are pinned in the language tests: the full C# and Go interface stubs, and the opening lines of the Java and Kotlin stubs.
 
-The moves tests build from a Rust workspace with no outside package, and the health and agent-docs fixtures import none, so they add nothing here.
+The move tests use fixtures with no outside package, and the health and agent-docs fixtures import none, so they add nothing here.
 
 Left unprotected: the Python, C++, TypeScript, JavaScript and Rust skeletons, the Go struct embedding, the rule that a class stub lists only what may be overridden, and the caps on users, names and build files.
 

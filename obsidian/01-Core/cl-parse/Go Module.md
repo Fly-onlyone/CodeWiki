@@ -77,15 +77,15 @@ cargo test -p cl-wiki --test testmap
 The inline tests call `parse_go` on short Go sources and check the symbols and facts. They hold these promises:
 
 - Functions, types, constants and variables become symbols of the right kind, and a method belongs to its receiver's type.
-- Imports are read, and an import goes by the name its package declares, not the last path element, when the caller knows it.
+- An import goes by the name its package declares, not the last path element, when the caller knows it.
 - Calls are told apart: a package call through an import, a call on the receiver, a call that knows where it stands, and names bound inside a function that are never read as package names. A struct literal key is no value.
 - Embedding becomes inheritance.
 - A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause.
 - A neighbour's documentation is not taken, and a syntax error is reported.
 
-Two groups of wiki tests also read Go. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans Go repositories and reads the notes: a struct lists its methods with their comments, an interface is implemented both by an embedding struct and by the `var _ Iface = (*T)(nil)` idiom, a program that calls across packages gets a startup flow, and generated, test and vendored code get no note. The Go test map in `crates/cl-wiki/tests/testmap/csharp_go.rs` checks the `go test` commands and that the tests of a package reach every file of it and its importers. Which functions count as tests is decided in the test map, not here.
+Wiki tests also read Go. `crates/cl-wiki/tests/pipeline/languages_b.rs` scans Go repositories and reads the notes: a struct lists its methods, an interface is implemented both by an embedding struct and by the `var _ Iface = (*T)(nil)` idiom, a program that calls across packages gets a startup flow, and generated, test and vendored code get no note. The Go test map in `crates/cl-wiki/tests/testmap/csharp_go.rs` checks the `go test` commands and that a package's tests reach its files and its importers. Which functions count as tests is decided in the test map, not here. One test in `crates/cl-wiki/tests/testmap/js_py.rs` checks that the Go fixture gets the same test map from a scan and from the index.
 
-The health, briefing, test-file, link and explained-note tests, and the Python and JavaScript tests, use other languages and never reach this parser.
+The health, briefing, test-file, link and explained-note tests, and the Python and JavaScript pipeline tests, use other languages.
 
 Left unprotected: an embedded interface in an interface, the builtin lists, `is_exported` and the directive filter have no test of their own.
 

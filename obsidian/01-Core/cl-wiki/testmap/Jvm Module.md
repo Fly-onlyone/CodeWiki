@@ -49,7 +49,7 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The Java and Kotlin tests of the map use a fixture with Gradle and Maven builds, Kotlin and Java side by side, and a Kotest spec. They hold what counts as a test: methods with a test annotation of JUnit or `kotlin.test`, in either language, and a Kotest spec class, while a helper method is not one. They hold that a nested class with tests is covered by the outer class's filter, and that too many test classes in one module make the module run whole. Commands of several files in one module fold into one run, which shows that `split_jvm_command` reads back what the command writer wrote.
+The Java and Kotlin tests of the map use a fixture with Gradle and Maven builds, Kotlin and Java side by side, and a Kotest spec. They hold what counts as a test: methods with a test annotation of JUnit or `kotlin.test`, in either language, and a Kotest spec class, while a helper method is not one. They hold that a nested class with tests is covered by the outer class's filter, and that too many test classes in one module make the module run whole. Commands of several files in one module fold into one run, which shows that `split_jvm_command` reads back what the command writer wrote. A shared test checks that the map from a scan equals the map from the index, on this fixture too.
 
 The tests about near tests and unit tests in files of their own use other languages, so they add nothing here.
 

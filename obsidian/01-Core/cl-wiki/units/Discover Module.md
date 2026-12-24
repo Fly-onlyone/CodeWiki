@@ -68,7 +68,7 @@ cargo test -p cl-wiki --test pipeline
 
 The tests inline in `crates/cl-wiki/src/units/tests.rs` run `discover` on small repositories in a temporary folder. They hold that each C# project, Go module, Gradle module and CMake target is a unit with its build files, lock file, entry points and dependencies. Files without a build file are grouped by namespace or folder. A header sits with its source, and a vendored tree gets no unit.
 
-The pipeline tests run discovery through full syncs. A React project resolves its `tsconfig` aliases and is named by its `package.json`, a pnpm workspace has a unit for each package, a Python source layout without init files is one unit, and notes follow their unit when its name or module path changes. The moved-note tests check that notes follow a type into a new crate and take the new name of a renamed package. A retire test checks that a repository without code gets a home note that names no crates and no packages.
+The pipeline tests run discovery through full syncs. A React project resolves its `tsconfig` aliases and is named by its `package.json`, a pnpm workspace has a unit for each package, a Python source layout without init files is one unit, test files are not counted as modules, and notes follow their unit when its name or module path changes. The moved-note tests check that a renamed package or program takes its notes along, and that CMake targets sharing one manifest are not taken for a rename. A retire test checks that a repository without code gets a home note that names no crates and no packages.
 
 The briefing and explanation tests only build small fixtures on top of discovery and assert nothing about units.
 

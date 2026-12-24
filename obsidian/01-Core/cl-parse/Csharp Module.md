@@ -69,20 +69,20 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests call `parse_csharp` on short source texts and check the symbols and facts that come out. They hold these promises:
+The inline tests call `parse_csharp` on short source texts and check the symbols and facts. They hold these promises:
 
-- Symbols come out with the right kind and name: classes, records, structs, interfaces, enums, delegates, methods, constructors and constants, with the module named after the namespace. Properties and plain fields are not symbols, but a property typed like its own owner still records the type reference.
+- Symbols get the right kind and name: classes, records, structs, interfaces, enums, delegates, methods, constructors and constants, with the module named after the namespace. Properties and plain fields are not symbols, but a property typed like its own owner still records the type reference.
 - `using` directives are read as written, and a `global using` has an empty scope.
 - Calls know where they stand, inheritance is found, and extension blocks and explicit interface members are read.
 - A file with no namespace is named after its directory, block and nested namespaces give one module each, and top-level statements become a function `Main`.
 - Every branch of `#if` is kept.
-- XML doc comments of every form become plain text, with generic and attribute syntax read.
+- XML doc comments of every form become plain text.
 
-In `cl-wiki`, `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a small C# solution and reads the notes. A partial class is one type with the comment of the part that has one, its public methods are listed, an interface gives a C# pattern stub, and a program written as top-level statements still syncs. The test-map tests in `crates/cl-wiki/tests/testmap/csharp_go.rs` check which test files the map finds and the `dotnet test` commands, not the symbols.
+In `cl-wiki`, `crates/cl-wiki/tests/pipeline/languages_b.rs` scans a small C# solution and reads the notes. A partial class is one type with the comment of the part that has one, its public methods are listed, an interface gives a C# pattern stub, and a program of top-level statements still syncs. The test-map tests in `crates/cl-wiki/tests/testmap/csharp_go.rs` check which test files the map finds and the `dotnet test` commands, not the symbols. One test in `crates/cl-wiki/tests/testmap/js_py.rs` checks that the C# project gets the same test map from a scan and from the index.
 
-The health, link and explanation tests scan Rust fixtures, and the Python and JavaScript tests use their own languages.
+The health, link and explanation tests scan Rust fixtures, and the Python and JavaScript pipeline tests use their own languages.
 
-Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Property accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
+Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Properties, events, indexers and operators are left out on purpose, and no test says so.
 
 ## Gotchas
 

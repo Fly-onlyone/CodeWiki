@@ -772,17 +772,15 @@ impl AppView {
     /// holds anything, for the open proposal while nothing is selected.
     fn review_actions(&self, cx: &mut Context<Self>) -> Option<Div> {
         let targets = self.review_targets();
-        let (mut approve, mut reject) = targets.labels()?;
+        let (approve, mut reject) = targets.labels()?;
+        let mut approve = Some(approve);
         // A retire proposal alone: the buttons say what becomes of its notes,
         // and the red one is the one that deletes, not the one that refuses.
         let retire = self
             .open_retire()
             .is_some_and(|open| targets.ids() == [open.to_string()]);
-        let mut deletes = false;
         if retire {
-            let (notes, kept) = (self.review.retire.len(), self.review.keep.len());
-            deletes = notes > kept;
-            approve = review::retire_label(notes, kept);
+            approve = review::retire_label(self.review.retire.len(), self.review.keep.len());
             reject = "Keep all as history".to_string();
         }
         let busy = self.busy.is_some();
@@ -797,15 +795,15 @@ impl AppView {
                 .p_2()
                 .border_b_1()
                 .border_color(cx.theme().border)
-                .child(
+                .children(approve.map(|label| {
                     Button::new("approve")
-                        .label(approve)
+                        .label(label)
                         .small()
                         .contained()
-                        .when(deletes, |button| button.error())
+                        .when(retire, |button| button.error())
                         .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| this.decide_review(true, cx))),
-                )
+                        .on_click(cx.listener(|this, _, _, cx| this.decide_review(true, cx)))
+                }))
                 .child(
                     Button::new("reject")
                         .label(reject)

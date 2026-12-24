@@ -174,11 +174,14 @@ fn the_notes_of_a_retire_proposal_are_read_from_its_detail() {
 
 #[test]
 fn the_approve_button_of_a_retire_proposal_says_what_goes_and_what_stays() {
-    assert_eq!(retire_label(301, 0), "Delete 301 notes");
-    assert_eq!(retire_label(1, 0), "Delete 1 note");
-    assert_eq!(retire_label(301, 3), "Delete 298 notes, keep 3");
-    assert_eq!(retire_label(2, 1), "Delete 1 note, keep 1");
-    assert_eq!(retire_label(2, 2), "Keep all as history");
+    let label = |notes, kept| retire_label(notes, kept).unwrap();
+    assert_eq!(label(301, 0), "Delete 301 notes");
+    assert_eq!(label(1, 0), "Delete 1 note");
+    assert_eq!(label(301, 3), "Delete 298 notes, keep 3");
+    assert_eq!(label(2, 1), "Delete 1 note, keep 1");
+    // With every note left out nothing is deleted. The other button keeps
+    // them all, and two buttons for one thing would read the same.
+    assert_eq!(retire_label(2, 2), None);
 }
 
 #[test]

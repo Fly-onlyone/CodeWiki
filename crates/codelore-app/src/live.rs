@@ -616,7 +616,7 @@ pub fn review_empty_page() -> Doc {
     doc.push(Block::Text(vec![strong("Nothing waits for review.")]));
     doc.push(Block::Alert {
         tone: Tone::Info,
-        text: "A sync proposes a change to a note you edited by hand, and a coding agent proposes its explanation of such a note. Notes with written work about code that is gone are proposed for deletion. Each proposal waits here until you approve or reject it.".into(),
+        text: "A sync proposes a change to a note you edited by hand, and a coding agent proposes its explanation of such a note. Notes you wrote yourself, and notes a coding agent explained, are proposed for deletion when their code is gone. Each proposal waits here until you approve or reject it.".into(),
         button: None,
     });
     doc

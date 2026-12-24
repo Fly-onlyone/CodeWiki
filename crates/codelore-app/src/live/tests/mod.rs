@@ -318,6 +318,12 @@ fn an_empty_review_says_that_nothing_waits_and_what_would() {
     assert!(words.contains("Nothing waits for review"), "{words}");
     assert!(words.contains("A sync proposes a change to a note you edited by hand"));
     assert!(words.contains("a coding agent proposes its explanation"));
+    // A note rules wrote and its owner edited is deleted with its code, when
+    // git holds it: only these two kinds wait here.
+    assert!(
+        words.contains("Notes you wrote yourself, and notes a coding agent explained, are proposed for deletion when their code is gone."),
+        "{words}"
+    );
     // Nothing on it to press.
     assert!(
         page.blocks

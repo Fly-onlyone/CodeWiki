@@ -114,17 +114,18 @@ pub fn retire_notes(detail: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The label of the button that approves a retire proposal of `notes`
-/// notes, `kept` of which the user left out.
-pub fn retire_label(notes: usize, kept: usize) -> String {
+/// The label of the button that deletes the notes of a retire proposal of
+/// `notes` notes, `kept` of which the user left out. `None` when that leaves
+/// none to delete: only the button that keeps them all has a use then.
+pub fn retire_label(notes: usize, kept: usize) -> Option<String> {
     let deleted = notes.saturating_sub(kept);
-    match (deleted, kept) {
-        (0, _) => "Keep all as history".to_string(),
+    Some(match (deleted, kept) {
+        (0, _) => return None,
         (1, 0) => "Delete 1 note".to_string(),
         (n, 0) => format!("Delete {n} notes"),
         (1, k) => format!("Delete 1 note, keep {k}"),
         (n, k) => format!("Delete {n} notes, keep {k}"),
-    }
+    })
 }
 
 /// The name of the note at `path`, as the queue and the toasts say it.

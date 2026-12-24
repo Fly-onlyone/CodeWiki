@@ -156,7 +156,7 @@ A note about a module, a package of your own or a type has these sections:
 | How it works | The path from a cause to its result, with conditions and error paths | The agent. Until then, rules: numbered steps of which function calls which |
 | Items | Each function, type and constant, with its signature | Rules: the item's comment. For an item with no comment: what the code says of it, such as "private function, returns `String`; called by `enabled`" |
 | Depends on, Used by | The notes on either side | Rules: the index |
-| Tested by | The inline tests, the suites and test files that reach the code, the commands that run them; or that no test does | Rules: the test map |
+| Tested by | The tests inside the code and in a file beside it, the suites and test files that reach the code, the commands that run them; or that no test does | Rules: the test map |
 | What the tests protect | What the tests check of this code, and what they leave out. Only in a note that a test reaches | The agent |
 | Gotchas | What a maintainer could get wrong | The agent, or you |
 
@@ -186,7 +186,7 @@ A note about a package from outside the repository (an integration) says what th
 
 - A note nobody wrote in is deleted with its code.
 - A note with an agent's explanation or your edits follows its code when that only moved: the note moves with it, keeps what was written, and waits for an agent to look again. Where it is not clear what moved where, nothing is carried over, and the sync says so.
-- When the code is gone, such a note is deleted only after the deletion is committed, and only if git holds the note as it is now, so `git` can always bring it back. Until then it stays, marked "What it describes is gone from the repository", and counts as no note of the wiki.
+- When the code is gone, a note with your edits is deleted only after the deletion is committed, and only if git holds the note as it is now, so `git` can always bring it back. A note an agent explained is not deleted then: it waits with the notes you wrote yourself (below). Until then it stays, marked "What it describes is gone from the repository", and counts as no note of the wiki.
 - A note you wrote yourself is about the files it names in backticks, anywhere in its text. When none of them exists any more, CodeLore never deletes it by itself: all such notes wait in one proposal on the Review page. Untick the notes you want to keep, then approve; the others are deleted. A note you keep, or all of them if you reject, stays as history and is not proposed again. A note that still names a file that exists, or names no file at all, is left alone. When a file a note names was only moved, the path in the note is updated.
 - Links to a deleted note become plain words in the notes that stay, and a picture or other attachment only deleted notes showed goes with them.
 - An agent's explanation keeps its note for as long as its code exists, even when other code becomes more important than it.

@@ -12,7 +12,7 @@ The app window sits on the Windows Mica backdrop (the blurred wallpaper), and ev
 
 There are three kinds of surface. The pane carries the page text and must stay readable. The chrome is the frame around it: title bar, sidebar, toolbar, tabs and details. The margin is the empty side of a page beside its reading column. It holds no text, so it can be the clearest.
 
-The levels are not fixed. Each surface is made as clear as it can be while its text keeps the contrast that Contrast Module asks for, so a theme with weak text gets denser glass. Surfaces and borders are tinted a little toward the theme's primary color, to give every theme a mood. The [[Backdrop Module]] draws a drifting sky of theme colors under the window; this module also says how strongly that sky may show behind the chrome.
+The levels are not fixed. Each surface is made as clear as it can be while its text keeps the contrast that Contrast Module asks for, so a theme with weak text gets denser glass. Surfaces and borders are tinted a little toward the theme's primary color, to give every theme a mood. The [[Backdrop Module]] draws drifting soft colors under every surface, and a sky of notes and links in the margins and behind the sidebar and the details pane; this module also says how strongly that sky may show behind those two panes.
 
 ## Source
 
@@ -20,13 +20,13 @@ The levels are not fixed. Each surface is made as clear as it can be while its t
 
 ## How it works
 
-Once per frame, `Levels::for_window` reads the active theme and whether Windows is in dark mode. It tints the background toward the primary color for the pane and the chrome, and passes both to `Levels::compute` with the three text colors (foreground, muted, link).
+`Levels::for_window` reads the active theme and whether Windows is in dark mode. It tints the background toward the primary color for the pane and the chrome, and passes both to `Levels::compute` with the three text colors (foreground, muted, link). The app keeps the result as a global for controls that are not handed it.
 
 `Levels::compute` asks `contrast::fit_alpha` for the lowest opacity that keeps every text readable. The pane is checked against any backdrop, black or white. The chrome depends on whether theme and system mode match. When both are dark or both light, `matched_backdrop` gives a narrow range of what can be behind the chrome, and a low floor (`CHROME_MATCHED_FLOOR`, 0.62) is enough. When they differ, the floor is 0.86 against any backdrop. The chrome is then capped at the pane's opacity. The margin takes `MARGIN_MATCHED` (0.35) on a match, else the chrome's value.
 
-The chrome's opacity is fitted to the drifting shapes at `BACKDROP_STRENGTH`, so a sky color lighter than that limit could break text contrast. `sky_behind_chrome` answers for each sky color with a share from 0 to 1. On a mismatch it returns 1 for all, since the chrome already allows any backdrop. On a match, `sky_share` tries 20 steps from full strength downward and takes the first share at which every text stays readable over both ends of the backdrop range. A color darker than the limit is drawn in full.
+The chrome's opacity is fitted to the drifting shapes at `BACKDROP_STRENGTH`, so a sky color beyond that limit (lighter on a dark system, darker on a light one) could break text contrast. `sky_behind_chrome` answers for each sky color with a share from 0 to 1. On a mismatch it returns 1 for all, since the chrome already allows any backdrop. On a match, `sky_share` tries 20 steps from full strength downward and takes the first share at which every text stays readable over both ends of the backdrop range. A color within the limit is drawn in full.
 
-`side` turns a page gutter into a margin and a fade, or `None` when there is no room. `reading_surface` lays out the result: a margin strip, a fade, the column, a fade, a margin strip.
+`side` turns a page gutter into a margin and a fade, or `None` when there is no room. `reading_surface` lays out the result: a margin strip, a fade, the column, a fade, a margin strip. A page gets no sides when the backdrop is turned off, on the graph and settings pages, or while editing.
 
 ## Items
 
@@ -76,7 +76,7 @@ cargo test -p codelore-app app::tests::
 
 The tests hold the numbers that make the glass look right and stay readable. The default dark and light themes, and every bundled theme, get the clearest glass on a matching system: pane at `PANE_FLOOR`, chrome at `CHROME_MATCHED_FLOOR`, margin at `MARGIN_MATCHED`. On a mismatched system the chrome is at least `CHROME_FLOOR`. The chrome is never denser than the pane, the margin follows the chrome on the other side, and a theme with weak text gets denser glass than a strong one. A tinted surface moves toward the primary color and stays opaque.
 
-For the sky, the tests check that every bundled text stays readable behind the chrome at the share `sky_share` returns, and that a sky color no lighter than the backdrop is drawn in full while white must give way. `side` is tested for a wide gutter, a narrow one, the point where the fade starts to shrink, and a gutter too narrow for any side.
+For the sky, the tests check that every bundled text stays readable behind the chrome at the share `sky_share` returns, and that on a dark theme a sky color no lighter than the backdrop is drawn in full while white must give way. `side` is tested for a wide gutter, a narrow one, the point where the fade starts to shrink, and a gutter too narrow for any side.
 
 Not tested: `Levels::for_window` and `sky_behind_chrome` with a real window and system mode, `reading_surface`, `lend` and `hairline`. These need a window or the app's globals, so how they look is checked by eye.
 
@@ -84,7 +84,7 @@ Not tested: `Levels::for_window` and `sky_behind_chrome` with a real window and 
 
 - Chrome is never denser than the pane, by design. A test checks it for both modes.
 - When the system mode and the theme mode differ, the margin copies the chrome. A dark page on clear light glass looks like a hole.
-- A window capture cannot see Mica. Set `CODEWIKI_BACKDROP=#RRGGBB` and the [[Backdrop Module]] paints that solid color under everything, so a capture shows what each surface lets through. That check lives in the backdrop's own file, not here.
+- A window capture cannot see Mica. Set `CODELORE_BACKDROP=#RRGGBB` (the old `CODEWIKI_BACKDROP` is still read) and the [[Backdrop Module]] paints that solid color under everything, so a capture shows what each surface lets through. That check lives in the backdrop's own file, not here.
 - Margin and fade sizes are design units. Draw them through the zoom `px`, not raw pixels. `hairline` is the exception: it stays one screen pixel at every zoom.
 - A test requires every bundled theme to reach the clearest glass on a matching system. A new theme with weak text would get denser glass and look like another app.
 - `matched_backdrop` assumes the drifting shapes can be as bright as white on a dark system, or as dark as black on a light one, at `BACKDROP_STRENGTH`. A stronger backdrop makes the chrome denser. A compile-time assert caps it at 0.3.

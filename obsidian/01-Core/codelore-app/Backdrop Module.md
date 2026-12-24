@@ -18,7 +18,7 @@ A zoomed or narrow window has no margins, so the sky is also drawn behind the si
 
 The drift stops when the window is inactive, under reduced motion, and when Direct3D draws on the processor.
 
-The module also holds `debug_backdrop`: with `CODEWIKI_BACKDROP=#RRGGBB` set, the shell paints that opaque color instead of the real backdrop, so a window capture, which cannot see Mica, shows what each surface lets through.
+The module also holds `debug_backdrop`: with `CODELORE_BACKDROP=#RRGGBB` set, the shell paints that opaque color instead of the real backdrop, so a window capture, which cannot see Mica, shows what each surface lets through.
 
 ## Source
 
@@ -26,12 +26,12 @@ The module also holds `debug_backdrop`: with `CODEWIKI_BACKDROP=#RRGGBB` set, th
 
 ## How it works
 
-Setup: `main` calls `init`, which reads the "backdrop" setting from [[Prefs Module]] into a global `Shown`. Only the value "off" turns it off. `set_shown` writes the setting and the global. `main` builds the `Shell`, which makes the sky and its traffic from [[Constellation Module]].
+Setup: `init_app` calls `init`, which reads the "backdrop" setting from [[Prefs Module]] into a global `Shown`. Only the value "off" turns it off. `set_shown` writes the setting and the global. `open_main_window` builds the `Shell`, which makes the sky and its traffic from [[Constellation Module]].
 
 Each frame, `Shell` takes a step of at most `MAX_STEP` seconds (`step`), moves the clock, and draws:
 
-1. Four `Blob`s, each a stack of 48 faint discs (`RINGS`). `ring_radius` and `ring_alpha` make their sum reach the shape's share of `STRENGTH` at the middle and nothing at the rim.
-2. The sky, only in the two `Margins` the app sets beside the reading column. Links, nodes, pulses and the pointer's light are painted there.
+1. Four `Blob`s, each a stack of 48 faint discs (`RINGS`). `ring_radius` and `ring_alpha` make their sum reach the shape's share of `STRENGTH` at the middle and nothing at the rim. With 18 discs the steps showed as faint rings.
+2. The sky, in the two `Margins` the app sets beside the reading column. Links, nodes, pulses and the pointer's light are painted there. Behind the sidebar and the details pane, only links and nodes are painted.
 3. The app and the generated page, each as a cached view, on top.
 4. The title bar, redrawn in every frame by the shell itself.
 
@@ -92,21 +92,20 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests check the arithmetic of the drift and of the soft shapes. The drift closes its loop, so a shape ends each period where it began. Every shape moves and stays within its reach. A long stalled frame moves things by one capped step and time never runs backwards. Each shape rests behind the chrome and not behind the page. The discs of a shape shrink toward its middle, and stacked together they reach the strength asked for, which is what the glass module assumes. The software-adapter check is tested for a Hyper-V guest without the flag, for a flagged adapter and for real cards.
+The tests check the arithmetic of the drift and of the soft shapes. The drift closes its loop, so a shape ends each period where it began. Every shape moves and stays within its reach. A long stalled frame moves things by one capped step and time never runs backwards. Each shape rests behind the chrome and not behind the page. The discs of a shape shrink toward its middle, and stacked together they reach the strength asked for, which is what the glass module assumes. No shape's weight is zero or above the full strength. The software-adapter check is tested for a Hyper-V guest without the flag, for a flagged adapter and for real cards.
 
-Nothing tests `Shell`, the cached views, the title bar drawn in every frame, Ctrl+wheel zoom, or the painting of the sky: those need a window. A mistake there, such as the title bar buttons dying again, shows only in the running app. The setting's read and write and `CODEWIKI_BACKDROP` are not tested either.
+Nothing tests `Shell`, the cached views, the title bar drawn in every frame, Ctrl+wheel zoom, or the painting of the sky: those need a window. A mistake there, such as the title bar buttons dying again, shows only in the running app. The setting's read and write and `CODELORE_BACKDROP` are not tested either. The tests in `app/tests.rs` are about the app's view and its window; none of them checks the backdrop.
 
 ## Gotchas
 
 - The title bar must stay out of the cached app view. GPUI keeps the hit areas of a cached view but clears the window control areas each frame, so the buttons and the drag area died in every frame where only the shapes moved.
 - `STRENGTH` is asserted at most 0.3 at compile time. `glass` widens what it expects behind the chrome by this amount, and a stronger backdrop would force the chrome nearly opaque.
-- 48 rings is deliberate. With 18 the steps showed as faint rings.
-- The sky's alphas and widths were chosen by eye on 2026-11-24. The margins carry no text, so no contrast limit applies to them.
+- The sky's alphas and widths were chosen by eye on 2026-11-24; the links were made stronger on 2026-11-29. The margins carry no text, so no contrast limit applies to them.
 - Ctrl+wheel is taken by the shell before anything under the pointer, for zoom. The title bar is drawn at 100 percent whatever the zoom, through `zoom::FixedRem`.
-- The shapes show only because the app clears gpui-kit's opaque root background when it opens the window (`open_main_window` in `main.rs`). Without that, the shell's shapes would sit under an opaque layer.
+- The shapes show only because the app clears gpui-kit's opaque root background when it opens the window (`open_main_window` in `main.rs`), or they sit under an opaque layer.
 - With software drawing, an idle window once kept both cores of a clean-Windows test machine busy, which is why the drift stands still there.
-- A capture taken without focusing the window sees a still window. Set `CODEWIKI_BACKDROP_DRIFT` to any value and the shell drifts while the window is inactive, and on a software adapter too (reduced motion and the setting still stop it).
-- The shell also takes every pointer move, press and wheel turn before anything under the pointer, and tells `efficiency`: the pointer over a window without the focus wakes the app from efficiency mode. While the app is idle, reduced motion holds the drift still as well, except with `CODEWIKI_BACKDROP_DRIFT` set (`motion::refresh`).
+- A capture taken without focusing the window sees a still window. Set `CODELORE_BACKDROP_DRIFT` to any value and the shell drifts while the window is inactive, and on a software adapter too (reduced motion and the setting still stop it).
+- The shell also takes every pointer move, press and wheel turn before anything under the pointer, and tells `efficiency`: the pointer over a window without the focus wakes the app from efficiency mode. While the app is idle, reduced motion holds the drift still as well, except with `CODELORE_BACKDROP_DRIFT` set (`motion::refresh`).
 - With the backdrop off, the page is as dense as its column and plain Mica is behind the glass.
 
 ## See also

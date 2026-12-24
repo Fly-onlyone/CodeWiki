@@ -18,11 +18,11 @@ Notes are drawn by gpui-kit's base `TextView`, whose style can color a heading. 
 
 ## How it works
 
-`frame` is the entry point for a note view. It applies `style`, a quote style with a tertiary left border and tint, a line height of 1.65, and side padding from `gutter`. `gutter` centres a column of the given measure in the pane and never goes below 24 px. `NOTE_MEASURE` (680 px) is for notes, `WIDE_MEASURE` (1040 px) for generated pages that are mostly tables.
+`frame` is the entry point for a note view. It applies `style`, a quote style with a tertiary left border and tint, a line height of 1.65, and side padding from `gutter`. `gutter` centres a column of the given measure in the pane and never goes below 24 px. `NOTE_MEASURE` (680 px) is for notes, `WIDE_MEASURE` (1040 px) for generated pages that are mostly tables. The app also uses `gutter` to size the clear sides of a page, through the [[Glass Module]].
 
 `style` builds a `TextViewStyle`: heading sizes from `heading_scale`, colors for levels 1 to 3 from `heading_hue`, list markers in the link color, tinted code blocks and table heads, cyan inline code, and sideways scrolling for wide tables and for long lines of a code block. A code block's text is set by `code_block_text` to the size of inline code, 0.875 of the body at the current zoom.
 
-Link hover has two steps. gpui-base now colors the link under the pointer itself. `link_hover` returns the rest of the look as a `HighlightStyle`: the link color lifted by the link knob from Interaction Module (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
+The hover look of a link is made here. `link_hover` returns it as a `HighlightStyle`: the link color lifted by the link knob of the app's interaction look, from the GPUI MUI crate (lighter, or darker in a light theme), with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view, which lays it, color and underline, over the link under the pointer; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
 
 ## Items
 
@@ -73,12 +73,12 @@ cargo test -p codelore-app doc_view::tests::
 
 The tests hold the layout numbers of the pane. A code block's text is as large as inline code (0.875 of the body) at every zoom level and follows the body size. The gutter centres the measure in a wide pane and never drops below the minimum in a narrow one. Heading sizes shrink with depth and never fall under the body size, and the top three heading levels each take a different hue while deeper ones take none.
 
-Not tested: `style`, `frame`, `link_hover` and `sync_link_hover`. They need the app's theme and globals, so the colors, the quote look, the table scrolling and the hover look are not checked by any test. The fill values were chosen by eye.
+Not tested: `style`, `frame`, `link_hover` and `sync_link_hover`. They need the app's theme and globals, so the quote look, the table scrolling and the hover look are not checked by any test. The theme tests do check contrast: the text colors that headings and inline code use pass AA on the reading pane, and found text on a quote's fill, at `QUOTE_FILL`, stays readable. The fill values were chosen by eye.
 
 ## Gotchas
 
-- `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see its NOTICE and the root Cargo.toml patch section). The copy is gpui-base 1.0.0 plus a patch. Upstream colors the hovered link itself; `LinkHoverStyle` adds the rest, the underline. Without the patch this module does not build.
-- `sync_link_hover` must run during render. If it is skipped, the hovered link gets upstream's color and no underline.
+- `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see the root NOTICE and the root Cargo.toml patch section). The copy is gpui-base 1.1.0 plus a patch. Upstream can only give the hovered link a color; `LinkHoverStyle` adds the rest, the underline. Without the patch this module does not build.
+- `sync_link_hover` must run during render. If it is skipped, a hovered link in a note looks as it does at rest, since `style` sets no hover color of its own.
 - Deeper headings (level 4 and below) keep the body color. Only levels 1 to 3 have a hue, and the bundled themes hold those hues to AA contrast.
 - The style is whole: a field you do not set here falls back to the text view's default, not to the component theme's.
 - The quote fill was picked by eye on 2026-11-13.

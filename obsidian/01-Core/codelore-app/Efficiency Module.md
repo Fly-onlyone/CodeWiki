@@ -95,7 +95,7 @@ Unprotected: everything that touches GPUI or Windows. No test checks `settle`, t
 - Observers hear a change only because it is written through `global_mut`. Setting the field another way would stay silent.
 - `tray` also wakes a hidden app, but only for a short while; a menu row chosen later than that runs at idle speed.
 - A refused Windows call (the power setting or the priority class) is only logged as a warning. The app then runs at its old speed.
-- Captures taken without the focus set `CODEWIKI_BACKDROP_DRIFT`, which keeps animations running while idle (see [[Motion Module]]).
+- Captures taken without the focus set `CODELORE_BACKDROP_DRIFT`, which keeps animations running while idle (see [[Motion Module]]).
 
 ## See also
 

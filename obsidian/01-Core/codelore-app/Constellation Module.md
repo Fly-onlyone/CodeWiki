@@ -8,13 +8,13 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-It is the same everywhere. A fixed seed lays it out, so every start and every repository shows the same sky, and nothing is asked of the backend. Nodes are spread over the whole window as shares of its width and height: the dense reading column hides what falls behind it, and the clear margins beside it show the rest.
+This module makes up the sky that [[Backdrop Module]] draws over its soft color: a graph of notes and the links between them. It says what the app is about. The notes are not real ones. A fixed seed lays them out, so every start and every repository shows the same sky, and nothing is asked of the backend.
 
-The nodes form three clusters, one for each of the theme's brand colors. Inside a cluster the links make a tree around a hub, the way a map of content links its notes, plus a few links that close loops; one bridge joins each pair of clusters where they come closest.
+The nodes form three clusters, one for each of the theme's brand colors. Inside a cluster the links form a tree around a hub, plus a few links that close loops. One bridge joins each pair of clusters, so the whole sky is one graph.
 
-Light travels along the links. A pulse runs from one end of a link to the other, and may go on along another link from the node it reaches. Pulses come now and then by themselves (`Traffic`), and often while the wiki is being written.
+Light travels along the links as pulses. A pulse runs a link and may go on from the node it reaches. Pulses come now and then by themselves, and often while a wiki is being written.
 
-No UI types, so all of it is unit-tested.
+The module also answers the questions that drawing needs: where a node is in its slow drift, how bright a pulse is, and how strongly the pointer lights a node or a link. It paints nothing and uses no UI types.
 
 ## Source
 
@@ -72,10 +72,23 @@ cargo test -p codelore-app constellation::
 cargo test -p codelore-app doc_view::tests::
 ```
 
+## What the tests protect
+
+The tests are in the module itself and need no window.
+
+- The sky: `the_sky_is_the_same_every_time`, `every_node_rests_inside_the_window`, `every_cluster_has_nodes_enough_to_read_as_a_graph`, `links_are_real_and_unique_and_every_node_has_one`, `the_whole_sky_is_one_graph` and `hubs_stand_out`.
+- The drift: `a_node_closes_its_loop_and_stays_within_reach`.
+- The numbers: `the_generator_stays_in_its_range`.
+- One pulse: `a_pulse_runs_from_nothing_to_its_node` covers progress, brightness and the flash. `a_pulse_takes_a_while_on_any_link` holds the run time between its limits. `a_pulse_goes_on_from_the_node_it_reached` checks that it takes another link and ends when its hops are used up.
+- Traffic: `pulses_come_now_and_then_and_often_while_busy`, `no_more_pulses_run_than_the_cap` and `writing_starts_pulses_at_once`.
+- The pointer: `a_segment_is_as_far_as_its_nearest_point` and `the_pointer_lights_what_is_near_it`.
+
+Nothing here tests how the sky is painted; that is in [[Backdrop Module]].
+
 ## Gotchas
 
 - The sky never changes, and nothing is asked of the backend. Changing `SEED` or the grid redraws every user's sky.
-- Positions are shares of the window, so the layout stretches with it. The `ASPECT` only affects which node counts as nearest.
+- Positions are shares of the window, so the layout stretches with it. `ASPECT` sets how distances are measured: which nodes count as nearest, and so the clusters and links, and how long a pulse takes on a link.
 - A pulse takes between 0.7 and 2.6 seconds for a link, whatever its length (`run_time` clamps it).
 - The module has no UI types, so tests check it without a window: the sky is the same each time, every node has a link, and the whole sky is one graph.
 - The nodes stay put when the backdrop stands still. The motion setting, an inactive window and software drawing all stop the drift and pulses in [[Backdrop Module]], not here.

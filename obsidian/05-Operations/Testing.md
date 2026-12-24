@@ -49,7 +49,7 @@ and 2 more
 - `scripts/vm/test-release.ps1` is the release test. It restores a clean guest, installs, uses and uninstalls the package, and keeps screenshots, a recording and results under `report`. `-Only` and `-Skip` pick cases.
 - `scripts/vm/guest/mcp-tool.ps1` calls one MCP tool through the bridge for the cases.
 - The RB cases cover the rename from CodeWiki.
-- Some cases exist for past bugs: many bridges submitting notes while git reads them, many note writers at once, a worktree inside the repository, scans racing with deletes, growth of time and memory, and a backend that stops answering.
+- Some cases exist for past bugs: many bridges submitting notes while git reads them, many note writers at once, a worktree inside the repository, scans racing with deletes, growth of time and memory, a backend that stops answering, and wrong facts in the notes of a Rust workspace.
 - `-PreviousPackage` runs only the cases written for the previous release's bugs. They differ for a CodeWiki package and a CodeLore one.
 - `-PreviousZip` adds the case where the previous CodeLore release updates itself to the new one.
 - `scripts/sync-scale.ps1` checks how a sync grows with repository size.

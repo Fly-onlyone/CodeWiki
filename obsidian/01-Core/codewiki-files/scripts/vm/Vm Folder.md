@@ -28,7 +28,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ### A test run
 
-`test-release.ps1` restores a checkpoint, copies in the zip and setup program and runs cases. A case that throws becomes an error result. It writes screenshots, `results.json`, a timing log and a recording. `-Only`, `-Skip`, `-Gpu`, `-NoGpuSubset`, `-Hardened`, `-Plugin` and `-GuideShots` shape the run.
+`test-release.ps1` restores a checkpoint, copies in the zip and setup program and runs cases. Some cases need no window: `WF1` writes a small Rust workspace, makes its wiki on the command line and reads the facts in the notes. A case that throws becomes an error result. It writes screenshots, `results.json`, a timing log and a recording. `-Only`, `-Skip`, `-Gpu`, `-NoGpuSubset`, `-Hardened`, `-Plugin` and `-GuideShots` shape the run.
 
 `-PreviousPackage` takes a CodeWiki or a CodeLore package and runs the cases that should fail on it. `-PreviousZip` installs the previous CodeLore release and lets its updater fetch the package under test. `-OldZip` serves the upgrade cases over CodeWiki.
 

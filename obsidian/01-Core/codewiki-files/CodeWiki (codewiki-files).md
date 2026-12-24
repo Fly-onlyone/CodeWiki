@@ -30,13 +30,13 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 - `-PreviousPackage` runs cases for the last release's bugs. Which cases depends on whether the package has the old CodeWiki name or the CodeLore name.
 - `-PreviousZip` lets the previous CodeLore release update itself to the package under test.
-- Other cases cover scans racing with deletes, time and memory, many note writers at once, and a worktree inside the repository.
+- Other cases cover scans racing with deletes, time and memory, many note writers at once, a worktree inside the repository, and the facts in the notes of a Rust workspace (`WF1`).
 
 `Vm.ps1` drives the guest through PowerShell Direct, a helper process (`guest/agent.ps1`) or a scheduled task, and Hyper-V for screenshots and input.
 
 ### The scale sweep
 
-`sync-scale.ps1` generates 19 shapes of repository at growing sizes. It fails when a time, a memory peak or a logged sync stage grows more than 2.8 times per doubling, or a command fails.
+`sync-scale.ps1` generates 20 shapes of repository at growing sizes. It fails when a time, a memory peak or a logged sync stage grows more than 2.8 times per doubling, or a command fails.
 
 ## Items
 

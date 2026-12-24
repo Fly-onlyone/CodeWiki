@@ -5,7 +5,7 @@ Status as of 2026-12-24. "Verified" means covered by automated tests or by a liv
 ## Current state
 
 - 18 crates. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2031 tests) and `cargo deny check advisories bans sources` all pass. The licenses of dependencies are no longer checked, by the owner's decision of 2026-11-20.
-- Version 0.11.2 is the seventeenth release, a patch (the version bump is `91ac41a3`). It corrects facts that the rules wrote wrongly into notes, found by note writers on a workspace of 264 Rust crates:
+- Version 0.11.2 is the seventeenth release, a patch (the version bump is `91ac41a3`), tagged `v0.11.2` on `7ed7c3f7` and published on 2026-12-24. The published package was checked in the guest: its checksum, the updates from 0.10.0 and 0.11.1 through GitHub, the error reports. It corrects facts that the rules wrote wrongly into notes, found by note writers on a workspace of 264 Rust crates:
   - the root file a manifest names (`[lib] path`) is read: module names, module counts and "crate root" are right for such a crate, and names in its tests resolve;
   - "Tested by" names the file a note's own tests are in, and lists unit tests kept in files of their own when no file of `tests/` is within three steps;
   - "Depends on" and "Used by" take a call matched by the name of a method alone only when the caller's file has a surer edge to the file of the method (`Joined` in `crates/cl-wiki/src/analyze.rs`); the index keeps every match with its confidence. A Rust trait imported as `_` has no name, so an inferred type is no use of it;

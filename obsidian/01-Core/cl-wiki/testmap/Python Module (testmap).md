@@ -4,7 +4,7 @@ tags: [core, cl-wiki, module]
 
 # Python Module (testmap)
 
-> Python tests: pytest, and unittest where a project names no pytest.
+> Python tests: pytest, and unittest where a project needs no pytest.
 
 ## What it does
 
@@ -29,12 +29,15 @@ The project's own tool wraps the command when its files say which: `uv run`, `po
 ## Items
 
 - `const MAX_NAMES: usize` — more tests than this in one run and the run names the files instead; more files than `MAX_FILES` and it runs the whole project.
+- `enum Pytest` — whether the tests of a project run with pytest.
 - `pub(super) struct PyProject` — what a project says about how its tests run.
 - `pub(super) fn is_test_path(path: &str) -> bool` — true for a file of Python test code: `test_*.py`, `*_test.py`, anything under a folder named `tests` or `test`, and `conftest.py` (support).
 - `fn word(text: &str, needle: &str) -> bool` — private function, returns `bool`; called by `read_project`.
 - `fn read_project(env: &Env, dir: &str) -> PyProject` — what the files at and above `dir` say about the project's tests.
+- `fn needs_pytest(env: &Env, path: &str) -> bool` — true for a test file unittest cannot run whole: it imports `pytest`, or holds a test that is no method of a `TestCase` class.
 - `fn quote(path: &str) -> String` — A path as one shell argument.
 - `fn is_unittest_class(symbols: &[Symbol], class: &Symbol, depth: usize) -> bool` — true when the class `name` of the file's symbols derives from a `unittest.TestCase`, directly or through a class of the same file.
+- `fn class_of<'s>(symbols: &'s [Symbol], symbol: &Symbol) -> Option<&'s Symbol>` — the class of the file's symbols whose method `symbol` is.
 - [[PythonTests]] — struct
 - `fn unique(items: Vec<String>) -> Vec<String>` — private function, returns `Vec<String>`; called by `PythonTests::commands`.
 - `fn file_of(arg: &str) -> String` — the file of a pytest id, as written (quotes kept).
@@ -47,7 +50,8 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Testmap Module]] — uses `Env`, `join_path`
+- [[Testmap Module]] — uses `Env`, `join_path`, `symbols_of`
+- [[PythonTests]] — uses `name_of`, `project_dir`
 - [[Jsbuild Module]] — uses `ancestors`
 - [[Symbol]] — uses `Symbol`
 

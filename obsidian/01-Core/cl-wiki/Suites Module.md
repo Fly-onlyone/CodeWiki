@@ -29,9 +29,9 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 ## Items
 
 - `pub const OWN_NOTE_TESTS: usize` — tests in one target that earn it a suite of its own when its folder holds other test files: the point where a note's list of files is cut.
+- `pub(crate) const TITLE: &str` — how the title of a suite starts; the name of its unit's package follows.
 - `pub enum Place` — where the tests of a suite stand.
 - `pub struct Suite` — A group of test files with a note of its own.
-- `const TEST_FOLDERS: [&str; 7]` — folders that hold tests, by name.
 - `const CSHARP_TEST_PROJECTS: [&str; 4]` — how the folder of a C# test project ends, as `units::is_test_file` reads it: `Core.Tests`.
 - `suites` — the suites of a repository, by id. `paths` are the repository's files (repository-relative, with forward slashes): the file that roots a Rust test target may hold no test itself, and is no test file then.
 - `fn target_of(path: &str, folder: &str, exists: &HashSet<&str>) -> String` — the file that roots the test target of the test file `path` in the test folder `folder`. In a folder named `tests`, a Rust file under `<stem>/` belongs to the target `<stem>.rs`, else `<stem>/main.rs`, when that file is among `exists`: cargo builds it as a module of that target (`mod x;`, `#[path = "<stem>/x.rs"]`). Any other file is a target of its own. `target_folder` reads the same rule back.
@@ -49,7 +49,7 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 - `fn words(name: &str) -> Vec<&str>` — the words of a name: its parts between `-`, `_` and `.`, split again where the case changes (`ReleaseQA` is `Release` and `QA`, `E2ETests` is `E2E` and `Tests`).
 - `pub(crate) fn runner_configs<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String>` — the configuration files of test runners among the repository's `paths`: Jest, Vitest, Playwright and Cypress by name anywhere, `pytest.ini` and `tox.ini`, and at the root `conftest.py` and `.config/nextest.toml`. The first `MAX_SCRIPTED` by path.
 
-And 8 more items.
+And 9 more items.
 
 ## Depends on
 
@@ -67,6 +67,8 @@ And 8 more items.
 - [[cl-wiki]] — from `file_link`, `protects`, `suite`
 - [[Analysis Module (api)]] — from `impacted_tests`, `test_map`
 - [[Stages Module]] — from `suite_notes`, `testing_note`
+- [[Commands Module]] — from `python_tests`
+- [[Moves Module]] — from `names_no_package`
 - [[Plan Module]] — from `Plan`
 - [[Test Notes Module]] — from `tested`
 - [[Testing Module]] — from `impacted_tests`
@@ -75,13 +77,16 @@ And 8 more items.
 
 22 tests in `crates/cl-wiki/src/suites/tests.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`, `crates/cl-wiki/tests/health.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`
+- and 7 more
 
 ```sh
 cargo test -p cl-wiki --lib suites::tests::
 cargo test -p cl-wiki --test agentdocs
+cargo test -p cl-wiki --test briefing
 cargo test -p cl-wiki --test decisions
+cargo test -p cl-wiki --test explanations
 cargo test -p cl-wiki --test health
 cargo test -p cl-wiki --test pipeline
 ```

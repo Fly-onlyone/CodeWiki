@@ -43,10 +43,10 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[Registry]] — from `Registry`, `deserialize`, `insert`, `put`
+- [[Moves Module]] — from `fresh_name`, `of`, `renewed`, `requalified`
 - [[Sync Module]] — from `freeze_names`, `judge_hand_notes`
 - [[Decisions Module]] — from `create`
 - [[Adopt Module]] — from `planned_path`
-- [[Moves Module]] — from `requalified`
 - [[Gone Module]] — from `dangling`
 
 ## Tested by

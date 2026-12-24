@@ -33,12 +33,16 @@ Two runners skip the package manager. `bun test` gets `./<path>` from the reposi
 - `const MAX_FILES: usize` — more files than this in one run and the run is the package's whole test run.
 - `fn runner_in(text: &str) -> Option<Runner>` — the runner a piece of text (a script, a file) names.
 - `pub(super) fn is_test_path(path: &str) -> bool` — true for a file of JavaScript or TypeScript test code.
-- `fn find_tests(text: &str) -> Vec<TestCase>` — the tests a file's text writes: `test('title'`, `it("title"`, `describe(\`title\``, with `.only`, `.skip` and `.todo` after the name.
+- `fn find_tests(text: &str) -> Vec<TestCase>` — the tests a file's text writes: `test('title'`, `it("title"` and ``it(`title` ``, with their modifiers (see `title_after`). A `describe` groups tests and is none. Only where no title can be read, because the file makes them while it runs (`it(c.name, ...)`), do its groups stand for its tests: a file of tests must stay in the map.
+- `fn titled_calls(text: &str, names: &[&str]) -> Vec<TestCase>` — the calls of the functions `names` with a title, outside comments that take whole lines.
+- `scan_line` — add the titled calls of `names` that start in the part `line` of `text`, its line number `index`. A title may stand on a later line.
+- `fn title_after(mut rest: &str) -> Option<&str>` — the title of a test, from the text behind the name `test` or `it`: past modifiers such as `.only`, and past the table of cases or the condition that `.each`, `.for`, `.skipIf` and `.runIf` take first. `None` for any other member (`test.step`, `test.describe`) and for a title that is no string on one line.
+- `fn after_argument(text: &str) -> Option<&str>` — the text behind the argument `text` opens with: a list in parentheses or a template string. Parentheses in strings do not count.
 - `pub(super) struct JsTests` — internal struct; used by `LANGUAGES`.
 - `fn runner_in_imports(text: &str) -> Option<Runner>` — the runner a test file's own imports name, which beats the package's.
 - `fn split_files(command: &str) -> (String, Vec<String>)` — A command as its head (the program) and the test files at its end. A command with no file (a script run whole) is all head.
 
-And 3 more private items with no comment.
+And 2 more private items with no comment.
 
 ## Depends on
 
@@ -56,7 +60,7 @@ And 3 more private items with no comment.
 
 ## Tested by
 
-4 tests inline in `crates/cl-wiki/src/testmap/js.rs`.
+6 tests inline in `crates/cl-wiki/src/testmap/js.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/test_files.rs`, `crates/cl-wiki/tests/testmap.rs`, `crates/cl-wiki/tests/testmap/c_cpp.rs`, `crates/cl-wiki/tests/testmap/csharp_go.rs`, `crates/cl-wiki/tests/testmap/js_py.rs`, `crates/cl-wiki/tests/testmap/jvm.rs`, `crates/cl-wiki/tests/testmap/near.rs`
 

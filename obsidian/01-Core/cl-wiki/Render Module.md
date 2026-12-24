@@ -57,9 +57,9 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Render Module (render)
 - [[Language]] — uses `Language`, `from_path`
 - [[C Module]] — uses `IMPL_ATTR`
 - [[Note Module]] — uses `join`
-- [[Plan Module]] — uses `Planned`
 - [[Symbol]] — uses `Symbol`
 - [[Section]] — uses `Section`
+- [[Planned]] — uses `Planned`
 
 ## Used by
 

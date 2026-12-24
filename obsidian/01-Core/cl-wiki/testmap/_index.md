@@ -15,7 +15,7 @@ tags: [moc, core, testmap]
 - [[Js Module]] — TypeScript and JavaScript tests: vitest, jest, mocha, Playwright, ava, `node --test` and `bun test`.
 - [[Jvm Module]] — Java and Kotlin tests: annotated test methods and Kotest specs, run by Gradle or Maven in the module that owns the file.
 - [[JvmTests]] — Java and Kotlin tests, run by Gradle or Maven.
-- [[Python Module (testmap)]] — Python tests: pytest, and unittest where a project names no pytest.
+- [[Python Module (testmap)]] — Python tests: pytest, and unittest where a project needs no pytest.
 - [[PythonTests]] — `PythonTests` struct defined in `cl_wiki::testmap::python` with 8 methods.
 
 ## See also

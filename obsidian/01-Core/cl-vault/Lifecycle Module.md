@@ -53,7 +53,7 @@ Decides what the updater may do to a note, based on the note's state on disk. Co
 5 tests inline in `crates/cl-vault/src/lifecycle.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/health.rs`, `crates/cl-wiki/tests/test_files.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
 
 ```sh
 cargo test -p cl-vault --lib lifecycle::

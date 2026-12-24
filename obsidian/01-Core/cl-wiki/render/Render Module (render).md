@@ -30,7 +30,8 @@ This part of the renderer writes the notes that are about the wiki itself and no
 
 ## Depends on
 
-- [[Plan Module]] — uses `Plan`, `Planned`
+- [[Plan Module]] — uses `Plan`
+- [[Planned]] — uses `Planned`
 
 ## Used by
 

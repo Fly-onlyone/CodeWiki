@@ -53,9 +53,9 @@ Entry checks: `is_c_entry` accepts `main`, `wmain`, `WinMain` and `wWinMain` as 
 - [[Health Module]] — from `dead_code`, `is_test_symbol`
 - [[Csharp Module (testmap)]] — from `is_csharp_test`, `is_test_file`
 - [[Go Module (testmap)]] — from `go_package_groups`, `is_test_file`
+- [[Repo]] — from `is_test`, `is_test_module`
 - [[Commands Module]] — from `python_commands`
 - [[Testmap Module]] — from `gather`
-- [[Repo]] — from `is_test`
 - [[CTests]] — from `is_test_file`
 
 ## Tested by

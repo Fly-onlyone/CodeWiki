@@ -59,10 +59,10 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 - [[Sync Module]] — uses `Run`, `apply_renames`, `carry`, `choose_leaving`
 - [[Explanation Module]] — uses `Woven`, `extract`, `rename_links`, `unlink_dead`
 - [[cl-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
-- [[Plan Module]] — uses `Plan`, `Planned`, `plan`
 - [[Note Module]] — uses `TESTS_SECTION`, `split`
 - [[Adopt Module]] — uses `adopt_existing`, `read_optional`
 - [[Manifests Module]] — uses `NoPackageInfo`, `PackageInfo`
+- [[Plan Module]] — uses `Plan`, `plan`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`
 
 ## Used by

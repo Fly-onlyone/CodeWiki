@@ -31,7 +31,7 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 - `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeLore did not write, from its name and tags.
 - `fn cited_sources(note: &Note, file_hashes: &HashMap<&str, &str>) -> Vec<SourceRef>` — source files named in a note's `## Source` section that exist in the repo.
 - `adopt_existing` — register notes found on disk that the manifest does not know.
-- `pub(super) fn planned_path(note: &Planned) -> String` — internal function, returns `String`; called by `carry_moves`, `freeze_names`, `reserve_paths`.
+- `pub(super) fn planned_path(note: &Planned) -> String` — internal function, returns `String`; called by `freeze_names`, `path_as`, `reserve_paths`.
 
 ## Depends on
 
@@ -40,15 +40,15 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 - [[Error Module]] — uses `Result`
 - [[Manifest Module]] — uses `body_hash`
 - [[Registry Module]] — uses `sanitize_name`
-- [[Plan Module]] — uses `Planned`
 - [[Error]] — uses `io`
 - [[RepoFacts]] — uses `RepoFacts`
+- [[NoteEntry]] — uses `NoteEntry`
 
 ## Used by
 
 - [[Sync Module]] — from `choose_leaving`, `finish`, `freeze_names`, `judge_hand_notes`
+- [[Moves Module]] — from `carry_moves`, `path_as`, `rename`
 - [[Generate Module]] — from `generate_with`, `keep_placed_pictures`
-- [[Moves Module]] — from `carry_moves`, `rename`
 - [[cl-wiki]] — from `input_of`
 
 ## Tested by

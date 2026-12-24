@@ -74,7 +74,7 @@ And 9 more items.
 2 tests inline in `crates/cl-wiki/src/query.rs`.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/submit.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
 
 ```sh
 cargo test -p cl-wiki --lib query::

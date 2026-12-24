@@ -35,7 +35,7 @@ Members:
 - `pub fn new(facts: &'a RepoFacts, metrics: &'a [(String, NodeMetrics)]) -> Self` — lookup tables from facts alone. Units outside Rust are named from the layout only; use `Repo::at` to also read their manifests.
 - `pub fn at(root: &Path, facts: &'a RepoFacts, metrics: &'a [(String, NodeMetrics)]) -> Self` — lookup tables for the repository checked out at `root`.
 - `build` — private method, returns `Self`; called by `Repo::at`, `Repo::new`.
-- `fn modules_of(&self, unit: &str) -> &[&'a Symbol]` — the module symbols of the unit named `unit`, in the order of the facts, without Go packages of tests alone.
+- `fn modules_of(&self, unit: &str) -> &[&'a Symbol]` — the module symbols of the unit named `unit`, in the order of the facts, without modules of tests alone.
 - `pub fn calls_from(&self, qualified: &str) -> Vec<&'a Edge>` — the calls `qualified` makes, in the order they stand in its source, each callee once.
 - `pub fn unit_index(&self, qualified: &str) -> Option<usize>` — index of the unit that holds the symbol named `qualified`.
 - `pub fn unit_of(&self, qualified: &str) -> Option<&Unit>` — the unit that holds the symbol named `qualified`.
@@ -43,9 +43,10 @@ Members:
 - `pub fn module_count(&self, unit: &Unit) -> usize` — number of source modules in `unit`. A package's `__init__` file is the package itself, not one of its modules.
 - `pub fn descendants(&self, qualified: &str) -> usize` — number of symbols nested anywhere below `qualified`.
 - `fn is_go_test_package(&self, module: &Symbol) -> bool` — true for a Go package that holds tests alone (an external test package, or a folder of `_test.go` files): no part of the code.
+- `fn is_test_module(&self, unit: &Unit, module: &Symbol) -> bool` — true for a module of `unit` that holds tests alone, such as a file `cart.test.ts`: it is no part of what the unit is made of. A project of tests is made of nothing else, and a C# project is one or is not, as a whole. A namespace is recorded with the first of its files, so what it holds counts as well.
 - `pub fn is_test(&self, symbol: &Symbol) -> bool` — true for test code, which gets no notes of its own. Generated Go code is kept out the same way: its symbols exist and are called, but a note about code nobody writes would rank among those that matter.
 - `pub fn rank_of(&self, qualified: &str) -> f64` — public method, returns `f64`; called by `Repo::subtree_rank`.
-- `pub fn children_of(&self, qualified: &str) -> &[&'a Symbol]` — public method, returns `&[&'a Symbol]`; called by `Repo::descendants`, `Repo::subtree_rank`, `Repo::top_modules`.
+- `pub fn children_of(&self, qualified: &str) -> &[&'a Symbol]` — public method, returns `&[&'a Symbol]`; called by `Repo::descendants`, `Repo::is_test_module`, `Repo::subtree_rank`, `Repo::top_modules`.
 - `pub fn subtree_rank(&self, qualified: &str) -> f64` — rank of a symbol plus everything nested in it.
 
 ## Depends on

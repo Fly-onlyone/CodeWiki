@@ -1305,6 +1305,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cl_wiki::plan::Planned",
+    "path": "01-Core/cl-wiki/Planned.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cl_core::secret::platform",
     "path": "01-Core/cl-core/secret/Platform Module.md",
     "kind": "concept"

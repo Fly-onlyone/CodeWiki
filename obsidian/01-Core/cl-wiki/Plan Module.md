@@ -43,7 +43,7 @@ Test and CI notes come last among the content notes so existing names stay. Fold
 - `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
-- `pub struct Planned` — public struct; used by `Dirs`, `Dirs::in_dir`, `Doc::new`, `NoteInput` and 47 more.
+- [[Planned]] — struct
 - `pub struct Plan` — public struct; used by `Dirs::new`, `Pass`, `RenderCtx`, `RenderCtx::new` and 5 more.
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
@@ -72,14 +72,14 @@ Submodules: [[Stages Module]].
 
 ## Used by
 
-- [[cl-wiki]] — from `input_of`, `reading_path`, `render_crate`, `render_crate_flow`
-- [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `home_note`
-- [[Sync Module]] — from `carry`, `describe_packages`, `freeze_names`, `hand_zones`
-- [[Generate Module]] — from `NoteInput`, `Pass`, `generate_with`
-- [[Moves Module]] — from `carry_moves`, `follow_units`, `requalify_names`
-- [[Render Module (render)]] — from `Dirs`, `in_dir`, `new`
-- [[RenderCtx]] — from `RenderCtx`, `new`, `render`
-- [[Adopt Module]] — from `planned_path`
+- [[Stages Module]] — from `build_note`, `integration_notes`, `module_notes`, `pattern_notes`
+- [[cl-wiki]] — from `render_startup_flow`, `write_notes`
+- [[Generate Module]] — from `Pass`, `generate_with`
+- [[RenderCtx]] — from `RenderCtx`, `new`
+- [[Sync Module]] — from `planned_ids`
+- [[Render Module (render)]] — from `new`
+- [[Test Notes Module]] — from `tested`
+- [[Planned]] — from `Planned`
 
 ## Tested by
 

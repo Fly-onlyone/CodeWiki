@@ -35,8 +35,8 @@ Declared as `pub struct Symbol`.
 - [[cl-parse]] — from `by_bare_name`, `c_bare_index`, `c_bare_name`, `c_callee`
 - [[Explain Module]] — from `Callers`, `Step`, `Walk`, `callers_sentence`
 - [[Cfamily Module]] — from `fold_declared_elsewhere`, `home_of`, `join_declarations`, `join_parts`
-- [[Discover Module]] — from `Ctx`, `Part`, `add_group`, `entries_of`
 - [[Repo]] — from `Repo`, `build`, `children_of`, `is_go_test_package`
+- [[Discover Module]] — from `Ctx`, `Part`, `add_group`, `entries_of`
 - [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `gather`
 - [[Refactor Module]] — from `Facts`, `extract_types`, `lines_of`, `split_files`
 

@@ -36,14 +36,14 @@ Labelling works on a line, not on a guess. `label_of_line` splits the line into 
 - `pub(crate) fn unit_tests(repo: &Repo, unit: &Unit) -> Vec<String>` — the commands that run the tests of one unit: `cargo test -p` for a crate, the test commands of `unit_commands` for any other unit.
 - `fn rust_commands(sources: &[String]) -> Vec<Command>` — Cargo's commands for the workspace, and `cargo deny` when the note's sources hold its `deny.toml`.
 - `fn unit_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — commands that install, run and test a unit written in another language than Rust, read off its build files and entry points.
-- `fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — pip installs, the program's first entry point, and pytest when the repository has Python tests.
+- `fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — pip installs, the program's first entry point, and what runs the tests when the repository has Python tests.
 - `fn js_commands(unit: &Unit) -> Vec<Command>` — the package manager's install, then its `build`, `test`, `lint` and `start` scripts that the package has.
 - `fn dotnet_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — `dotnet build` and `dotnet test` of the solution above the project, or of the project without one, and `dotnet run` of a project with an entry point.
 - `fn go_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — `go build`, `go test` when the module has tests, and `go run` of each entry point, all from the repository root.
 - `fn c_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — CMake's configure and build, and CTest when CMake registers tests.
 - `fn java_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — Maven's `package` for each `pom.xml`, Gradle's `build` (through the wrapper when there is one) for each other build file.
 
-And 7 more items.
+And 8 more items.
 
 ## Depends on
 
@@ -51,9 +51,10 @@ And 7 more items.
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Units]] — uses `c_tests`, `of_file`
 - [[Jsbuild Module]] — uses `plain`
+- [[Suites Module]] — uses `unit_of_file`
+- [[Testmap Module]] — uses `TestFile`
 - [[Detect Module]] — uses `is_test_file`
-- [[Label]] — uses `Label`
-- [[Repo]] — uses `Repo`
+- [[Language]] — uses `from_path`
 
 ## Used by
 

@@ -49,10 +49,10 @@ And 1 more private item with no comment.
 - [[Render Module]] — uses `HandZone`, `MAX_NAMES`, `NoteDeps`, `finish`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `unit`, `unit_sections`
 - [[Analyze Module]] — uses `DEPENDENCY_KINDS`, `of`
-- [[Plan Module]] — uses `Plan`, `Planned`
 - [[Render Module (render)]] — uses `Dirs`, `new`
 - [[Test Notes Module]] — uses `Tested`, `tested`
 - [[Language]] — uses `Language`, `from_path`
+- [[Registry]] — uses `Registry`, `by_id`
 
 ## Used by
 

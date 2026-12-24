@@ -25,16 +25,17 @@ Declared as `pub(super) struct PythonTests`.
 Members:
 
 - `fn project_dir<'e>(env: &'e Env, path: &str) -> &'e str` — the folder of the project that owns `path`; empty for the repository.
-- `fn project(env: &Env, dir: &str) -> PyProject` — private method, returns `PyProject`; called by `PythonTests::command`.
 - `fn name_of(symbols: &[Symbol], symbol: &Symbol) -> Option<String>` — `Class::method` or `function`, the name of a test as pytest gives it.
 - `fn language(&self) -> Language` — the language this entry follows.
 - `fn is_test_file(&self, _: &Env, path: &str) -> bool` — any Python test file, `conftest.py` included.
-- `fn command(&self, env: &Env, path: &str, _: TestKind, tests: &[TestCase]) -> String` — `pytest path/test_x.py::test_a path/test_x.py::TestC::test_m`, or `python -m unittest pkg.test_x.TestC.test_m`.
-- `fn commands(&self, files: &[&ImpactedTestFile]) -> Vec<String>` — one run for each project and runner, over the tests of every impacted file in it: past `MAX_NAMES` names the files, past `MAX_FILES` files the whole project.
+- `fn command(&self, env: &Env, path: &str, _: TestKind, tests: &[TestCase]) -> String` — `pytest path/test_x.py::test_a path/test_x.py::TestC::test_m`, the same with `python -m pytest`, or `python -m unittest pkg.test_x.TestC.test_m`.
+- `fn commands(&self, files: &[&ImpactedTestFile]) -> Vec<String>` — one run for each project and runner, over the tests of every impacted file in it: past `MAX_NAMES` names the files, past `MAX_FILES` files the whole project. unittest names its files however many they are: without arguments it looks only into packages, and finds nothing in a `tests` folder that is none.
+
+And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Python Module (testmap)]] — uses `MAX_FILES`, `MAX_NAMES`, `PyProject`, `file_of`
+- [[Python Module (testmap)]] — uses `MAX_FILES`, `MAX_NAMES`, `PyProject`, `class_of`
 - [[Testmap Module]] — uses `Env`, `ImpactedTestFile`, `TestCase`, `TestLanguage`
 - [[Language]] — uses `Language`
 - [[Symbol]] — uses `Symbol`
@@ -42,6 +43,7 @@ Members:
 
 ## Used by
 
+- [[Python Module (testmap)]] — from `needs_pytest`, `read_project`
 - [[Testmap Module]] — from `LANGUAGES`
 
 ## Tested by

@@ -53,9 +53,9 @@ Members:
 ## Used by
 
 - [[Sync Module]] — from `carry`, `choose_leaving`, `covered_files`, `drop_unexplained_pictures`
+- [[Moves Module]] — from `carry_moves`, `end_of`, `follow_units`, `of`
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
-- [[Moves Module]] — from `carry_moves`, `follow_units`, `of`, `rename`
 - [[Submit Module]] — from `Undo`, `apply`, `submit`, `take`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Edit Module]] — from `OwnWiki`, `file_note`, `open`

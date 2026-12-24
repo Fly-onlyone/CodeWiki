@@ -47,8 +47,8 @@ Members:
 ## Used by
 
 - [[Gone Module]] — from `after_removal`, `cited`, `of_adopted`, `of_generated`
+- [[Moves Module]] — from `carry_moves`, `end_of`
 - [[Generate Module]] — from `generate_with`
-- [[Moves Module]] — from `carry_moves`
 - [[Sync Module]] — from `Run`
 
 ## Tested by

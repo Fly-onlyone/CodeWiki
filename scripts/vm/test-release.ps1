@@ -3866,11 +3866,12 @@ do {
 "pending: $($status.proposals.$id)"
 '@).Replace('{{REPO}}', $guestRepo)
     $script:reviewRepoId = if ($run.Output -match "(?m)^repo: (\S+)") { $Matches[1] } else { $null }
-    # The guide's picture is taken when the burst first sees the log line, once the screen stands
-    # still: the toast rises into view after the line and stays six seconds. A burst frame missed
-    # it twice (0.9.1's passes 4 and 5: the frames are three to four seconds apart).
+    # The guide's picture is taken when the burst first sees the log line, a moment later: the toast
+    # rises into view after the line and stays six seconds. A burst frame missed it twice (0.9.1's
+    # passes 4 and 5: the frames are three to four seconds apart), and a wait for a still screen
+    # outlasted it on a slow host (0.11.2's guide run).
     $onToast = if ($GuideShots) {
-        { Wait-ScreenSettled -TimeoutSec 2; Save-GuideShot -Name "toast-new-reviews.png" -Info (Get-GuestWindowInfo "codelore-app") }
+        { Hold-For 0.8 -Reason "the toast rises into view"; Save-GuideShot -Name "toast-new-reviews.png" -Info (Get-GuestWindowInfo "codelore-app") }
     } else { $null }
     $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") } -OnHit $onToast
     if ($GuideShots) {

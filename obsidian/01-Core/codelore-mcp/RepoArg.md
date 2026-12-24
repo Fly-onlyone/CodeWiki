@@ -47,15 +47,18 @@ cargo test -p codelore-mcp tests::texts::
 
 ## What the tests protect
 
-The tests that reach `RepoArg` are the inline tests of the guard file. They hold how a `repo` argument is read:
+The tests inside `crates/codelore-mcp/src/guard.rs` hold how a `repo` argument is read:
 
-- `repo_arg` classifies values: absolute paths, relative paths and bare words end up as the right case.
+- `repo_arg` sorts absolute paths, relative paths and bare words into the right case.
 - A value with a drive and no root, such as `D:secret`, becomes an absolute `Path` and cannot pass as a name.
 - `lookup_name` gives the last component of a missing path, so a missing path can still reach a listed repository.
-- `target` never hands the backend a bare word: a name that a registered repository answers to becomes its id, and any other word becomes a folder under the working directory. A word whose folder is covered by a closed entry is refused.
-- An id or name resolves to the path of its entry.
+- `target` never hands the backend a bare word: a name that a registered repository answers to becomes its id, and any other word becomes a folder under the working directory.
 
-What they leave unprotected: the behaviour with "Agents may open new projects" off. No test in the file checks that a `Path` which is not a listed project is refused while an `IdOrName` is only looked up.
+Two files send `repo` values through the bridge to a stand-in backend. `crates/codelore-mcp/src/tests/screen.rs` holds that a closed repository is refused whether the value is a path below it, its id, or its name in any case. `crates/codelore-mcp/src/tests/projects.rs` holds that with "Agents may open new projects" off, a listed project answers by path, id and name, an unlisted folder is refused, and nothing is registered. It also holds that `close_project` needs a value and never registers a path in order to remove it.
+
+The index also lists `crates/codelore-mcp/src/tests/backend.rs` and `crates/codelore-mcp/src/tests/texts.rs`, which check nothing about this argument.
+
+Unprotected: no test passes a network share path as a `repo` value.
 
 ## Gotchas
 

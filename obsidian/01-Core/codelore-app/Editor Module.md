@@ -43,7 +43,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/editor.rs`, with small strings. They cover all three functions.
+The tests that check this module are unit tests inside `crates/codelore-app/src/editor.rs`, with small strings. They cover all three functions.
 
 They hold these promises:
 
@@ -51,7 +51,9 @@ They hold these promises:
 - `completions` puts names that start with the query before names that contain it, ignores case, honours the limit, offers map notes only for a query that starts with an underscore, and returns nothing for no match.
 - `restore_line_endings` gives an edit the line endings of the original, in both directions. Saving an unchanged note reproduces it byte for byte.
 
-What they leave unprotected: a file with mixed line endings (the code turns all of them into `\r\n`), a stray `[` or `]]` in the middle of the typed text, and a lone `\r`. The test of `completions` has no duplicate names, so the removal of repeats is not checked. The calls from `edit_view` and `save_edit` are not tested here, so a wrong cursor offset passed by the editor view would go unnoticed.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code. It checks when the editor opens for a requested note, but it asserts nothing about these three functions.
+
+Unprotected: a file with mixed line endings (the code turns all of them into `\r\n`), a single `[` in the typed text, and a lone `\r`. The test of `completions` has no repeated names, so the removal of repeats is not checked. The calls from `edit_view` and `save_edit` are not tested, so a wrong cursor offset from the editor view would go unnoticed.
 
 ## Gotchas
 

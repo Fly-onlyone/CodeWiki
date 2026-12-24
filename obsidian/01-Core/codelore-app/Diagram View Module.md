@@ -69,7 +69,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/diagram_view.rs`, using a wide, a small and a stage-sized stand-in size.
+The tests that check this module are unit tests inside `crates/codelore-app/src/diagram_view.rs`, using a wide, a small and a stage-sized stand-in size.
 
 They hold these promises:
 
@@ -81,7 +81,9 @@ They hold these promises:
 - `units` gives the same size in units whatever scale a picture was drawn at, also for a picture the renderer held to its pixel limit.
 - `png_size` reads the size from a real PNG that `cl_mermaid` draws, and returns nothing for a cut header, another format, an empty slice, or a zero size.
 
-What they leave unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw itself, and a tall diagram that overflows the stage on the other axis. Only the `fit` and `actual` placements are tried with a diagram that is wider than the stage. Two tests depend on the renderer, so a renderer change can fail them for a reason outside this module.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about the viewer's geometry.
+
+Unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw itself, and a diagram that overflows the stage downwards. Two tests depend on the renderer, so a renderer change can fail them for a reason outside this module.
 
 ## Gotchas
 

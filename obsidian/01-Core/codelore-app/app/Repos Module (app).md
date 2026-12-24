@@ -16,19 +16,17 @@ This file handles the projects of the app: the repositories the backend knows, w
 
 ## How it works
 
-`reach` connects to a backend (a full start, or a probe only), optionally registers the folder the app was started on, and lists the repositories with `registered_repos`. `parse_repos` splits the list into those whose folders exist and those that are missing. A backend too old to say counts every folder as present.
+`reach` connects to a backend (a full start, a probe only, or a replacement of a hung one), optionally registers the folder the app was started on, and lists the repositories with `registered_repos`. `parse_repos` splits the list into those whose folders exist and those that are missing. A backend too old to say counts every folder as present.
 
-`open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread, takes the new list and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, then clears the old notes, `list_rev`, filters, history and extra tabs, and calls `refresh`.
+`open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, clears the old notes, `list_rev`, filters, history and extra tabs, and calls `refresh`.
 
-`refresh` notes the `notes_rev` the app knows, loads notes and proposals with `load_notes`, and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
+`refresh` loads notes and proposals with `load_notes`, and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
 
-Two functions keep the loaded notes. `take_note_list` stores only the note list, with the `notes_rev` it was read at (`list_rev`), and refilters the sidebar. The status poll uses it when `notes_rev` moves, so the proposals stay as they were and a proposal is not counted as known before its notice. `take_notes` calls it and then also takes the proposals and records them as loaded, so those of the app's own sync are no news.
+Two functions keep the loaded notes. `take_note_list` stores only the note list, with the `notes_rev` it was read at (`list_rev`), and refilters the sidebar. The status poll uses it when `notes_rev` moves, so a proposal is not counted as known before its notice. `take_notes` calls it, then takes the proposals and records them as loaded, so those of the app's own sync are no news.
 
-`open_startup_view` maps the launch argument to a page or command: `home:`, `graph:`, `review:`, `agent:`, `edit:`, `palette:`, `settings:`, `file:`, the names `startup_command` knows (such as `health:`), or a note name. A word with a colon that names no view (`names_no_view`) opens Home with an error line.
+`open_startup_view` maps the launch argument to a page or command: `home:`, `graph:`, `review:`, `agent:`, `edit:`, `palette:`, `settings:`, `file:`, the names `startup_command` knows (such as `health:`), or a note name. With no argument it shows Home, or the wiki map when "Open the last repository" is on. A word with a colon that names no view opens Home with an error line.
 
 `listed` builds Home's project rows. A worktree is no project, except the open one, and a project row counts its worktrees.
-
-`read_auto_explain` reads the auto explain switch files in the data folder.
 
 ## Items
 
@@ -66,6 +64,17 @@ Two functions keep the loaded notes. `take_note_list` stores only the note list,
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+`crates/codelore-app/src/app/tests.rs` tests the pure rules of this file, with no backend and no window:
+
+- `startup_command` knows the names of views and no others.
+- `names_no_view` flags a mistyped view such as `xyz:`, but not a known one, a drive, `file:` or a note name or path.
+- `parse_repos` splits the backend's list into present and missing repositories, counts a repository with no `present` field as present, skips one with no id, and keeps which one is a worktree of which.
+- The rule behind `backend_to_stop`: only a local backend is stopped on quit, and not during an update.
+
+Unprotected: everything that changes the view or asks the backend. No test calls `select_repo`, `refresh`, `forget_repo`, `take_repos`, `take_notes`, `take_note_list`, `open_startup_view`, `can_leave` or `reach`. So the refusal to drop unsaved edits, the clearing of one repository's state before the next one loads, and the choice of the first page are unchecked. `listed`, `parse_notes` and `read_auto_explain` have no test in that file either.
+
 ## Gotchas
 
 - `registered_repos`, `reach` and `load_notes` block. Run them off the UI thread.
@@ -76,7 +85,6 @@ cargo test -p codelore-app app::tests::
 - `list_rev` is reset when another repository is opened, so a note list of the old repository is never judged against the new one's count.
 - Only `take_notes` counts proposals as loaded. Do not use it for a list read because the notes changed.
 - `backend_to_stop` names no backend when one was chosen with `CODELORE_URL`, or while an update is installing: neither is the app's to stop on quit.
-- The index finds no test file that reaches this code, although tests of `parse_repos`, `startup_command` and `names_no_view` sit in the app's own test file.
 
 ## See also
 

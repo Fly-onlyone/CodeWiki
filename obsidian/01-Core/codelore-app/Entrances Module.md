@@ -54,9 +54,11 @@ cargo test -p codelore-app doc_view::tests::
 
 ## What the tests protect
 
-The tests run without a window. They hold the numbers of each preset: a page rises 30 units on its own spring with no delay, a card rises 40 and a row slides 20 from the left, both on `SNAPPY`. They check that every item waits one step more than the one before, that a very long list never waits more than the cap allows, and that the travel follows the zoom factor (twice as far at 200%), which they read through `crate::zoom`.
+The tests that check this module are unit tests inside `crates/codelore-app/src/entrances.rs`. They run without a window. They hold the numbers of each preset: a page rises 30 units on its own spring with no delay, a card rises 40 and a row slides 20 from the left, both on `SNAPPY`. They check that every item waits one step more than the one before, that a very long list never waits more than the cap allows, and that the travel follows the zoom factor (twice as far at 200%), which they read through `crate::zoom`.
 
-They leave the playing of an entrance unprotected: no test draws a page, checks that a caller uses the right preset, or checks the spring's feel. Changing `STAGGER_CAP` or a distance is caught; changing which element gets an entrance is not.
+The files `crates/codelore-app/src/app/tests.rs` and `crates/codelore-app/src/doc_view/tests.rs` are listed as reaching this code, but they assert nothing about entrances.
+
+The playing of an entrance is unprotected: no test draws a page, checks that a caller uses the right preset, or checks the spring's feel. Changing `STAGGER_CAP` or a distance is caught; changing which element gets an entrance is not.
 
 ## Gotchas
 

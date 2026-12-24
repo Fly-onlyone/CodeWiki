@@ -87,16 +87,20 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The inline tests need no window. They check the arithmetic of zoom and the theme's sizes, and hold these promises:
+The tests inside `crates/codelore-app/src/zoom.rs` need no window. They check the arithmetic of zoom and the theme's sizes:
 
 - `LEVELS` rise in order and contain the default.
 - `step` moves one level and the ends hold. A value between two levels steps to its neighbours.
 - Every level survives being stored and read back by `parse`, and nothing else is accepted.
 - One wheel notch is one step. Parts of a notch add up until the wheel turns back or rests, and a precise scroll counts by distance.
-- `px` scales by the factor and `unscaled` does not. A size measured back is in design units at every level, so measuring and drawing agree.
+- `px` scales by the factor and `unscaled` does not, also after a panic. A size measured back is in design units at every level.
 - The theme scales from its base and rebases when something else changed it.
 
-What they leave unprotected: the parts that need GPUI. No test calls `set`, `init`, `step_by` or `reset` on a real app, so the saved level, the title bar chip and its timer, and `refresh_windows` are checked only by running the app. The per-frame `sync_theme` and the `FixedRem` layout of the title bar have no test, and neither has the rule that `init` runs after the theme's `init`.
+`crates/codelore-app/src/app/tests.rs` holds that the least size and first bounds of the window do not change with zoom, and that the zoom key bindings parse.
+
+`crates/codelore-app/src/settings_pages/tests/mod.rs` holds that the Appearance page offers every level, with only the current one chosen and 100% marked as the default. The Keyboard page lists the zoom keys and Ctrl+wheel.
+
+Unprotected: the parts that need GPUI. No test calls `set`, `init`, `step_by` or `reset` on a real app, so the saved level, the title bar chip and its timer, and `refresh_windows` are checked only by running the app. The per-frame `sync_theme` and the `FixedRem` layout of the title bar have no test, and neither has the rule that `init` runs after the theme's `init`.
 
 ## Gotchas
 

@@ -40,6 +40,12 @@ If `add_fonts` fails, `register` prints a line starting with `codelore:` to stan
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The test file listed for this module, that of the app's view, checks nothing about fonts. A test of the theme registry ([[Themes Module]]) holds one promise: every bundled theme names exactly `UI_FAMILY` and `MONO_FAMILY`.
+
+No test calls `register`. A font file that fails to load, or a family name that the embedded files do not carry, would go unnoticed by the tests.
+
 ## Gotchas
 
 - `UI_FAMILY` and `MONO_FAMILY` must match the family names the themes use, letter for letter. A test compares them.

@@ -68,19 +68,21 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/markdown.rs`. They feed whole notes in and compare the text that comes out. The diagram callback is a stand-in, so no diagram is drawn. Some parse the output with the same Markdown parser and options as the text view, to see which fences it would take for the app's.
+The tests that check this module are unit tests inside `crates/codelore-app/src/markdown.rs`. They feed whole notes in and compare the output. The diagram callback is a stand-in, so no diagram is drawn. Some parse the output with a Markdown parser set up like the text view's, to see which fences it would take for the app's.
 
 They hold these promises:
 
-- Frontmatter is cut off and its tags become a row of inline code right under the title.
-- Wikilinks in prose become note links with an encoded target. An alias gives the label, a trailing slash on the label is trimmed, and a wikilink inside inline code or a Mermaid block stays as written.
-- A bare link to an overview or to the wiki map is labelled "Overview" or "Wiki map", also with a folder before it or a `#` after it, while the target stays the file. An alias wins, and a name that only ends in `_index` after a `#` is not renamed.
-- A Mermaid block is replaced by an app fence when the callback says so, by the drawing line while it is being drawn, and kept as code otherwise.
-- A picture fence appears directly under the heading of its section. No picture means no fence. A heading inside a code block is skipped, and a heading met twice gets one fence.
-- A note cannot write the app's fences: many spellings of them are read as plain code, and a page's parser does not read the text of another page.
-- `encode` followed by `decode` returns the name, also for accents and `%`.
+- Frontmatter is cut off and its tags become a row of inline code under the title.
+- Wikilinks in prose become note links with an encoded target. An alias gives the label and a trailing slash is trimmed. A wikilink inside inline code or a Mermaid block stays as written.
+- A bare link to an overview or the wiki map is labelled "Overview" or "Wiki map", while the target stays the file.
+- A Mermaid block becomes an app fence, the drawing line, or stays code, as the callback says.
+- A picture fence appears under the heading of its section. A heading in a code block is skipped, and a heading met twice gets one fence.
+- A note cannot write the app's fences, and a page's parser does not read the fences of another page.
+- `encode` followed by `decode` returns the name, also with accents and `%`.
 
-Unprotected: a byte order mark at the start, an unclosed Mermaid block, and a bad `%` escape in `decode`. The tests use the test-only `prepare_note`, while the app calls `prepare_note_with`. How the viewer shows the output is not covered.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about note text.
+
+Unprotected: a byte order mark at the start, an unclosed Mermaid block, and a bad `%` escape in `decode`. How the viewer shows the output is not tested.
 
 ## Gotchas
 

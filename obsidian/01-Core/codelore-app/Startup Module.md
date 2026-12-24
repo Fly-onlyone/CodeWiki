@@ -77,15 +77,17 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests run the choice of the folder and the handling of the lists on real scratch folders under the system temp folder, which each test removes. They hold:
+The unit tests inside `crates/codelore-app/src/startup.rs` run the choice of the folder and the handling of the lists on real scratch folders under the system temp folder, which each test removes. They hold:
 
-- What looks like a repository: a `.git` folder, a `.git` file as in a worktree or submodule, or a CodeLore vault with its manifest folder. A vault made by CodeWiki, which keeps its old `.codewiki` meta folder, counts too. A plain folder, or an `obsidian` folder alone, does not.
-- The order of the choice: an argument is used as given, even if it does not exist, and an empty argument counts as none. The working folder counts only if it is a repository. The last repository counts only while its folder exists. With nothing, no folder is chosen.
+- What looks like a repository: a `.git` folder, a `.git` file as in a worktree or submodule, or a vault with its manifest folder, also the old `.codewiki` one. A plain folder, or an `obsidian` folder alone, does not.
+- The order of the choice: an argument is used as given, even if it does not exist, and an empty one counts as none. The working folder counts only if it is a repository. The last repository counts only while its folder exists. With nothing, no folder is chosen.
 - Arguments: flags may stand anywhere, `--tray` alone is valid, an unknown flag and the old `--illustration` flag are never a folder or a view, and an empty folder leaves the view.
 - A second launch names its folder in full: a relative path is read from that launch's working folder, and with no argument only a repository working folder counts.
-- The recent list: opening moves a folder to the front once, adds a new one, and keeps the list at its cap; unregistered folders are dropped in order; and the text form is one folder per line, tolerant of blank lines and Windows line ends.
+- The recent list: opening moves a folder to the front once and keeps the list at its cap; unregistered folders are dropped in order; and the text form is one folder per line.
 
-Not protected: the reading and writing of the settings through `remember`, `recent`, `keep_recent` and `open_last`, which use the real preference files. The `OnceLock` of `launch` and the real process arguments are not tested. Nothing checks that the app uses these rules in the right place at start.
+The app tests in `crates/codelore-app/src/app/tests.rs` check how the app uses such a recent list, with lists of their own: the Open Recent menu shows only registered projects, newest first, without the open one, and no more rows than the tray. They do not call this module.
+
+Unprotected: the reading and writing of the settings through `remember`, `recent`, `keep_recent` and `open_last`, the `OnceLock` of `launch`, and the real process arguments. Nothing checks that the app uses these rules in the right place at start.
 
 ## Gotchas
 

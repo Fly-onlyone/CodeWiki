@@ -75,11 +75,19 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests check that CodeWiki's shortcut becomes CodeLore's in the same folder, with the same arguments, and that a shortcut which starts another copy is not touched. The Apps entry gets CodeLore's name, icon and publisher once and not again, and an entry with no install location, or one for another folder, is left as it is.
+The tests that check this module are inside `crates/codelore-app/src/legacy_entries.rs`. They use a registry key of their own and temporary folders, never Windows' own places.
 
-One test builds every old entry in a test registry key and a temporary Start Menu folder, runs the move twice, and checks that the first run moved all four and the second did nothing. The old identity is removed only when its icon is directly in CodeWiki's data folder, whatever the letter case; another folder, a sub folder or no icon keeps it. The move waits until `codelore-app.exe` exists in the installation, and a run with nothing to move creates no keys.
+They hold these promises:
 
-The tests leave unprotected the real Windows keys, the shell call that writes shortcuts under a failure, and the rule that a failed step keeps the old entry for the next start.
+- CodeWiki's shortcut becomes CodeLore's in the same folder, with the same arguments. A shortcut that names no folder gets the installation's. One that starts another copy is not touched.
+- The Apps entry gets CodeLore's name, icon and publisher once and not again. An entry with no install location, or one for another folder, is left as it is.
+- With every old entry in place, one run moves all four and a second does nothing.
+- The old identity is removed only when its icon is directly in CodeWiki's data folder, whatever the letter case. Another folder, a sub folder or no icon keeps it.
+- The move waits until `codelore-app.exe` is in the installation. A run with nothing to move does not create the Apps key.
+
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about it.
+
+Unprotected: Windows' real keys, `migrate_installed` itself, and the rule that a failed step keeps the old entry for the next start. No test makes a registry write or a shortcut write fail.
 
 ## Gotchas
 

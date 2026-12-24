@@ -66,13 +66,15 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The inline tests check three pure rules, with no network and no settings file:
+The tests inside `crates/codelore-app/src/update.rs` check three pure rules, with no network and no settings file:
 
 - `due_after` is true when no check ever ran, when a full day has passed, and when the stored time lies in the future (the clock was set back). It is false one second short of a day.
-- `State::describe` gives the Version row text for each state: the plain version when idle, a latest-version line when up to date, the new version when one is available, the reason when the check failed, and a development-build line when not installed.
-- `State::can_check` refuses a new check while one runs, while an update installs, and after one installed, and allows it when idle or when a release is waiting.
+- `State::describe` gives the Version row text for each state they try: the plain version when idle, a latest-version line when up to date, the new version when one is available, the reason when the check failed, and a development-build line when not installed.
+- `State::can_check` refuses a new check while one runs, while an update installs, after one installed, and when not installed. It allows one when idle or when a release is waiting.
 
-What they leave unprotected: `check` and `due`, which need GitHub and the settings folder. No test proves that the time is saved only when GitHub answered, that an unreadable stored time counts as never checked, or that `auto_check` treats only the value off as off. The hourly look and the start-up check live in the app, outside this file.
+`crates/codelore-app/src/settings_pages/tests/mod.rs` holds what the Updates settings page offers for a state. Up to date, it offers a check. With a release available, it offers the install and no check. While a check runs, it offers neither. A development build offers no check and no daily switch. The daily check switch shows on or off and offers the opposite.
+
+Unprotected: `check` and `due`, which need GitHub and the settings folder. No test proves that the time is saved only when GitHub answered, that an unreadable stored time counts as never checked, or that `auto_check` treats only the value off as off. The hourly look and the start-up check live in the app, outside this file.
 
 ## Gotchas
 

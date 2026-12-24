@@ -88,18 +88,20 @@ cargo test -p codelore-app doc_view::tests::
 
 ## What the tests protect
 
-Most of the inline tests read the bundled theme JSON files and measure them. They hold these promises:
+Most tests inside `crates/codelore-app/src/themes.rs` read the bundled theme JSON files and measure them. They hold these promises:
 
 - The bundled set is exactly the themes on the menu, with the right dark and light split, and both defaults are bundled names.
 - Each reference family is one dark theme and one light theme named "<family> Light", so `resolve` can tell the mode of a missing theme from its name.
-- No two bundled themes of one mode have main colors closer than `MAIN_APART`. Each theme's secondary and tertiary hues stand apart from the primary and from the status colors.
-- Every bundled theme names the bundled fonts and uses only color keys the theme schema knows, so a misspelt key cannot silently never apply.
+- No two bundled themes of one mode have main colors closer than `MAIN_APART`. Each theme's secondary and tertiary hues stand apart from the primary and, except for Rosé Pine, from the status colors.
+- Every bundled theme names the bundled fonts and uses only color keys the theme schema knows.
 - Colors that carry text pass WCAG AA on the reading pane, its cards and its tinted page. Icon hues pass 3:1 on the page, the sidebar and every other theme's menu.
-- The selected row, a hovered link and a switched-on icon stay readable in every bundled theme.
-- Text under the wash of a search match stays readable, in a sidebar row, a note, a quote and for links. The other matches' wash differs from what is under it, and the current match's wash (`current_find_wash`) lies far enough from theirs to be told apart at a glance.
+- The selected row, a hovered link and a switched-on icon stay readable.
+- Text under the wash of a search match stays readable. The match's wash differs from what is under it, and the current match can be told from the others.
 - `catalog` puts dark before light and bundled before user themes. `resolve` keeps a saved theme that exists and falls back to the default of its mode. `swatches` falls back to the primary color for a missing link or sidebar color.
 
-Unprotected: everything that needs a running app. No test calls `init`, `apply`, `select`, `lend`, `brand` or `glyph_tint`, so user theme files, the baseline reset, the win32 mode call and the saved choice are unchecked. The contrast tests read bundled files only.
+The index also lists `crates/codelore-app/src/app/tests.rs` and `crates/codelore-app/src/doc_view/tests.rs`, but neither checks anything about themes.
+
+Unprotected: everything that needs a running app. No test calls `init`, `apply`, `select`, `lend`, `brand` or `glyph_tint`, so user theme files, the baseline reset, the Windows menu mode call and the saved choice are unchecked. The contrast tests read bundled files only.
 
 ## Gotchas
 

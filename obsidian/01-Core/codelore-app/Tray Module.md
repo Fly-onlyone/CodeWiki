@@ -66,7 +66,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The inline tests cover the plain functions only: they build a `Snapshot` and check the rows, labels and click rules without Windows. They hold these promises:
+The tests inside `crates/codelore-app/src/tray.rs` cover the plain functions only: they build a `Snapshot` and check the rows, labels and click rules without Windows. They hold these promises:
 
 - The menu opens with the repository, the state and the MCP words, then the version row and a separator. With no repository it says so. Quit is the last row.
 - With no newer release the version row names the app and version and is greyed. A newer release takes its place and is enabled.
@@ -77,6 +77,8 @@ The inline tests cover the plain functions only: they build a `Snapshot` and che
 - `menu_text` doubles an ampersand.
 - Only a left button released, or a left double click, asks for the window.
 - Any button pressed on the icon, left or right, touches the app; a release does not.
+
+`crates/codelore-app/src/app/tests.rs` holds the toolbar's Open recent menu to the tray's rules: the same label, the same cap of `RECENT_ROWS`, newest first, without the open project and without folders that are no longer registered.
 
 Unprotected: the real icon and menu. No test calls `Tray::new` or `Tray::refresh`, so the diffing of rows, the tooltip update, the icon resource, the handlers (including that `on_touch` runs before the menu) and the `keep_open` call are checked only by running the app. `tooltip` has no direct test here.
 

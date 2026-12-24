@@ -63,18 +63,18 @@ cargo test -p codelore-app live::tests::home::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/find.rs`, over short strings. No window is involved.
+Unit tests inside `crates/codelore-app/src/find.rs`, over short strings, hold these promises:
 
-They hold these promises:
-
-- `matches` ignores case, returns hits first to last without overlap, and finds nothing for an empty query or an empty text.
+- `matches` ignores case, returns hits first to last without overlap, and finds nothing for an empty query or text.
 - Every range indexes the original text on character boundaries, also when lower-casing changes a text's length (`İ`, Greek, accented and Chinese letters). A one-letter query takes the whole `İ`.
-- `word_start` accepts a hit at the start of a path or after a word break, rejects one in the middle of a word, and lets a query with a separator match anywhere.
-- `Finder` steps through its matches and wraps around in both directions. The counter reads `n/total`, `No results` for a real search with no hit, and nothing for an empty query.
-- `search_again` keeps the match number when the text is rebuilt, falls back to the last match when there are fewer, and reports true only when matches appear where there were none, so the app scrolls to the first one.
-- `wait` makes the counter quiet until the text arrives. `search` starts at the first match and `clear` resets all.
+- `word_start` accepts a hit after a word break, rejects one in the middle of a word, and lets a query with a separator match anywhere.
+- `Finder` steps through its matches and wraps around both ways. The counter reads `n/total`, `No results` for a search with no hit, and nothing for an empty query.
+- `search_again` keeps the match number when text is rebuilt, falls back to the last match when there are fewer, and returns true only when matches appear where there were none.
+- `wait` makes the counter quiet until the text arrives.
 
-What they leave unprotected: the app side. Nothing checks `mark_finds`, the find card, the reveal inset below the card, or that the text searched is the rendered text of the view. Case mappings that lower-case to a different length are tried only for a few characters. The word breaks are checked for some of the six characters, not all.
+`crates/codelore-app/src/live/tests/home.rs` holds the matching as Home's project search uses it: case is ignored, name hits come before folder hits, a folder matches only where a folder name or word starts (so `al` does not match `AppData\Local`), a space, `-`, `_` or `.` starts a word, a query with a separator matches anywhere, and a blank query finds nothing.
+
+Unprotected: the app side. Nothing checks `mark_finds`, the find card, the reveal inset below the card, or that the searched text is the rendered text of the view.
 
 ## Gotchas
 

@@ -58,6 +58,16 @@ Two small helpers carry the rest: `field` gives a string under a key or an empty
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests hold the words an agent acts on. A brief shows the `base` value, the agent's own sections, the files to read and the limits, and it warns when a sync is needed or the owner edited the note. Each answer to a submission names the next step: fix the faults, sync, get the brief again, or nothing more.
+
+A sync report counts what waits for an agent and keeps notes edited by hand apart from that queue. Notes that lack only their tests section are counted and worded apart. A report from an older backend, with fields missing, still reads well. Claimed notes are announced as kept, and a queue that other agents hold is not called empty of fitting notes.
+
+A cut note names what was left out, and a note about gone code says so first. The contract and impacted-test lines are checked too. The texts for opening and closing a project are checked through the project tools.
+
+Unprotected: the limits on long lists (matched calls, tests per file), most reasons a note is kept after its code went (only the history one is checked), and an unknown outcome.
+
 ## Gotchas
 
 - Agents act on exact phrases here, for example the STOP line, or Call get_note_brief again. Reword with care.

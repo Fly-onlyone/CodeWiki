@@ -86,18 +86,21 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests inline in this file build pages from JSON and plain structs, then read back the page's words, headings, tables and actions. No window or backend is needed.
+The tests are in `crates/codelore-app/src/live/tests/mod.rs` and `crates/codelore-app/src/live/tests/home.rs`. They build pages from JSON and plain structs, then read back the words, headings, tables and actions. No window or backend is needed.
 
-What they hold in place:
+They hold these promises:
 
-- Home lists projects newest first, then the rest by name, and every row carries its remove button. The agent-access button follows the `Kept` state: keep out, let in, or a link to Settings when a parent or inner folder decides.
-- `kept_by` tells an exact entry from a parent and from a folder inside, and a parent entry wins in either file order.
-- `home_matches` puts name hits before folder hits, ignores case, matches a folder only where a word starts, has no cap, and gives nothing for a blank query. The highlight is clamped to the last row and shows only while filtering. Missing folders are hidden while filtering.
-- Search hits open notes by their whole vault path, and an unknown hit kind is skipped. `plain_snippet` is checked on frontmatter, links, tables and cut-off text.
-- Proposal, retire, sync, waiting and offline pages show the texts, counts and actions the app relies on, including the tests-section count.
-- A thin JSON answer drops empty sections instead of failing.
+- File, symbol, search and hotspot pages show what the backend sent, link to it, and drop empty sections.
+- Search hits open notes by their whole vault path, and an unknown kind of hit is skipped. `plain_snippet` is checked on frontmatter, links, tables and cut-off text.
+- Proposal and retire pages say who proposed, who held it, and what approving does.
+- The sync and waiting pages count notes behind, never explained and without their tests section, and keep the backend's order.
+- The offline page offers to try again, to open the logs and, for a saved backend, to use the local one.
+- Home lists recent projects first and the rest by name, each with a remove button. The agent button follows the `Kept` state, and `kept_by` lets a parent entry win.
+- `home_matches` puts name hits before folder hits, matches a folder only where a word starts, has no cap and gives nothing for a blank query.
 
-What they leave unprotected: how the pages look when drawn, the app code that calls these functions, the highlight keys, and `kept_by` against a real file system with links.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about these pages.
+
+Unprotected: how the pages look when drawn, the app code that calls these functions, and `kept_by` against real links in a file system.
 
 ## Gotchas
 

@@ -61,14 +61,16 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests hold every pure rule of the outline in place, with plain numbers and no window.
+The unit tests inside `crates/codelore-app/src/outline.rs` hold the pure rules of the outline in place, with plain numbers and no window.
 
 - Which entry is lit: none before the first heading, a heading exactly on the line has begun its section, the last heading past the line wins, and with no headings nothing is lit. At the very bottom the last entry lights, and just short of the bottom it does not. A note that fits its view is lit by the line alone.
 - The line is a quarter of the view and never less than `SPY_LINE`, so with a deeper line a heading lights its entry before it reaches the top.
 - Where a click scrolls to: the heading's top, or the end of the body when the note ends first, never below zero, and not at all for a note that fits.
 - The glide's arithmetic runs from the start to the target, in both directions.
-- A scroll counts as the user's only when the place differs from the one the glide wrote by more than the half-pixel tolerance, or is in another block.
+- A scroll counts as the user's only when the block differs, or the offset differs by more than half a pixel.
 - The outline is the `##` headings of the note as the body draws it: link text shows as its label, inline marks are dropped, and headings inside a code block or a quote are not entries. The block number of each entry is pinned.
+
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about the outline.
 
 Not protected: `Jump` itself, the frame loop in `AppView`, the reduced motion path, the reuse of the last answer while blocks are not laid out, how the app measures the view's height for `line`, and the dropping of a jump when the page changes.
 

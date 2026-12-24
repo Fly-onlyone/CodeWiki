@@ -63,14 +63,16 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests hold the matching rules and the promises of the fixed command list.
+The unit tests inside `crates/codelore-app/src/palette.rs` hold the matching rules and the promises of the fixed command list.
 
-- Matching: a match at the start of the label beats a match at the start of a word, which beats a match inside a word, and case does not matter. Every word of the query must occur. A non-empty query always ends with the search entry, even when nothing else matches, and that entry takes one slot of the limit. An empty or blank query returns the first entries in order with no search entry.
-- The fixed list: labels are unique. Each settings category has its own entry, and typing its name puts that entry first. Several commands are found by typing a word of their label first: logs, waiting notes, the sidebar commands, find in note, and the three zoom commands.
-- `agents_entry` offers the keep out and let in commands for an open or own folder, and nothing when a parent folder covers the project or the project holds an entry.
-- The palette lists only whole rows: the frame as drawn, with its bottom margin, ends inside the window at 600 high, a very low window still gets one row, and a tall one is held to the cap. A query that fills every row still ends with the search entry.
+- Matching: a match at the start of the label beats a match at the start of a word, which beats a match inside a word, and case does not matter. Every word of the query must occur. A non-empty query always ends with the search entry, even when nothing else matches, and that entry takes one slot of the limit. A blank query returns the first entries in order with no search entry.
+- The fixed list: labels are unique. Each settings category has its own entry. Several commands are found first by typing a word of their label: logs, waiting notes, the folder commands, filter notes, find in note and the three zoom commands.
+- `agents_entry` offers to keep agents out of an open project or to let them into an excluded one, and nothing when a parent folder covers the project or the project holds an entry.
+- The palette lists only whole rows: the frame ends inside the window at 600 high, a very low window still gets one row, and a tall one is held to the cap.
 
-Not protected: the list that the app builds around `actions` (notes, themes, repositories, the state-bound commands such as reconnect and update), `run_command`, and the icons. Ties in the ranking are not checked.
+The app tests in `crates/codelore-app/src/app/tests.rs` add one link to this module: a start argument such as `hotspots:` or `health:` maps to the matching `Command`, and an unknown view name maps to none.
+
+Unprotected: the list that the app builds around `actions` (notes, themes, repositories, the state-bound commands such as reconnect and update), `run_command`, and the icons. Ties in the ranking are not checked.
 
 ## Gotchas
 

@@ -60,14 +60,16 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests hold the log lines as an interface that the VM test rig matches by exact text, and the privacy promise of those lines.
+The unit tests inside `crates/codelore-app/src/ready.rs` hold the log lines as an interface that the VM test rig matches by exact text, and the privacy promise of those lines.
 
 - Which pages are announced and when: a message never is; Home needs a backend answer and, with a repository open, its list of notes; Waiting and Settings need their data; Graph, notes and agent notes are announced at once, and a note is named by its file name without `.md`, for both slash styles.
-- The exact text of each `page drawn` line, with and without the `asked` part, and of the two `page filled` lines. A changed word fails a test here before it fails a guest run.
+- The exact text of the `page drawn` lines, with and without the `asked` part, and of the two `page filled` lines. A changed word fails a test here before it fails a guest run.
 - `label` repeats a launch argument as given, but keeps only the word `palette:` or `file:` and drops the query or the path, and maps an empty argument to `default`.
 - Each of the five holds keeps the page from being announced, and with no hold nothing does.
 
-Not protected: that `AppView` calls `kind`, `drawn` and `filled` at the right moments, that the lines go to the log under the `page` target, and that telemetry leaves that target out of error reports. Whether the Notice and Generated kinds are announced for the right pages is only checked for the line text, not through `kind`. A page that is drawn but not announced shows up only as a timeout in a rig run.
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about these lines.
+
+Unprotected: that `AppView` calls `kind`, `drawn` and `filled` at the right moments, that the lines go to the log under the `page` target, and that telemetry leaves that target out of error reports. The Notice, Review and Generated kinds are checked only for their line text, not through `kind`. A page that is drawn but not announced shows up only as a timeout in a rig run.
 
 ## Gotchas
 

@@ -41,6 +41,12 @@ cargo test -p codelore-app app::tests::
 cargo test -p codelore-app doc_view::tests::
 ```
 
+## What the tests protect
+
+The test files of the app's view and of the page builder, which are listed for this module, check nothing about these constants. Tests inside other modules read them. Those of the theme registry ([[Themes Module]]) check that the bundled themes are the twelve on the menu, that no two of one mode share a main color, and that they use only known color keys. Tests of [[Standard Module]] check that the bundled themes are left as they are.
+
+No test checks the order of the menu names as such, so a theme listed in the wrong dark or light half would only show where a test relies on that split.
+
 ## Gotchas
 
 - `BUNDLED_NAMES` is a hand-kept list. Its length (12) is part of its type. Adding or renaming a theme in a file means changing the list too, and a test in `themes` checks that the bundled themes are the twelve on the menu.

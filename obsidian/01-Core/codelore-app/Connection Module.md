@@ -70,7 +70,7 @@ cargo test -p codelore-app doc_view::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/connection.rs`. They pass `Instant` values by hand, so they never wait.
+The tests that check this module are unit tests inside `crates/codelore-app/src/connection.rs`. They pass `Instant` values by hand, so they never wait.
 
 They hold these promises:
 
@@ -78,13 +78,13 @@ They hold these promises:
 - `embed_step` retries only when all conditions hold, and a hidden window waits instead of asking. `embed_came_up` is true only for a change from not reachable to reachable for the same provider.
 - The backend counts as lost after two silent polls in a row. An answer or a poll not made resets the count, and a loss already open starts no second one.
 - A lost local backend gets one `Full` attempt at once and then only `ProbeOnly` ones. A lost remote backend never gets a `Full` one.
-- A busy backend is not lost: its polls back off and no attempt is made. An answer to any request ends the busy state but never a loss. After the hang limit a local one is replaced once, then only looked for. A busy remote one is never replaced.
+- A busy backend is not lost: its polls back off and no attempt is made. An answer to any request ends the busy state but never a loss. After the hang limit a local one is replaced once, then only looked for. A busy remote one is never replaced. A busy one whose polls then go silent is started again.
 - Only one attempt runs at a time.
 - `restart` and `retry_now` drop the results of earlier attempts, and the waits start again.
 - `lose` marks a backend as lost without a poll.
 - An answered poll during a loss makes the next attempt due now.
 
-Unprotected: the app code that runs the attempts and calls these functions. A wrong call order there passes every test here.
+The files `crates/codelore-app/src/app/tests.rs` and `crates/codelore-app/src/doc_view/tests.rs` are listed as reaching this code, but they assert nothing about the retry rules. The app code that runs the attempts is unprotected: a wrong call order there passes every test here.
 
 ## Gotchas
 

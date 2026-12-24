@@ -39,12 +39,17 @@ Declared as `pub struct Project<'a>`.
 cargo test -p codelore-app live::tests::home::
 ```
 
+## What the tests protect
+
+The Home tests build `Project` values by hand and check what Home makes of them. Its name, folder, `Kept` state, worktree count and main project name show on the row as expected. The search matches its name or folder, also for a project never opened and for an open worktree. Its id is what the open and remove actions carry.
+
+The tests do not build projects from registered repositories. So the rules of `listed` (leaving linked worktrees out, counting them, naming the main project) have no check in that file.
+
 ## Gotchas
 
 - The struct borrows its text and is `Copy`, so it lives only as long as the lists it was built from. Build it at the moment of drawing.
 - The same `listed` result must be used for the list, the search and the keys, or the highlighted row would not match the row a key opens.
 - A linked worktree has no row of its own, except while it is the open repository.
-- No test file reaches this code through the index.
 
 ## See also
 

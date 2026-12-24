@@ -70,9 +70,11 @@ Several tests in `crates/codelore-app/src/review/tests.rs` exercise `Selection` 
 - Shift click selects the rows from the anchor to the clicked row in queue order. A second range from the same anchor replaces the first, and with no anchor a range is the row alone. Shift wins over Ctrl in `Click::with_keys`.
 - The header checkbox shows none, some or all, `toggle_all` flips between all and none, `clear` empties the set, and an empty queue shows unchecked.
 - `retain` drops ids that no longer wait, and drops the anchor with its row, so the next range starts afresh.
-- `in_order` hands back ids in queue order whatever order they were selected in, which the decision buttons rely on.
+- `in_order` hands back ids in queue order. Through `targets`, the tests also hold that the buttons act on the selection in that order, and never on ids that no longer wait.
 
-Not protected: that `AppView` passes the current queue order into each call, that `retain` is called after every refresh (the Gotchas rely on it), and how the checkboxes look. The tests also do not check that `select_all` leaves the anchor alone.
+The tests in `crates/codelore-app/src/live/tests/mod.rs` and `crates/codelore-app/src/app/tests.rs` check nothing about the selection.
+
+Unprotected: that `AppView` passes the current queue order into each call, that `retain` is called after every refresh (the Gotchas rely on it), and how the checkboxes look. The tests also do not check that `select_all` leaves the anchor alone.
 
 ## Gotchas
 

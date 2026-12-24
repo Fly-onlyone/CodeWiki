@@ -38,6 +38,12 @@ The part of the app view that handles the two search fields: the one in the titl
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file reaches this module in the dependency graph, but none of its checks is about searching. The one check about the search field there is about its placeholder, which another module sets.
+
+So these could break without this file noticing: waiting for typing to pause, dropping a late answer, the quiet handling of a failed lookup, the minimum width of the suggestion list, giving the list only the rows that fit, the keys on Home's search, opening the highlighted project, and the page of a full search.
+
 ## Gotchas
 
 - The minimum width exists because in a narrow window the suggestions were as narrow as the field. Whole titles were cut short and two rows that began with the same words, such as "CI Workflow", looked alike.
@@ -46,7 +52,6 @@ cargo test -p codelore-app app::tests::
 - Home's keys only act while the field holds text: Up and Down need text, and Escape needs a non-empty field, so with an empty field they are left to other handlers.
 - The highlight index is kept in range with `min` on the number of matches, so a shrinking list never points past its end.
 - The suggestion lookup logs a failure without the query, so what a user typed never reaches the log.
-- No test file reaches this module, so the width rule has no check.
 
 ## See also
 

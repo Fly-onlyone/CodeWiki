@@ -50,7 +50,7 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/motion.rs`. They cover every function of `MotionPref` and need no window.
+The unit tests inside `crates/codelore-app/src/motion.rs` cover `key`, `parse`, `label` and `reduces`, and need no window.
 
 They hold these promises:
 
@@ -59,7 +59,9 @@ They hold these promises:
 - The default is `System`, which gives Windows's answer back. `Reduced` always holds animations still and `Full` never does, whatever Windows says.
 - No two choices share a key or a label, so the stored text and the menus stay unambiguous.
 
-What they leave unprotected: the exact words. A test checks that keys and labels differ, not what they say, so renaming a key passes while it silently turns a value that users saved earlier into the default. That a new value is listed in `ALL` is not checked either. The tests do not show that the settings page or the palette offers the choices, nor that [[Motion Module]] applies them.
+The settings page tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` add the user's view: the Appearance page offers every value in `ALL`, shows the labels "follow Windows", "reduced" and "full", and each option sends the action for its value.
+
+Unprotected: the exact keys. A test checks that they differ and survive a round trip, not what they say. Renaming a key passes, while it silently turns a value that users saved earlier into the default. A new value left out of `ALL` is not caught either. No test shows that the command palette offers the choices, or that [[Motion Module]] applies them.
 
 ## Gotchas
 

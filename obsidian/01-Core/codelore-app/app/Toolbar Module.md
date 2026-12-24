@@ -44,6 +44,12 @@ Buttons that open a menu are wrapped in an anchor that records their bounds, so 
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file holds the two sizing rules. `toolbar_fit` gives up labels before buttons can run past the edge: full labels in a wide toolbar, icons in a window about 1000 px wide or at 125% zoom, and no Graph or Hotspots when narrower still. While a note is edited, or while the Update button shows, the toolbar needs more room before it shows labels. `search_hint` gives the whole hint, the short one or none as the field narrows, so it is never cut.
+
+The drawing of the bar has no check here. Which buttons each page and each fit shows, when they are disabled, the tooltips, the menu anchors, and `fit_search_hint` passing the hint to the field could break unnoticed. The widths in `toolbar_fit` are fixed numbers: a test cannot tell that a new or longer button no longer fits inside them.
+
 ## Gotchas
 
 - The width comes from the previous frame, because the toolbar's content does not change its own width. The first frame assumes Full.
@@ -51,7 +57,6 @@ cargo test -p codelore-app app::tests::
 - Labelled buttons once ran past the right edge at about 1000 px or 125% zoom, so Sync, Review and To explain could not be reached. Editing with Save and Close editor labelled also squeezed the search field to its magnifier. Do not add a button or a label without raising the limits.
 - A menu button shows no tooltip while its menu is open, or the tooltip would lie over the first row.
 - The search field is never narrower than its magnifier.
-- No test file reaches this code through the index, although tests of `toolbar_fit` and `search_hint` sit in the app's own test file.
 
 ## See also
 

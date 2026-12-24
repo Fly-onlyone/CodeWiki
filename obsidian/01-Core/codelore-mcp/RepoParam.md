@@ -38,6 +38,12 @@ cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The tests pass `RepoParam` to tools such as the overview and opening a project. They promise that no value means the folder the agent runs in, and that a path, an id or a name of a listed project finds it. A kept repository is refused. When the owner turned opening off, an unlisted folder is not added.
+
+The struct is always built in code. No test reads it from the agent's JSON or checks its schema.
+
 ## Gotchas
 
 - The value may be a path, an id or a name; the bridge decides which, and may refuse it when the owner keeps that folder from agents.

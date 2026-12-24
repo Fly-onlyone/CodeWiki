@@ -49,7 +49,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The inline tests call `plan`, `offered` and `step` with plain numbers, so they hold the promises of the tab menu and the tab keys without a window.
+The tests inside `crates/codelore-app/src/tab_ops.rs` call `plan`, `offered` and `step` with plain numbers, so they hold the promises of the tab menu and the tab keys without a window.
 
 - Closing a tab before the active one leaves the active tab shown, and `keep` holds old indexes in their old order.
 - Closing the active tab with `One` shows the tab that took its place, or the last one, and sets `active_closed`.
@@ -60,7 +60,9 @@ The inline tests call `plan`, `offered` and `step` with plain numbers, so they h
 - `step` wraps round in both directions, stays on the one tab when there is one, and returns the first index when there are none.
 - An index outside the tab count, or a count of zero, closes nothing.
 
-What they leave unprotected: the labels from `Close::label`, and the callers `context_items`, `close_tabs`, `next_tab` and `prev_tab`, which turn results into real tab changes and bind the keys. A caller that ignores `active_closed`, reads `active` as an old index, or binds Ctrl+Shift+Tab to the wrong direction would break without any test here noticing.
+The index also lists `crates/codelore-app/src/app/tests.rs`, but that file makes no check of closing or stepping through tabs.
+
+Unprotected: the labels from `Close::label`, and the callers `context_items`, `close_tabs`, `next_tab` and `prev_tab`, which turn results into real tab changes. A caller that ignores `active_closed` or reads `active` as an old index would break without any test noticing. The same holds for a key binding that steps in the wrong direction.
 
 ## Gotchas
 

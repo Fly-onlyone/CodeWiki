@@ -60,6 +60,21 @@ Missing projects get their own "Folder not found" section, with a Remove button,
 cargo test -p codelore-app live::tests::home::
 ```
 
+## What the tests protect
+
+The tests build Home from made-up projects and read the page it returns.
+
+- Recent projects come first in their order, the rest by name. A recent folder that is no longer registered is left out.
+- A search matches a name, or a folder where a word starts. Name hits come first, and there is no limit on the hits.
+- The highlight shows only while filtering, and never goes past the last row. A search with no hit says so.
+- The open project and worktrees are marked.
+- Each state of `Kept` gets its own words, shield and button. A folder kept from above or holding a kept folder offers only the way to Settings.
+- Every row can be removed from the list. Missing folders have their own section, hidden while filtering.
+- The update and Sync offers appear only when they apply.
+- `kept_by` ignores case, lets a parent entry win over the folder's own, and does not treat a name that only begins the same as a match.
+
+The tests do not cover a relative folder, a folder reached through a link, or the drawing of the page and its keys.
+
 ## Gotchas
 
 - A parent entry wins over the folder's own entry: removing the own entry would still leave the folder kept. In that case the button sends the user to Settings.
@@ -67,7 +82,6 @@ cargo test -p codelore-app live::tests::home::
 - `kept_by` reads the file system and follows links, so the app calls it when Home's data is refreshed, never while a page is built.
 - Home shows the search field only if some project is listed. The app asks the same question before it focuses the field, since an undrawn field would take the keys from everything.
 - A missing folder stays on the list until the user removes it. A drive may only be unplugged.
-- No test file reaches this code through the index, although tests of Home sit in the live module's own tests.
 
 ## See also
 

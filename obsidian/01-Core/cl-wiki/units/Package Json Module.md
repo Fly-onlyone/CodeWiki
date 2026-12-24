@@ -36,12 +36,17 @@ A JavaScript or TypeScript package describes itself in a `package.json`. This mo
 cargo test -p cl-wiki --lib units::tests::
 ```
 
+## What the tests protect
+
+One test reads a whole `package.json` through `parse_package_json`. It holds that the name is kept, that entry paths come in the order `main`, then `bin`, then the file of the `start` script, and that the script names are listed. A word of `start` that is no JavaScript file, such as `node`, is not an entry, and the `test` script gives none. Text that is not JSON gives an empty name instead of an error.
+
+Not checked: a `bin` written as a single string, the description, trimming of values, and the dropping of empty entries.
+
 ## Gotchas
 
 - A broken `package.json` gives an empty result, silently. The unit then has no name or entries from it.
 - Entries are paths as written, not resolved. Resolving them is the job of the JavaScript build reader.
 - Only the `start` script is searched for entry files; `dev` or `serve` scripts are ignored.
-- No test reaches this file within three steps.
 
 ## See also
 

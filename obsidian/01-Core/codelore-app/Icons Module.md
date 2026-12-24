@@ -62,19 +62,19 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/icons.rs`. They go through `AppAssets`, the same path GPUI uses, so they check what the program really serves.
+Unit tests inside `crates/codelore-app/src/icons.rs` go through `AppAssets`, the path GPUI uses, so they check what the program serves:
 
-They hold these promises:
-
-- Every embedded icon loads through `AppAssets`, lies under the app's icon folder, is an SVG on a 24 unit grid, and holds a path.
+- Every embedded icon loads, lies under the app's icon folder, is an SVG on a 24 unit grid, and holds a path.
 - The logo loads and is a PNG.
-- The few icons that the kit's components and the `gpui-mui` crate draw still load, so the fallback to those sources works.
+- A few icons that the kit's components and `gpui-mui` draw still load, so the fallback works.
 - A listing has no path twice and holds more than the app's own icons.
 - The four kinds of sidebar row (map, overview, folder, note) have different hues, and back and close stay neutral.
-- Each dark bundled theme has an icon of its own, a light theme shares its dark twin's icon, and an unknown theme gets the palette icon.
+- Each dark bundled theme has an icon of its own, a light theme shares its dark twin's, and an unknown theme gets the palette icon.
 - A path that does not exist is an error, not an empty answer.
 
-What they leave unprotected: whether an icon looks right, the hue of icons not listed in the test (home, new tab, graph, hotspots), and `for_command`: it has no test, since the compiler forces an arm for each command. A wrong icon for a command passes. The tint in the active theme is not checked, because it needs a running app. The theme test reads the list `BUNDLED_NAMES`, so a theme added at the end of the list must fit its eight and four split.
+`crates/codelore-app/src/settings_pages/tests/mod.rs` checks the theme select of the Appearance page: every theme option carries the icon that `for_theme` gives for its name, and no other select option has an icon.
+
+Unprotected: whether an icon looks right, the hue of icons the tests do not list (home, new tab, graph, hotspots), and `for_command`, which has no test, so a wrong icon for a command passes. The tint in the active theme is not checked.
 
 ## Gotchas
 

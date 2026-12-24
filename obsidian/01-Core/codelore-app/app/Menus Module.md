@@ -46,6 +46,12 @@ Each menu has an open flag (or, for the right-click menu, a stored target), a hi
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file checks `recent_menu_entries`, the list behind the Open recent menu. It lists only projects that are still registered, newest first, without the one that is open. Each row carries the project's id and a label with its drive. A project never opened in the app is not listed. The list is never longer than the tray's Recent menu.
+
+The menus themselves have no check here. Opening and closing them, moving the focus in and out, the rows of the right-click menu for a tab or a note, what each row does, copying a path, the Dark and Light sections of the theme menu, and revealing a note in the sidebar could all break without this file noticing.
+
 ## Gotchas
 
 - A right-click on a target with nothing to offer opens no menu.
@@ -54,7 +60,6 @@ cargo test -p codelore-app app::tests::
 - Opening the theme menu closes the Open recent menu and the other way round, but `open_context_menu` closes only the theme menu and the palette. Keep that in mind when adding a menu, or two layers may fight for focus.
 - The Open recent list is capped at the tray's row count so the two lists agree.
 - `follow_reveal` asks for another frame itself. Without that GPUI would skip the frame and the list would show its old place.
-- No test file reaches this code through the index, although tests of `recent_menu_entries` sit in the app's own test file.
 
 ## See also
 

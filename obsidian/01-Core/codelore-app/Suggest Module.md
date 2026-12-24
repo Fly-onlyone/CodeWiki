@@ -62,16 +62,18 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests drive `Suggestions` and `fit` with hand-written hits and measures, with no window and no backend. They hold:
+The tests inside `crates/codelore-app/src/suggest.rs` drive `Suggestions` and `fit` with hand-written hits and measures, with no window and no backend. They hold:
 
-- Rows are counted across the groups in the order Notes, Symbols, Files, and the row number maps to the right action. A row past the last gives nothing. This is the count that the drawn list and Enter must share.
+- Rows are counted across the groups in the order Notes, Symbols, Files, and the row number maps to the right action. A row past the last gives nothing. The drawn list and Enter must share this count.
 - The keys: with nothing highlighted Enter has no chosen hit, so it searches the field's text. Down enters the list and stops at the last row, Up goes back and from the first row returns to the field, and typing gives the keys back to the field. The keys also stop at the last row the list drew.
 - Targets found in the app, as for the sidebar filter, show like hits, start with no row highlighted, and can be chosen.
 - `fit` shows only whole rows, never ends the list on a bare heading, deals rows out to the groups in turns, and keeps at least the first row in a window too low.
 - Hits that come after the field lost the focus open no list, and `reopen` brings it back for the same text.
 - The list comes back only for the text it was for, and `clear` forgets the hits.
 
-Not protected: the pause before a lookup, the limit of hits, and the backend request, which live in `AppView` and the search route. Dropping a waiting lookup on `close` is not checked, since no test creates a task. The update guard, the Escape handling in the root view, `choose_suggestion`, and the drawing of the list are also untested here.
+The index also lists `crates/codelore-app/src/app/tests.rs`, but that file makes no check of the suggestion list. It covers other rules of the app's view and window.
+
+Not protected: the pause before a lookup, the limit of hits, and the backend request, which live in `AppView` and the search route. Dropping a waiting lookup on `close` is not checked. The update guard, the Escape handling in the root view, `choose_suggestion`, and the drawing of the list are also untested.
 
 ## Gotchas
 

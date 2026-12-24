@@ -53,6 +53,14 @@ The root gets the app's `shortcuts`, and `root_keys` handles Escape, Up and Down
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+`crates/codelore-app/src/app/tests.rs` calls one function of this file, `window_title`, and holds the text of the title bar: the app's name with the open repository's while a page of it is shown, and the name alone on Home or with no repository open.
+
+The same file also checks rules that a frame relies on but that live elsewhere: when the keys leave Home's search field, when that field may take the focus, and when a waiting request to edit a note is due.
+
+Unprotected: everything that draws. No test builds a frame, so `body`, `fills_window`, `title_bar`, the order of `start_frame` and `sync_frame`, the Escape, Up and Down handling in `root_keys`, and the clearing of the shell's slots in `finish_frame` could all break without a test noticing.
+
 ## Gotchas
 
 - The title bar must not be part of the cached view: its buttons stop answering there. The shell draws it.

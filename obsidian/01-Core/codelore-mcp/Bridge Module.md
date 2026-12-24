@@ -71,6 +71,16 @@ cargo test -p codelore-mcp tests::screen::
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests run against stand-in backends and temporary folders.
+
+For `connected_with` they hold two promises: a backend that is busy (running but silent) is kept, and one that is gone is replaced by what `connect` finds.
+
+For the refusals they hold that a refusal made by a tool's work reaches the agent as a normal result, while any other error stays an error. With opening off, the agent gets `OPEN_OFF`, with the extra clause only for a linked worktree of a listed project. With closing off, it gets `CLOSE_OFF`. A broken kept-folder list refuses the cross-project tools before they ask the backend anything. Kept repositories, and those that hold a kept folder, are left out of the project list, the workspace and the contracts.
+
+The tests do not cover a failed start followed by a retry, two calls that connect at once, or whether a gone backend is asked to stop and a remote one is not.
+
 ## Gotchas
 
 - An unreadable kept-folder list is a refusal, never an empty list. Otherwise a broken file would let agents into folders the owner closed.

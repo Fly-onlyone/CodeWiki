@@ -75,7 +75,7 @@ cargo test -p codelore-app review::tests::
 
 ## What the tests protect
 
-Every function here is pure, so the tests feed hand-written JSON and strings and compare the exact words. They hold:
+Every function here is pure, so the unit tests inside `crates/codelore-app/src/status.rs` feed hand-written JSON and strings and compare the exact words. They hold:
 
 - Reading the status body: times become ages by the backend's own clock, and a body of the wrong shape names nothing. Fields from an older backend stay empty, and a `notes_rev` of zero is kept.
 - Proposals: counts and ids are read per repository, and entries of the wrong shape are dropped.
@@ -86,7 +86,9 @@ Every function here is pure, so the tests feed hand-written JSON and strings and
 - Waiting agent calls are said in the singular or plural, and only in place of Idle.
 - The bridge words, the state words, and the tooltip: only the repository name is shortened, to exactly the limit, and a cut never splits a character.
 
-Not protected: that the app calls these at the right time, how often the status is polled, and the real tray.
+The tests in `crates/codelore-app/src/review/tests.rs` reach `rises` through `news`. They hold that rises in the open repository are no news while the app's own work runs, and that what the app loaded itself is the baseline. `crates/codelore-app/src/app/tests.rs` checks nothing about the status words.
+
+Unprotected: that the app calls these at the right time, how often the status is polled, and the real tray.
 
 ## Gotchas
 

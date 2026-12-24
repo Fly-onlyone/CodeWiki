@@ -58,15 +58,17 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-Some tests reach spans directly.
+The unit tests inside `crates/codelore-app/src/doc.rs` reach spans directly.
 
 - A symbol link shows only the last part of the qualified name, keeps the full name in its `Action::Symbol`, and is set in the code font. A name with no `::` shows whole.
 - `rich` turns backticks into code spans: code between two backticks, plain text around it, no empty spans, an empty string gives an empty line, and an unclosed backtick still shows its text.
-- `plain`, the test helper, reads a line as text without its styling, for text, strong, code and file links. The helper is compiled only for tests, so it is not a promise of the product.
+- `Doc::actions` finds links inside a table cell and inside a card.
 
-Two page tests reach spans through the page helpers. One builds a page with a file link in a table cell and a note link in a card and checks that `Doc::actions` lists both, so links inside a table cell and a card are found. The other checks that a row's own action comes before its aside actions.
+The page tests add promises about how pages use spans. In `crates/codelore-app/src/settings_pages/tests/backend.rs`, a server's start command is a `code` span, and no backtick is left in the page's words. In `crates/codelore-app/src/doc_view/tests.rs`, the column widths follow what a span holds: a path in a link breaks only after a slash, and a command in a code span keeps its whole text up to a cap.
 
-Not protected: `strong`, `code` and `text` themselves (they are used by the others but not checked alone), the `file` link's code flag, the `note` link's non-code flag, and the `From` conversions into table cells beyond what the page test uses. How a span is drawn is the doc view's job, and no test here looks at it.
+The tests in `crates/codelore-app/src/settings_pages/tests/mod.rs`, `crates/codelore-app/src/live/tests/mod.rs` and `crates/codelore-app/src/live/tests/home.rs` read pages as plain words and actions. They would notice a lost word or a lost link, not a lost style.
+
+Unprotected: `strong` alone, the `code` flag of a `file` link and the plain font of a `note` link, and the look of a span on screen.
 
 ## Gotchas
 

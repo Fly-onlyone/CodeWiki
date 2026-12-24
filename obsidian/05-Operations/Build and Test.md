@@ -55,7 +55,7 @@ The toolchain is `stable`. The workspace needs Rust 1.100, because GPUI 0.3.0 ca
 - A new RustSec advisory can fail CI with no change in the repository. Fix the dependency, or add the ID to `ignore` in `deny.toml` with a reason. The current ignores are unmaintained notices for crates that `gpui-kit` pulls in, and one for `chrono`. Remove an entry when its crate leaves the tree.
 - Code changed without its wiki fails CI. Run `cargo run -p codelore -- update` in a tree with no stray files and commit `obsidian/` as a `docs(wiki)` commit.
 - Source files are hashed with CRLF read as LF, so a Windows checkout does not mark notes behind.
-- A release tag must match the workspace version in `Cargo.toml` (now 0.11.1), or the Release job stops. A tag with a pre-release part, such as `-rc.1`, is published as a pre-release.
+- A release tag must match the workspace version in `Cargo.toml`, or the Release job stops. A tag with a pre-release part, such as `-rc.1`, is published as a pre-release.
 - The Release job fails if the setup program was not built. It needs the Inno Setup compiler.
 - Dev builds keep only line tables for our crates, no debug information for dependencies, and no incremental cache. Debug builds once grew past 40 GB.
 - `vendor/gpui-base` is `gpui-base` 1.1.0 plus a patch (`[patch.crates-io]` in the root manifest). When `gpui-kit` is bumped, drop the patch or copy the new release and patch it again.

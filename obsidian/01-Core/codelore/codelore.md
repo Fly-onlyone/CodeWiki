@@ -74,7 +74,7 @@ cargo test -p codelore
 
 ## What the tests protect
 
-Only a few tests sit inside this file. The crate's own test files run the real binary. They hold: hooks print nothing and succeed on any error; `agents` messages and exit codes; the proposals queue and approval; `migrate-vault`; `tests` and `search` output; the one-backend lock of `serve`; and that a started program moves only the old folders of its own roots. The plugins test checks that the plugin files and skills match what this program and the bridge offer. Nothing pins most analysis commands (`check`, `health`, `risk`, `refactor`), the option defaults, or the `sentry-test` flow.
+The crate root itself holds no test. The crate's own test files run the real binary. They hold: hooks print nothing and succeed on any error; `agents` messages and exit codes; the proposals queue and approval; `migrate-vault`; `tests` and `search` output; the one-backend lock of `serve`; and that a started program moves only the old folders of its own roots. The plugins test checks that the plugin files and skills match what this program and the bridge offer. Nothing pins most analysis commands (`check`, `health`, `risk`, `refactor`), the option defaults, or the `sentry-test` flow.
 
 ## Gotchas
 

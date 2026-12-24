@@ -66,6 +66,12 @@ cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The tests build some argument structs in code and pass them to the tools, so they protect how the tools treat the values. A missing `repo` means the folder the agent runs in, except for closing a project, where a missing or blank value is refused. The contracts tool can match every visible repository at once. A proposal decision puts the model name and the reason on one line, and the tools list proposals or read one.
+
+They do not protect the contract the agent sees. No test reads a JSON payload into these structs, and none checks the published schema, its field names or its doc comments. A renamed field or a lost default would go unnoticed here. The structs for code questions, file risk, note writing and several others are built by none of these tests.
+
 ## Gotchas
 
 - Editing a doc comment changes what agents are told, even if no code changes.

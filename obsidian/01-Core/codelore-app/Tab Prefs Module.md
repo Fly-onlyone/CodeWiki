@@ -58,13 +58,15 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The inline tests check only how the two setting files turn into a `Settings` value, through the private `Settings::from`. They hold three promises:
+The tests inside `crates/codelore-app/src/tab_prefs.rs` check only how the two setting files turn into a `Settings` value, through the private `Settings::from`. They hold three promises:
 
 - With no file, tabs are on and opening in a new tab is off.
 - Each file controls its own setting: `off` in the tabs file turns tabs off, `on` in the new-tab file turns it on, and neither disturbs the other.
 - A word the module does not know, such as `maybe` or `yes`, gives the default, the same as a missing file.
 
-What they leave unprotected: everything that needs the app. No test calls `init`, `set_tabs` or `set_new_tab`, so nothing checks that a write reaches the file, that the global changes at once, or that the file is written before the global. No test calls `new_tab`, so the rule that it is true only when tabs are on too, and the fallback to defaults when `init` was missed, could break without any test noticing.
+The index also lists `crates/codelore-app/src/app/tests.rs`, but that file makes no check of these settings.
+
+What stays unprotected is everything that needs the app. No test calls `init`, `set_tabs` or `set_new_tab`, so nothing checks that a write reaches the file, that the global changes at once, or that the file is written before the global. No test calls `new_tab`, so the rule that it is true only when tabs are on too, and the fallback to defaults when `init` was missed, could break without any test noticing.
 
 ## Gotchas
 

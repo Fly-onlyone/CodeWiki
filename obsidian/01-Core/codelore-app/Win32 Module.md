@@ -80,14 +80,16 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The inline tests cover the dark-menu feature and the shortcut files.
+The tests inside `crates/codelore-app/src/win32.rs` cover the dark-menu feature and the shortcut files.
 
 - A dark theme maps to the force-dark mode and a light theme to the force-light mode.
 - `has_preferred_app_mode` is false before Windows 10 1903, including build 17763 where the same export number is another function, and true from build 18362 on.
 - On the Windows that runs the tests, the two `uxtheme.dll` exports are found, and calling `prefer_menu_mode` with true and then false neither fails nor ends the process.
 - A shortcut written to a temporary folder reads back with the same target, arguments, working folder and description, and reading a file that is not there is an error.
 
-Everything else is unprotected. No test hides, shows or reads a window, so those functions are checked only by running the app. Nothing tests `set_efficiency_mode`, `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, or the fallbacks of `small_icon_size` and `wheel_scroll_lines`. The menu test proves the calls run, not that the menu is drawn dark. The shortcut test does not cover a long path, a shortcut with expanded variables, or a thread that already has COM in the other model.
+The index also lists `crates/codelore-app/src/app/tests.rs`, but that file calls nothing here: its window checks work on sizes and rules, not on a real window.
+
+Everything else is unprotected. No test hides, shows or reads a window, so those functions are checked only by running the app. Nothing tests `set_efficiency_mode`, `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, or the fallbacks of `small_icon_size` and `wheel_scroll_lines`. The menu test proves the calls run, not that the menu is drawn dark. The shortcut test does not cover a long path, a shortcut with variables in it, or a thread that already has COM in the other model.
 
 ## Gotchas
 

@@ -73,6 +73,16 @@ And 6 more items.
 cargo test -p codelore-app doc_view::tests::
 ```
 
+## What the tests protect
+
+The tests pin the column width rules, with made-up character widths in place of real fonts. A column keeps room for the longest word of its head, for a share bar with its label, and for a chip with its padding. A path breaks only after a `/`, and a very long part of a path cannot widen a table without end. A code span such as a command stays whole up to a cap. Running text gets a floor of a few words, and a column of numbers gets none for its text.
+
+When room is short, the wished widths give way but never below what must not break. When even those do not fit, they are kept and the table scrolls sideways.
+
+For list rows, `row_keys` gives a row the same key after a row above it is removed, and tells two rows with the same action apart.
+
+Nothing draws here. `measured_floors` and its cache, the scroll handle shared by the strips, the wheel behaviour and the scrollbar, the row hover and slide in, the drawing of cells, and `draw_row` with its aside buttons could break unnoticed.
+
 ## Gotchas
 
 - Rows are keyed by action, not by place. A key by place left a tooltip such as "Remove from list" behind on another row.

@@ -72,11 +72,13 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are inline unit tests in `crates/codelore-app/src/pages.rs`. They feed each page a small JSON value and read the resulting `Doc` back as words, headings, plain table cells and link actions.
+The unit tests inside `crates/codelore-app/src/pages.rs` feed each page a small JSON value and read the resulting `Doc` back as words, headings, plain table cells and link actions.
 
-They hold in place what the pages promise: a stale decision record is marked and its cited files become links; health shows only files with findings, worst first; drift links notes and states the coverage share; ownership and coupling list each pair of files once; the workspace and contracts pages group rows under their headings; security sorts by severity; the dead code page links symbol and file. For the tests page they check that a file links to its suite note when the backend names one and to the file otherwise, and that the path cell is in the code font in both cases (the whole link span is compared, not only its text). The no-coverage page lists every place the backend looks for a report and names the `codelore coverage --report <file>` command, and it is not an alert. Several tests also check the empty-state text, so a page with no data keeps saying so.
+They hold in place what the pages promise: a stale decision record is marked and its cited files become links; health shows only files with findings, worst first; drift links notes and states the coverage share; ownership ranks authors, and coupling lists each pair of files once; the workspace and contracts pages group rows under their headings; security sorts by severity; the dead code page links symbol and file. For the tests page, a file links to its suite note when the backend names one and to the file otherwise, and the path cell is in the code font. The no-coverage page lists every place the backend looks for a report, names the `codelore coverage --report <file>` command, and is not an alert. Several tests also check the empty-state text.
 
-What they leave unprotected: the caps on long lists (nothing sends enough rows to hit them), the tone given to scores and coverage percents, a missing or mistyped key (the helpers hide it, and no test feeds a page malformed data), and how the blocks look on screen, since the tests stop at the `Doc` model.
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about these pages.
+
+Unprotected: the caps on long lists (no test sends enough rows to hit them), the tone given to scores and coverage percents, a missing or mistyped key (the helpers hide it, and no test feeds a page malformed data), and how the blocks look on screen, since the tests stop at the `Doc` model.
 
 ## Gotchas
 

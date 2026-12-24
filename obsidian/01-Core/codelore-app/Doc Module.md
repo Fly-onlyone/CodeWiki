@@ -91,17 +91,15 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/doc.rs`. They build small pages by hand and read them back with the test-only helpers.
-
-They hold these promises:
+Unit tests inside `crates/codelore-app/src/doc.rs` build small pages by hand:
 
 - `symbol` labels a link with the last part of a qualified name, keeps the full name in its action, and sets it in the code font.
-- `rich` turns the text between backticks into code, keeps plain text plain, returns nothing for an empty string, and still shows the text after an unclosed backtick.
-- `plain` drops the styling of a line.
-- A page gives up its headings, tables, words and actions in order, including the headings of a card and a link inside a card.
-- A row's aside actions come right after the row's own action.
+- `rich` turns text between backticks into code, keeps plain text plain, returns nothing for an empty string, and still shows text after an unclosed backtick.
+- A page gives up its headings, tables, words and actions in order, including a card's title and its links. A row's aside actions follow the row's own.
 
-What they leave unprotected: most of the block kinds. No test builds a `Switch`, `Select`, `Field`, `Secret`, `Buttons` or `Progress` block, so the lock rules of `actions`, the secret states, `fields`, and the saving notes of `words` are not checked here. The debug assertion in `Table::row`, `SecretState::text`, and the builder methods of `Stat`, `Column` and `Row` are not tried either. Pages elsewhere (see [[Pages Module]] and [[Settings Pages Module]]) use these helpers in their own tests, and that is where those rules are exercised.
+The page tests of other modules hold the control blocks in place. Those in `crates/codelore-app/src/settings_pages/tests/mod.rs` and `crates/codelore-app/src/settings_pages/tests/backend.rs` check that a locked switch or select offers no action, that a saved secret offers replace and remove and no input, that a secret being replaced offers to keep it, that a running job reads with its percentage, and that the words name the variable that locks a setting. `crates/codelore-app/src/live/tests/mod.rs` and `crates/codelore-app/src/live/tests/home.rs` check report and Home pages: tables, alerts, rows with aside buttons, the search block and an empty-list message. `crates/codelore-app/src/doc_view/tests.rs` checks how a `Doc` is cut into strips and how table columns are sized.
+
+Unprotected: the debug assertion in `Table::row`, that `fields` lists a locked field, and the drawing of any block, which no test does.
 
 ## Gotchas
 

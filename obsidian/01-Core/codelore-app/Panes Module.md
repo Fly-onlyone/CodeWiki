@@ -49,9 +49,11 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests hold the rule that decides whether a stored value hides a pane: shown is the default, and only the word hidden (with whitespace around it trimmed) hides. A missing value, an empty one, `off`, `false`, `0` and `Hidden` with a capital all leave the pane shown, so a damaged or hand-edited settings file cannot make a pane vanish. A third test holds that the sidebar and the details pane use different setting names, so hiding one never hides the other.
+The unit tests inside `crates/codelore-app/src/panes.rs` hold the rule that decides whether a stored value hides a pane: shown is the default, and only the word hidden (with whitespace around it trimmed) hides. A missing value, an empty one, `off`, `false`, `0` and `Hidden` with a capital all leave the pane shown, so a damaged or hand-edited settings file cannot make a pane vanish. They also hold that the sidebar and the details pane use different setting names, so hiding one never hides the other.
 
-Not protected: `load` and `store` themselves. No test writes through [[Prefs Module]] and reads back, so a wrong setting file, a changed word written by `store`, or a mismatch between `SHOWN` and the words `is_open` expects would pass. The toggle in `AppView` is not tested here either.
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about the panes.
+
+Unprotected: `load` and `store` themselves. No test writes through [[Prefs Module]] and reads back, so a wrong setting file, or a mismatch between the word `store` writes and the word `is_open` expects, would pass the whole round trip unchecked. The toggle in `AppView` is not tested either.
 
 ## Gotchas
 

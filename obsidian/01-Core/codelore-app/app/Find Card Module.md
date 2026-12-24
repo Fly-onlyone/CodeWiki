@@ -57,6 +57,12 @@ This file is find in note, opened with Ctrl+F. It owns the find bar: a small car
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file holds the layout of the find card. In a roomy page the card has the counter, the step buttons and a field at its usual least width. As the room shrinks, the step buttons go first, then the counter, and only then does the field get narrower, down to its own floor. The card never asks for more width than the page gives it, across a wide range of rooms. A second check keeps `FIND_ICON_BUTTON` equal to the size of a small icon button of gpui-mui, so a change in the library shows up as a failure and not as a card that overflows.
+
+This file does not drive find itself. Opening and closing the bar, the text taken from a selection, searching again after a note is rebuilt, waiting for a long note to be parsed, stepping through matches, marking and revealing them, and the room made above the note have no check here. The wash colours are not checked here either.
+
 ## Gotchas
 
 - Enter and Shift+Enter still step through matches when the step buttons are gone, so the layout must never be the only way to reach them.
@@ -68,7 +74,6 @@ cargo test -p codelore-app app::tests::
 - `CURRENT_FIND_RED` and `DARK_CURRENT_FIND` were found with the contrast test in `crates/codelore-app/src/themes.rs`: a link on the orange keeps AA in every bundled dark theme, and the orange sits a set distance from the other matches' wash. Change them only with that test run.
 - `current_find_wash` and `other_find_wash` are `pub(crate)` so that the themes tests can call them.
 - Ctrl+F is bound to `FindInNote` in `crates/codelore-app/src/main.rs`, which also passes the field's own `Search` action on to `open_find`. Inside the note's editor, Ctrl+F opens the editor's own search, not this bar.
-- The index finds no test file that reaches this code, although the tests of `find_card` sit in the app's own test file and the wash is checked by the themes tests.
 
 ## See also
 

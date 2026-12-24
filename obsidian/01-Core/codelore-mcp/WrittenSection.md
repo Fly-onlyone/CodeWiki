@@ -38,6 +38,10 @@ cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The test files listed for this note exercise other arguments of the same file: projects, proposal review and the refusal check. None builds a `WrittenSection`, reads one from JSON or submits a note. A renamed field or a section lost on the way to the backend would go unnoticed by them.
+
 ## Gotchas
 
 - A heading that CodeLore writes itself, such as Items, is refused.

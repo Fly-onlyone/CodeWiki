@@ -53,13 +53,15 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/settings.rs`. They hold these promises of `Category`:
+Unit tests inside `crates/codelore-app/src/settings.rs` hold these promises:
 
-- The list in `ALL` has the seven labels in the order the Settings list shows. A new category, or a changed order or label, fails here.
-- A slug names one category: each category's `slug` returns to itself through `from_slug`, spaces and capitals are ignored, and an empty, unknown or retired slug such as `ai` opens the first category.
+- `ALL` has the seven labels in the order the Settings list shows.
+- Each category's `slug` returns to itself through `from_slug`. Spaces and capitals are ignored. An empty, unknown or retired slug such as `ai` opens the first category.
 - No two categories share an icon.
 
-What they leave unprotected: the exact slug strings (a test only checks that they round trip, so renaming a slug passes, though it breaks a `settings:<slug>` startup argument that someone saved), and whether the icon fits the page. Nothing checks that every category has a page built for it in [[Settings Pages Module]].
+`crates/codelore-app/src/settings_pages/tests/mod.rs` checks the pages built from the categories. Every category in `ALL` has a page whose title is its label and that is not empty. No page sends a choice to the backend from a select that typing can change. The same file and `crates/codelore-app/src/settings_pages/tests/backend.rs` build single pages by category and check what they say and offer: Appearance, Semantic search, Backend, Repositories, Updates, Keyboard and Diagnostics. A failed read of the backend's settings shows on the Semantic search page, and the Appearance page still works.
+
+What they leave unprotected: the exact slug strings. A test only checks that they round trip, so renaming a slug passes, though it breaks a `settings:<slug>` startup argument that someone saved. Nothing checks that an icon fits its page.
 
 ## Gotchas
 

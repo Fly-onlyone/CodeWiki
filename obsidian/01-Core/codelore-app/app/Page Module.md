@@ -45,6 +45,12 @@ Generated pages go through `doc_element`: the shell draws them and this view onl
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file reaches this module in the dependency graph, but none of its checks is about the centre pane. Nothing there draws a page or calls `reading_measure`.
+
+So these could break without this file noticing: which width a note and other pages get, when the page has clear margins, the floating find card appearing only on a note, the rule that only a fence with the page's nonce becomes a diagram or an illustration, the hand-off of generated pages to the shell, and opening the graph.
+
 ## Gotchas
 
 - The fence nonce is made per page in `show_page`. A new value here would leave the app's own fences as plain code.
@@ -52,7 +58,6 @@ cargo test -p codelore-app app::tests::
 - A note with no reader yet draws an empty box.
 - Drawing a generated page here only sets a place; the page is updated through `DocPage::show`, so a redraw of this view does not redraw the page.
 - `CODELORE_GRAPH_STRESS` (read by `stress_nodes`) makes `open_graph` build synthetic data instead of asking the backend.
-- No test file reaches this code.
 
 ## See also
 

@@ -11,9 +11,10 @@ tags: [core, codelore, test-suite]
 These tests run the real `codelore hook` command the way Claude Code and Codex run it, and hold the promises a hook makes to an agent:
 
 - **It never fails.** Bad arguments, broken JSON, a broken manifest, an unreadable list or state folder: the exit status is success and nothing is printed.
-- **The session briefing** is facts or an order, by case. A fresh Claude Code session is told to launch `codelore:note-writer`, a Codex session to use the `write-notes` skill, and a session of the old plugin gets the old names plus a one-line notice of the rename. Resumed, compacted, forked and plan-mode sessions, the auto-explain switch off, and linked worktrees get the facts only.
+- **The session briefing** is facts or an order, by case. A fresh Claude Code session is told to launch `codelore:note-writer`, a Codex session to use the `write-notes` skill, and a session of the old plugin gets the old names plus a one-line notice of the rename. Compacted, forked and plan-mode sessions, the auto-explain switch off, and linked worktrees get the facts only.
 - **Folders closed to agents** (`agents-off.json`) get no briefing, card or order, also through a parent, a child or a broken list.
 - **Cards before an edit:** the first edit of a file quotes its note once per agent and session, at most 2000 characters and three cards in a call, then one line each after fifteen. The first search gets a reminder of the search tools once.
+- **Linked worktrees** get cards from their own vault and never ask the backend.
 - **Other projects:** a file in another project with a wiki gets a facts-only briefing once, never an order. A path on another machine is never looked up.
 - **End of a turn:** one sync order for each commit of code, never twice, never for ignored files, uncommitted changes or a first wiki.
 - **The backend** is asked for importers within a short budget, is never started by a hook, and a backend on another machine is never called.
@@ -58,7 +59,7 @@ Run one test with `cargo test -p codelore --test hook <name>`.
 
 - Tests that check the backend's answer set `CODELORE_HOOK_BACKEND_MS` to 10 seconds. The default wait of 300 ms is missed on a busy machine and the card then comes without the importers.
 - The timing tests compare the hook's own logged milliseconds, not the process time, because starting the program can take seconds on a loaded machine. `warm_up` runs the binary once first.
-- The bounds are loose on purpose: the unreachable-host test allows 15 seconds, and the open-stdin test allows 30 seconds, so a failure there means a hang or a real lookup, not a slow machine.
+- The bounds are loose on purpose. A skipped call to another machine only has to take less than the 10 second wait, the unreachable-host test allows 15 seconds, and the open-stdin test 30 seconds. A failure there means a hang or a real lookup, not a slow machine.
 - `assert_no_backend_started` sleeps a second, so a few tests are slow.
 - Worktree tests call `git` and need it installed.
 - `a_saved_backend_on_this_machine_is_asked` runs on Windows only, because it stores the token with DPAPI.

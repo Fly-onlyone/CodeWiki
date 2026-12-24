@@ -61,6 +61,19 @@ cargo test -p codelore-mcp tests::screen::
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests call `screen` and real tools against stand-in backends.
+
+- A session in a kept folder, or in one that holds a kept folder, is refused before any backend starts. A relative `CLAUDE_PROJECT_DIR` is resolved first.
+- A path argument is refused without a backend. An id or name needs one listing.
+- What `screen` could not look up, `call` still refuses: a backend that was starting, the fallback to a repository's name, and a repository registered by the call itself. The work does not run.
+- A broken list refuses.
+- With opening off, no tool adds a folder. A listed project still works by path, id or name, also from a folder inside it and on a remote backend. Another checkout inside it is refused. The setting is read at each call.
+- `call_global` tools leave out kept projects.
+
+Unchecked: a working directory that cannot be read, a failing project listing during `call`, and a repository whose path cannot be fetched when folders are kept.
+
 ## Gotchas
 
 - `screen` may decide on a lookup that failed or on none, so `call` checks the final id again. Only the id the work receives is trusted.

@@ -51,13 +51,22 @@ This module builds two parts of the settings window as lists of `Block`s, the ap
 cargo test -p codelore-app settings_pages::tests::backend::
 ```
 
+## What the tests protect
+
+The tests build settings pages from a made-up model and read their words and actions.
+
+On the Backend page they hold the address line and where it came from, the two fields, and which buttons show: only Connect with nothing saved, then Use local backend and Forget for a saved remote in use. A saved token shows only its end. A successful and a failed connect both show their result. With `CODELORE_URL` set, the fields are locked and Connect cannot be pressed.
+
+For the embedding job they hold the progress line with a Cancel button, the reason of a failure, the word after a cancel, the note and the left-out repositories of a finished job, and silence when there is nothing to say. A finished job of another embedder is hidden, while a running one still shows.
+
+Unchecked: the state while a connect is under way, the page with no backend connected, a saved token without a known end, and a job with a total of zero.
+
 ## Gotchas
 
 - When `CODELORE_URL` is set, the Address and Token fields are locked and Connect is disabled, because the variable wins over anything saved.
 - A finished job of an old embedder is hidden after the embedder changes. A job that names no model is always shown.
 - The progress bar has no share while the total is zero, so it just moves.
 - A saved token is never shown. The field only hints that one is saved, and leaving it empty keeps it.
-- No test file reaches this code through the index.
 
 ## See also
 

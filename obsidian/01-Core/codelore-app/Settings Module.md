@@ -49,14 +49,21 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests check the tables that the Settings page is built from.
+The unit tests inside `crates/codelore-app/src/settings.rs` check the tables that the Settings page is built from.
 
-- The categories are the seven, with these labels and in this order. The order is the order of the list on the page, so a reorder fails a test.
-- A slug names one category and round-trips. Case and surrounding spaces are ignored. An empty slug, an unknown one, and the old `ai` slug of the page CodeLore once had all open the first category, so an old startup argument still lands on a real page.
+- The categories are the seven, with these labels and in this order. The order is the order of the list on the page.
+- A slug names one category and round-trips. Case and surrounding spaces are ignored. An empty slug, an unknown one, and the old `ai` slug all open the first category, so an old startup argument still lands on a real page.
 - Each category has an icon of its own.
-- Every field has a placeholder. A field with a place in the backend's settings has a place no other field shares, so two inputs never save into one setting. Only the remote address and token live in the app. The secrets are exactly the keys and the token, and every secret the backend keeps is an `api_key`.
+- Every field has a placeholder. A field with a place in the backend's settings has a place no other field shares, so two inputs never save into one setting. Only the remote address and token live in the app. The secrets are exactly the keys and the token.
 
-Not protected: `Note`, which has no logic. The tests do not check that a page builds each category or field, that placeholders show sensible addresses, or that a secret is hidden when drawn. These live in the pages and view modules. A new field that is added to `ALL` but not to `secret` would pass unless it is a key the test names.
+The settings page tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` and `crates/codelore-app/src/settings_pages/tests/backend.rs` check how the pages use these types:
+
+- Every category has a non-empty page under its own label.
+- Each embedding server shows exactly its own fields, and the Backend page shows the address and token fields.
+- A saved key shows only its end and has no input until it is to be replaced.
+- The news in a `Note` reaches the page: the Backend page says that it connected, or why it did not.
+
+Unprotected: how a `Note` looks beside a field, whether the input of a secret is masked when drawn, and that the placeholders name the right addresses. These belong to the view, which no test runs. A new secret field left out of `secret` would pass unless the test's list is updated.
 
 ## Gotchas
 

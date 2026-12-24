@@ -42,6 +42,12 @@ This file draws the dependency graph page of the app: a canvas of nodes and edge
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file reaches this module in the dependency graph, but none of its checks is about the graph page. Nothing there builds the page, sends it pointer events or paints a frame.
+
+So these could break without this file noticing: fitting the camera on the first frame, the choice and placing of labels on screen, the status chip, telling a drag from a click, opening the clicked symbol, zooming about the cursor, and the switch to density cells on a large graph. The geometry this page calls belongs to [[Graph Module (codelore-app)]], and what is tested there is not tested here.
+
 ## Gotchas
 
 - Batching is the whole point: one path with thousands of polygons costs far less than as many quads. Do not paint nodes one by one.
@@ -50,7 +56,6 @@ cargo test -p codelore-app app::tests::
 - Node colors repeat after six communities, since the color index wraps.
 - Labels are real elements over the canvas, not painted into it. Their overlap check uses an estimated text width (`label_width`), not a measured one, so a label can still touch another by a few pixels, or sit a little short or long of its text.
 - The label's element height and padding come from `LABEL_HEIGHT` and `LABEL_PAD` in the geometry module, the same constants `label_box` uses. Change them in one place only.
-- No test file reaches this code.
 
 ## See also
 

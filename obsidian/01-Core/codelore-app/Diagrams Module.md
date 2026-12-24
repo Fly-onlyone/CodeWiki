@@ -63,7 +63,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/diagrams.rs`. They use a plain number as a stand-in for a picture, so no real diagram is rendered.
+The tests that check this module are unit tests inside `crates/codelore-app/src/diagrams.rs`. They use a plain number as a stand-in for a picture, so no real diagram is rendered.
 
 They hold these promises:
 
@@ -75,7 +75,9 @@ They hold these promises:
 - When the store is full, a new request empties it, a page with more diagrams than the limit still settles within a few rounds, and the pictures the page uses are not released.
 - The drawing scale follows the zoom and the display.
 
-What they leave unprotected: the code in the app that calls `take_queued`, `store`, `fail` and `take_released`. A key taken but never stored or failed stays running and is never queued again, and no test here shows that the app avoids this. Real drawing through [[cl-mermaid]] is not exercised.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about this store.
+
+Unprotected: the code in the app that calls `take_queued`, `store`, `fail` and `take_released`. A key taken but never stored or failed stays running and is never queued again, and no test shows that the app avoids this. Real drawing through [[cl-mermaid]] is not exercised.
 
 ## Gotchas
 

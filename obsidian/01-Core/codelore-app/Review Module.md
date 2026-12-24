@@ -16,19 +16,21 @@ This module is the state and rules behind the review queue, with no UI. A propos
 
 ## How it works
 
-`pending` reads the backend's proposal list and keeps only items with status pending. `held_in` reads the `held` field: a reviewer agent can leave a proposal for the person, and the page says who held it and why.
+`pending` reads the backend's proposal list and keeps only pending items. `held_in` reads the `held` field: a reviewer agent can leave a proposal for the person, and the page says who held it and why.
 
 Selection works like a file list: a plain click selects one row and opens it, Ctrl toggles a row, Shift selects the range from the last clicked row (Shift wins over Ctrl), and the header checkbox shows all, none or some.
 
-The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else `next_after` picks the next undecided one, then the nearest one before it, then the first.
+The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else picks the next undecided one (`next_after`), then the first.
 
 A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button.
 
-`decided_notices` turns results into toasts: one success notice, one warning that lists each failure. `clash_warning` warns when a sync and an agent proposal for one note are both selected. An approval changes note text on disk: `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
+`decided_notices` turns results into toasts: a success notice for what went through, and a warning that lists each failure. A retire approval that left notes in place is a warning too.
 
-News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. `stale` tells the app to reload the queue when the status names other ids than it holds, once for each answer. `loaded` and `take_counts` keep the baseline.
+`clash_warning` warns when a sync and an agent proposal for one note are both selected. An approval changes note text on disk: `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
 
-`applied_at_once` is true only under approve everything, where the backend applies each proposal just after its sync: the view then tells no new review. `approve_all_notice` heads the page in that mode.
+News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. A backend that only counts is served by `news`. `stale` tells the app to reload the queue when the status names other ids than it holds, once for each answer.
+
+`applied_at_once` is true only under approve everything, where the backend applies each proposal just after its sync: the view then tells no new review.
 
 ## Items
 
@@ -84,18 +86,18 @@ cargo test -p codelore-app live::tests::
 
 ## What the tests protect
 
-The tests live in `crates/codelore-app/src/review/tests.rs`. They are plain unit tests on data in and data out, with no window and no backend. They hold:
+The unit tests in `crates/codelore-app/src/review/tests.rs` work on data in and data out, with no window and no backend. They hold:
 
-- The queue: only pending proposals are listed, in the backend's order. A missing kind means a sync, and an entry with no id is skipped. A retire proposal has a name and a count line of its own, its notes are read from its detail, and its approve button says what is deleted and what is kept.
-- Selection: plain click, Ctrl toggle, Shift range, the header checkbox, and dropping rows that stopped waiting together with a stale anchor.
-- What a decision acts on: the selection when it holds anything, else the open proposal. What no longer waits is never decided.
-- What opens next after a decision, including failures, decisions made elsewhere, and an empty queue.
-- The clash warning, and the exact toasts after a decision, with the warning that lists each failure.
-- Which notes an approval wrote, that their old pages leave the history, and that other tabs on them reload.
-- The mode rules: the approve everything line shows in that mode only, and `applied_at_once` is true only there.
-- News: the app's own work is not news, what the app loaded itself is the baseline, a slow status answer keeps the old value, a proposal that replaced another counts as new, the queue reloads once for each differing answer, and rises add up only while their notice is live.
+- The queue: only pending proposals are listed, in the backend's order. A missing kind means a sync, and an entry with no id is skipped. A held proposal names who held it and why, with a default for each.
+- A retire proposal has a name and a count line of its own, its notes are read from its detail, its approve button says what is deleted and kept, and its toasts have their own words, including for notes that stay.
+- Selection and what a decision acts on: the selection when it holds anything, else the open proposal. What no longer waits is never decided.
+- What opens next after a decision, the clash warning, the exact toasts, which notes an approval wrote, and that their old pages leave the history and other tabs reload.
+- The approve everything line and `applied_at_once` apply to that mode only.
+- News: the app's own work is not news, what the app loaded itself is the baseline, a slow status answer keeps the old value, a replaced proposal counts as new, the queue reloads once for each differing answer, and rises add up only while their notice is live.
 
-Not protected: the clicks and requests in `AppView` and the review view, and that the view really skips the toast when `applied_at_once` holds. The poll timing and real backend answers are also unchecked; the tests use hand-written JSON.
+The tests in `crates/codelore-app/src/live/tests/mod.rs` check the pages built from proposals, such as the held warning and the retire list, not the rules here. `crates/codelore-app/src/app/tests.rs` checks nothing about the queue.
+
+Unprotected: the clicks and requests in `AppView` and the review view, that the view skips the toast when `applied_at_once` holds, and real backend answers.
 
 ## Gotchas
 

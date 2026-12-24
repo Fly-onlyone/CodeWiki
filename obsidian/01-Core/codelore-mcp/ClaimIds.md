@@ -47,6 +47,12 @@ Members:
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests use a fresh `ClaimIds` with made-up listings. Each listing gets a different id, which starts with the bridge's own id and fits the backend's limit of 64 characters. A note is submitted under the id of the listing that claimed it, whether it is named by its path or by its name in any case. A note not claimed here, or claimed in another repository, goes with the bridge's own id. A saved or proposed note is forgotten, and one refused with faults stays held.
+
+The tests do not cover two listings that hold the same note, two notes with the same name in one repository, or use from several threads at once. They also do not run `list_waiting_notes` and `submit_note`, so whether those tools call `hold` and `settle` is not checked there.
+
 ## Gotchas
 
 - Ids stay within the backend's 64-character limit.

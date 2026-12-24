@@ -40,6 +40,12 @@ This part of `AppView` connects the app to its backend and keeps that link worki
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file checks `Runs`, the record behind `AppView::run`. The promise is that a late result never replaces a newer page. When two runs overlap, the newer one may show its page. The older one, which ends last, may not once another page was asked for. The busy line keeps the label of a run still under way and clears only when the last one ends. A run that stands alone shows its page, unless the user opened a page meanwhile.
+
+The connection work itself has no check here. No test drives `connect`, `supervise`, `take_attempt` or `take_connection`. So a stale attempt that is not dropped, a result taken during an update, a replaced backend that keeps running, the reconnect banner and `reconnect` could all break unnoticed. No test covers the failure path of `run`, which either sets the error line or shows a toast, and none covers `take_read_list` or `reload_repo`.
+
 ## Gotchas
 
 - A held backend answers late and all at once. Without `Runs`, an older result would replace a newer page. `asked` must be called whenever a page is shown, or `finish` gives the wrong answer.

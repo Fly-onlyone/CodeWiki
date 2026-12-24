@@ -70,15 +70,17 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-All the tests of the file exercise `Suggestions` directly, with hand-written hits and no window or backend. They hold:
+The tests inside `crates/codelore-app/src/suggest.rs` exercise `Suggestions` directly, with hand-written hits and no window or backend. They hold:
 
 - Rows are numbered across the groups in the order Notes, Symbols, Files, and `target` returns the right action for each row, and nothing past the last.
 - The keys: with no row highlighted Enter has no chosen hit, Down enters the list and stops at the last row, Up goes back and from the first row returns to the field, and `typed` gives the keys back to the field. The keys stop at the last row the list drew.
-- `show_targets` shows hits the app found itself, as the sidebar filter does: the list opens with no highlight, replaces earlier groups, and a row can be chosen and reopened by the same text.
+- `show_targets` shows hits the app found itself, as the sidebar filter does: the list opens with no highlight, replaces earlier groups, and a row can be chosen. The list reopens for the same text.
 - An empty list is open but `down` does nothing.
 - Hits that come after `blur` open no list, and `reopen` brings it back for the same text. `reopen` works only for the text the hits were for, and not after `clear`, which also empties the groups.
 
-Not protected: `set_highlighted` is not called by a test, so the rule that a row past the last gives none is unchecked. The `task` field and its cancelling on `close` or `clear` are not tested, and `anchor` is just stored.
+The index also lists `crates/codelore-app/src/app/tests.rs`, but that file makes no check of `Suggestions`.
+
+Not protected: `set_highlighted` is not called by a test, so the rule that a row past the last gives none is unchecked. The `task` field and its cancelling on `close` or `clear` are not tested, and nothing checks what the app does with `anchor`.
 
 ## Gotchas
 

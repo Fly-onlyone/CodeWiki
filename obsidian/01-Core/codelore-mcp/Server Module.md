@@ -41,6 +41,12 @@ When the agent calls a tool, `call_tool` first copies the bridge and runs `scree
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests promise that the instructions name the skill of the plugin that started the server, the new name or the old one, and that nothing else in the text differs. The router is checked to hold the two review tools and the expected total of tools, so a tool group dropped from it would fail.
+
+The screen and the handling of refusals are tested on their own, outside this module. No test sends a call through `call_tool`, so nothing notices if the screen is no longer run before the router. The server's name, version and capabilities are unchecked, and so is whether the instructions mention every tool.
+
 ## Gotchas
 
 - The screen runs before the router, so a folder closed to agents starts no backend and gets only the refusal text.

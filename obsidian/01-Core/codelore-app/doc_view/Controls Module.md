@@ -61,6 +61,12 @@ This file draws the controls of a settings page: a setting's row, a select, and 
 cargo test -p codelore-app doc_view::tests::
 ```
 
+## What the tests protect
+
+The test file of `doc_view` reaches this module, but its checks are about strips, column widths, row keys and the place a page keeps after an update. None of them is about a setting row, a select or a secret field.
+
+So these could break without that file noticing: which line stands under a control (the lock reason before the news of a change), the wrapping of a control under its name in a narrow pane, the read-only text shown without page controls, the request that opens a select's list, the focus handle that lets the list give the focus back, the color of a choice's icon, and the states of a secret field.
+
 ## Gotchas
 
 - The secret's row keeps the control's height in every state, so the page does not jump when it changes.

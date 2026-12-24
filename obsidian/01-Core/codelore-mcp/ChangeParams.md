@@ -38,6 +38,12 @@ cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The listed test files build the bridge that serves `get_change_risk` and `get_impacted_tests`, but none of them calls either tool or builds a `ChangeParams`. The only related check counts all the tools the bridge offers, so it notices a tool that is added or removed.
+
+So these could break without those files noticing: the field names an agent sends, the default when `files` or `repo` is left out, and the schema text made from the doc comments.
+
 ## Gotchas
 
 - Both fields are optional, so an empty call is valid and means the working tree.

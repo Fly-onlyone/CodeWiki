@@ -61,16 +61,18 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests run the folder-taking twins (`read_in`, `write_in`, `remove_in`) against a scratch folder under the system temp folder, which each test deletes at its end. They hold these promises:
+The unit tests inside `crates/codelore-app/src/prefs.rs` run the folder-taking twins (`read_in`, `write_in`, `remove_in`) against a scratch folder under the system temp folder, which each test deletes at its end. They hold these promises:
 
 - A written value reads back, and a later write replaces it.
 - Writing creates the folder, also a nested one that does not exist yet.
 - A setting never written reads as not set, and one setting does not leak into another.
 - Whitespace around a value is dropped, and a blank value reads as not set.
-- Removing a setting makes it not set, and removing one that is missing, or from a folder that does not exist, raises no error.
-- Each setting is one file named after it with the extension `.txt`, which other code and users rely on to find or edit a setting by hand.
+- Removing a setting makes it not set, and removing a missing one, or from a folder that does not exist, raises no error.
+- Each setting is one file named after it with the extension `.txt`.
 
-Not protected: `dir`, `read`, `write` and `remove`, the public functions. No test here sets APPDATA or checks the app folder name, so the path to the real folder, the rename of the old CodeWiki folder, and the silent do-nothing when APPDATA is missing are unchecked in this file. A failed write (a read-only folder, a full disk) is not tested either; that the error is dropped is only visible in the code.
+The app tests in `crates/codelore-app/src/app/tests.rs` and the settings page tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` read and write no setting. The settings page tests hand the page ready-made values, such as whether the backdrop or tabs are on, so they pin how a choice is shown, not how it is stored.
+
+Unprotected: `dir`, `read`, `write` and `remove`, the public functions. No test here sets APPDATA or checks the app folder name, so the path to the real folder, the rename of the old CodeWiki folder, and the silent do-nothing when APPDATA is missing are unchecked. A failed write (a read-only folder, a full disk) is not tested either.
 
 ## Gotchas
 

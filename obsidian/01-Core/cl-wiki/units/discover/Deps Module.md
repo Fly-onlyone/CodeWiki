@@ -8,7 +8,7 @@ tags: [core, cl-wiki, module]
 
 ## What it does
 
-Once the units are known, CodeWiki must say which unit depends on which. These links feed the crate flow note and the dependency views. This module is the last step of discovery. It reads each language's own declarations first (project references, `go.mod`, CMake links, `package.json`) and falls back to imports between files.
+Once the units are known, CodeLore must say which unit depends on which. These links feed the crate flow note and the dependency views. This module is the last step of discovery. It reads each language's own declarations first (project references, `go.mod`, CMake links, `package.json`) and falls back to imports between files.
 
 ## Source
 
@@ -48,12 +48,22 @@ cargo test -p cl-wiki --lib suites::tests::
 cargo test -p cl-wiki --lib units::tests::
 ```
 
+## What the tests protect
+
+The tests of unit discovery build small repositories and read the dependencies that come out. They hold that:
+
+- a C# project depends on the projects it references, also when the path is written with `..` and backslashes;
+- a C# project that references nothing depends on what its code imports;
+- a Go module depends on the modules of the repository it `require`s or `replace`s by a folder, and one that names none is read from its imports;
+- a CMake program depends on the library target it links.
+
+The tests of manifests and suites build or use units but check no dependency link. Not checked: the packages a `package.json` names (`js_deps`), a `replace` that gives a version, self-references, the dropping of import edges for a unit that declares dependencies, and the flag `c_tests`.
+
 ## Gotchas
 
-- A unit that declares dependencies gets no import-based ones. A C# project that references nothing is read from imports like other languages.
+- A unit that declares dependencies on other units gets no import-based ones. A C# project that references nothing is read from imports like other languages. The `package.json` names are added on top, for every JavaScript unit.
 - Self-references are dropped and names are deduplicated.
-- Go `replace` entries count only when they point to a path inside the repository.
-- No test file reaches this code within three steps, as the index sees it.
+- A Go `replace` counts when its left side names a module of the repository, or its right side is a folder that holds one and gives no version.
 
 ## See also
 

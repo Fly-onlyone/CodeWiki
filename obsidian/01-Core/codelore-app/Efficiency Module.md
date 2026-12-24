@@ -75,9 +75,18 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests run on `Idler` alone, with times passed in, so they need no window and no Windows. They hold these promises: a focused window on screen is never idle; a window that lost the focus turns idle exactly after the grace; the focus back wakes it at once; minimized or hidden is idle at once, even if Windows leaves the focus on it; coming back on screen wakes it for a grace; pointer input restarts the grace on a visible window but not on a hidden one; a tray press wakes a hidden app for its shorter grace and does not cut a longer one; an app started for the tray is idle at once, and one started on screen is awake for the grace.
+The tests that check this module are unit tests inside `crates/codelore-app/src/efficiency.rs`. They run on `Idler` alone, with times passed in, so they need no window and no Windows. They hold these promises:
 
-Unprotected: everything that touches GPUI or Windows. No test checks `settle`, the single timer, that observers hear only changes, `init` applying the state when awake, or the effect on the process. The callers are checked only by running the app.
+- A focused window on screen is never idle.
+- A window that lost the focus turns idle exactly after the grace, and the focus back wakes it at once.
+- Minimized or hidden is idle at once, even if Windows leaves the focus on it. Coming back on screen wakes it for a grace.
+- Pointer input restarts the grace on a visible window but not on a hidden one.
+- A tray press wakes a hidden app for its shorter grace and does not cut a longer one.
+- An app started for the tray is idle at once. One started on screen is awake for the grace.
+
+The file `crates/codelore-app/src/settings_pages/tests/mod.rs` is listed as reaching this code, but it asserts nothing about idleness or efficiency mode. The tests in `crates/codelore-app/src/win32.rs` cover the tray menu mode and shortcuts, not `set_efficiency_mode`.
+
+Unprotected: everything that touches GPUI or Windows. No test checks `settle`, the single timer, that observers hear only changes, `init` applying the state when awake, or the effect on the process.
 
 ## Gotchas
 

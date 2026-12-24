@@ -72,16 +72,16 @@ cargo test -p codelore-app doc_view::tests::
 
 ## What the tests protect
 
-The tests run `Supervisor` with fake clock values (`Instant` plus seconds) and check each decision, with no network and no window. They hold:
+The tests inside `crates/codelore-app/src/connection.rs` run `Supervisor` with made-up clock values and check each decision, with no network and no window. They hold:
 
 - Loss: the backend is lost only after two silent polls in a row. An answer or a poll that was not made resets the count, and more silence once lost starts no new loss.
-- Which attempt: a lost local backend gets one `Full` attempt at once, then only `ProbeOnly` looks after the waits 5, 10, 20 and 30 seconds. A remote backend is only ever looked for.
-- Busy backends: a busy backend is never lost however often it is busy, makes no attempt, and is polled at doubling pauses. An answer to any request ends the busy state and restores the normal pause, but does not end a loss. A local one busy for the hang limit is lost once and gets a `Replace` attempt, then only looks. One whose process ended goes silent and is started again. A remote one is never replaced.
+- Which attempt: a lost local backend gets one `Full` attempt at once, then only `ProbeOnly` looks after waits that double from 5 to 30 seconds. A remote backend is only ever looked for.
+- Busy backends: a busy backend is not lost however often it is busy within the hang limit, makes no attempt, and is polled at doubling pauses. An answer to any request ends the busy state and restores the normal pause, but does not end a loss. A local one busy for the hang limit is lost and gets a `Replace` attempt, then only looks. One whose process ended goes silent and is started again. A remote one is never replaced.
 - Timing: one attempt runs at a time, and an answered poll during a loss makes the next attempt due now.
 - The offline page waits before its first look, and its looks never start a backend, also after `lose`.
 - Stale results: `restart` and `retry_now` drop the results of earlier attempts.
 
-The same list covers `Sequence`, the `Backoff` doubling and its cap, and the retry rules of the embedding server.
+The index also lists `crates/codelore-app/src/app/tests.rs` and `crates/codelore-app/src/doc_view/tests.rs`. Neither makes a check of the supervisor: they cover the window and the drawing of pages.
 
 Not protected: the app's real polling, the real starting or stopping of a backend, and the screens that show the loss. The tests assume the app passes the right `remote` flag and clock.
 

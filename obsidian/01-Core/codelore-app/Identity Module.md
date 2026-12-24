@@ -52,7 +52,7 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/identity.rs`. Two are pure, and two touch the machine: one uses a registry key of its own under the current user, named after the process, and one a temporary folder. Both clean up after themselves.
+The tests that check this module are unit tests inside `crates/codelore-app/src/identity.rs`. Two are pure and two touch the machine: one uses a registry key of its own under the current user, one a temporary folder. Both clean up.
 
 They hold these promises:
 
@@ -61,7 +61,9 @@ They hold these promises:
 - `update` writes both values the first time, writes nothing the second time, and the values read back with the same text and type.
 - `write_icon` returns an absolute path, writes the file the first time, skips it when the bytes are the same, and rewrites it when they change.
 
-What they leave unprotected: `register` itself. It joins the data folder, the real registry key of the app id and the two steps, and no test runs it, since that would write to the key Windows reads. The error paths, a registry that refuses a write or a folder that cannot be created, are not tried. Nothing checks that Windows shows the icon: that is seen only in a real notification. The tests run only on Windows.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about notification identity.
+
+Unprotected: `register` itself. It joins the data folder, the real registry key of the app id and the two steps, and no test runs it, since that would write to the key Windows reads. The error paths, such as a registry that refuses a write, are not tried. Nothing checks that Windows shows the icon: only a real notification does.
 
 ## Gotchas
 

@@ -45,6 +45,12 @@ The list of kept folders is a file the app reads itself, so no backend is needed
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file reaches this module in the dependency graph, but none of its checks is about the agents' settings.
+
+The settings page tests check the cards a user sees and the `review_step` rule that only a confirmation saves Approve everything. They do not run the code of this module. So these could break without any of those checks noticing: saving a switch and updating the state only on success, the error text after a failed save, disarming the review choice, reading the list of kept folders and marking missing ones, working out which projects are kept, the notes shown when a parent entry already covers a folder, and the folder dialog.
+
 ## Gotchas
 
 - An unreadable list counts as empty when kept projects are worked out, and Settings shows the error.

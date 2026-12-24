@@ -19,13 +19,13 @@ It stays in the tray when its window closes, and it can start with Windows. An i
 
 ## How it works
 
-`main` runs the start in a fixed order. It renames old CodeWiki data folders, sets the motion speed, starts logging and error reports, and takes the single-instance slot. A second launch hands its request to the first and ends. Then GPUI runs, `init_app` sets up the shared parts (the `mui` host, motion, backdrop, fonts, themes, zoom, key bindings), and `open_main_window` opens the window. Started with `--tray`, as Windows starts it at sign-in, the window is made but not shown.
+`main` runs the start in a fixed order. It renames old CodeWiki data folders, sets the motion speed, starts logging and error reports, and takes the single-instance slot. A second launch hands its request to the first and ends. It also catches Ctrl+C from a console, so that such a stop quits like the tray's Quit. Then GPUI runs, `init_app` sets up the shared parts (the `mui` host, motion, backdrop, tab settings, fonts, themes, zoom, key bindings), and `open_main_window` opens the window. Started with `--tray`, as Windows starts it at sign-in, the window is made but not shown.
 
-`AppView` is the one view of the window. A shell draws it, with the backdrop, title bar and generated page. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Things that happen outside GPUI, such as a second launch, a tray click or a notification click, are sent as `Event` through a channel and carried out by one task, so none runs while GPUI is in the middle of a frame.
+`AppView` is the one view of the window. A shell draws it, with the backdrop, title bar and generated page. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Events from outside GPUI, such as a second launch or a tray click, arrive as `Event` values through a channel, and one task carries them out, so none runs while GPUI is drawing a frame.
 
-The app asks the backend for its status every few seconds, for the tray and the list of waiting notes. The same loop feeds the connection supervisor, which decides when to try a lost backend again, and shows a banner while the backend is lost or busy.
+The app asks the backend for its status every few seconds, for the tray and the waiting notes. The same loop feeds the connection supervisor, which decides when to try a lost backend again, and shows a banner while the backend is lost or busy.
 
-Closing the window only hides it while a tray icon exists. Without one, closing ends the app, unless unsaved edits keep it open. Quitting asks the backend to stop within a short budget, unless it is a remote one or an update is installing. Several small modules own one concern each: `zoom` scales design units, `glass` fits the see-through surfaces to the theme's contrast, `efficiency` puts the process in efficiency mode while nobody uses it, and `motion` holds animations still.
+Closing the window only hides it while a tray icon exists. Without one, closing ends the app, unless unsaved edits keep it open. Quitting asks the backend to stop within a short budget, unless it is remote or an update is installing. Small modules own one concern each: `zoom` scales design units, `glass` fits the see-through surfaces to the theme's contrast, `efficiency` puts the idle process in efficiency mode, and `motion` holds animations still.
 
 ## Items
 
@@ -142,9 +142,9 @@ cargo test -p codelore-app
 
 ## What the tests protect
 
-The tests inside the crate hold the pure rules of the app in place, away from the screen. They check the zoom levels and steps, the wheel gesture, the glass levels and contrast of every bundled theme, the idle rules of efficiency mode, the motion choice, the registry entries for start-up, notifications and the old CodeWiki names, and that every icon and the logo load. A test also checks that the suggestion list stays readable in every bundled dark theme. Many other modules have tests of the same kind for their own logic.
+The tests inside the crate hold the pure rules of the app in place, away from the screen. They check the zoom levels and the wheel gesture, the glass levels and the contrast of the bundled themes, the idle rules of efficiency mode, the motion choice, and the registry entries for start-up, notifications and the old CodeWiki names. They also check that every icon and the logo load, and that the suggestion list stays readable in every bundled dark theme. The tests of the app's view hold where and how large the first window opens, which labels the toolbar gives up as it narrows, and what a start argument names. Many other modules have tests of the same kind for their own logic.
 
-They leave the window itself unprotected: no test opens the GPUI window, draws a frame or clicks a control. What is drawn, the order of `init_app` and the quit path are checked by hand and in the release test in a virtual machine.
+They leave the window itself unprotected: no test opens the GPUI window, draws a frame or clicks a control. Nothing checks what is drawn, the order of `init_app`, what the key bindings do or the quit path, beyond the rule that decides whether the backend is stopped.
 
 ## Gotchas
 

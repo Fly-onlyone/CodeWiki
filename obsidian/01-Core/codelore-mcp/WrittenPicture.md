@@ -38,6 +38,10 @@ cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The test files listed for this note exercise other arguments of the same file: projects, proposal review and the refusal check. None builds a `WrittenPicture`, reads one from JSON or submits a note with a picture. A renamed field or a picture lost on the way to the backend would go unnoticed by them.
+
 ## Gotchas
 
 - A picture belongs to a section the agent also sends. A section sent again without a picture loses the one it had.

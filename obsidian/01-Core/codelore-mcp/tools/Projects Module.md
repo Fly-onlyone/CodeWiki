@@ -47,6 +47,14 @@ This module holds the MCP tools about CodeLore's list of projects and about all 
 cargo test -p codelore-mcp tests::screen::
 ```
 
+## What the tests protect
+
+The tests run the tools against a stand-in backend and promise the owner's limits. Opening a kept folder is refused and its wiki is not read. A path that is no folder is not added. With opening turned off, no tool adds a folder, while listed projects still answer by path, id or name.
+
+Closing is refused until the owner turns it on, needs `repo`, never registers a path in order to remove it, and refuses a kept folder. A name that two projects share removes nothing, while an id still works. The list of repositories, the workspace view and the workspace contracts leave out kept repositories and the folders that hold them, and they refuse when the kept list cannot be read.
+
+Unprotected: the contracts of a single repository, the hotspot and error lines of the workspace view, its answer when no repository is registered, and the shared packages when some should be shown.
+
 ## Gotchas
 
 - `close_project` has no default for `repo`. The folder an agent runs in would be added again by its next call, so closing it would do nothing.

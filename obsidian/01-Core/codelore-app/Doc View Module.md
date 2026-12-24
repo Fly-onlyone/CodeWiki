@@ -100,7 +100,9 @@ They hold these promises:
 - The column floors of a table (`column_floors`): a column keeps room for the longest word of its head, a path breaks only after a slash, a command in a code span keeps its text up to a cap, a chip is never squeezed, a share cell keeps its bar and label, and a long text asks only a soft floor. When even the floors that never break are wider than the room, they are kept and `scrolls_sideways` says the table scrolls. Several cases name a real page that once broke.
 - Rows are keyed by what they do, not by their place, so removing one does not hand its state to the next.
 
-What they leave unprotected: all drawing. No test draws a block, a link, a select, a secret, the search field or a stat tile, and none checks that an action reaches `on_action`. The cached page, `notify_after_draw`, the `PageSlot` and the remeasure after a zoom change are verified only by running the app.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about drawing a page.
+
+Unprotected: all drawing. No test draws a block, a link, a select, a secret, the search field or a stat tile, and none checks that an action reaches `on_action`. The cached page, `notify_after_draw`, the `PageSlot` and the remeasure after a zoom change are verified only by running the app.
 
 ## Gotchas
 

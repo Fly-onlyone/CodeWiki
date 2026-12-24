@@ -92,16 +92,19 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests build each page from a `Model` filled by hand and read the resulting `Doc` as words, actions and fields. No window and no backend are involved. They hold what a user can do on each page:
+The tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` and `crates/codelore-app/src/settings_pages/tests/backend.rs` build each page from a `Model` filled by hand and read the resulting `Doc` as words, actions and fields. No window and no backend are involved. They hold what a user can do on each page:
 
-- Every category has a page under its own name, and each page offers its controls: every theme, animation and zoom choice, the switches for startup, last repository, remembered sidebar folders, background graph, tabs, auto explaining and the two agent switches. The notes-per-session select appears only while auto explaining is on, and keeps a stored count that is no preset.
+- Every category has a page under its own name, with its controls: every theme, animation and zoom choice, the switches for startup, last repository, remembered folders, background graph, tabs, auto explaining and the agents. The notes-per-session select appears only while auto explaining is on, and keeps a stored count that is no preset.
+- Choosing Approve everything only arms it; the warning and its confirmation behave as `review_step` says.
 - Typeahead is on only in selects whose choice stays on this machine.
-- Locks: a value set by the environment, a backend on another machine, a backend that cannot save keys, and an environment backend variable that wins over a saved one. A locked control shows why and offers no action. Error reports cannot be switched where the build or the environment decides.
+- Locks: a value set by the environment, a backend on another machine, a backend that cannot save keys, and a backend variable that wins over a saved one. A locked control shows why and offers no action. Error reports cannot be switched where the build or the environment decides.
 - Secrets show only their end, and can be replaced or removed.
-- Semantic search: the embedders with a test and a sync, only the rows of the chosen server, the models a server lists, the warning for an unlisted model, and the job card for running, failed and finished jobs.
-- Repositories, kept folders (list, empty, broken list with reset, missing folder), updates, diagnostics, and the keyboard page, which must hold a fixed list of chord and action lines, the tab keys included.
+- Semantic search: only the rows of the chosen server, the models a server lists, the warning for an unlisted model, and the job card for running, failed and finished jobs.
+- Repositories, kept folders, updates, diagnostics, and the keyboard page.
 
-Not protected: how a page looks, and the clicks that run these actions, which belong to the view. The keyboard test checks the page against its own hand-written list, not against the bindings in `main.rs`, so a binding added without the page goes unnoticed. A real backend answer is never loaded; the settings are hand-written JSON.
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about these pages.
+
+Unprotected: how a page looks, and the clicks that run these actions. The keyboard test checks the page against its own hand-written list, not against the bindings in `main.rs`. A real backend answer is never loaded; the settings are hand-written JSON.
 
 ## Gotchas
 

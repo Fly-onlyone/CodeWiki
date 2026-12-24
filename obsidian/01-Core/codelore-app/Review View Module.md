@@ -8,9 +8,9 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-A proposal is a change to a note that the owner edited by hand. A sync makes one when the code under the note changed, and a coding agent makes one when it explains such a note. The text waits until the owner approves or rejects it. This module is the review page of the app: it draws the queue of waiting proposals and runs the decisions.
+A proposal is a change that waits for the owner to approve or reject it. A sync makes one when the code under a note the owner edited by hand changed, and a coding agent makes one when it explains such a note. A retire proposal offers to delete notes about code that is gone. This module is the review page of the app: it draws the queue of waiting proposals and runs the decisions.
 
-The queue is at the left, each row with a checkbox, the note's name and, under it, one chip and the reason the proposal was made. The chip shows the kind. A proposal that a reviewer agent held for the owner shows a Held chip in place of it; when such a row has no reason, the line shows the kind. The open proposal is at the right, with the Approve and Reject buttons above it. While the mode is Approve everything, a red alert above them says new proposals are applied without review. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
+The queue is at the left, each row with a checkbox, the note's name and, under it, one chip and the reason the proposal was made. The chip shows the kind. A proposal that a reviewer agent held for the owner shows a Held chip in place of it; when such a row has no reason, the line shows the kind. The open proposal is at the right, with the approve and reject buttons above it. While the mode is Approve everything, a red alert above them says new proposals are applied without review. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
 
 In a narrow window the details pane steps aside on this page, so the open proposal keeps room (`details_make_way`).
 
@@ -71,13 +71,15 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-Two unit tests, inside `crates/codelore-app/src/review_view.rs`, hold the width rules of the page. They need no window.
+Two unit tests inside `crates/codelore-app/src/review_view.rs` hold the width rules of the page, with no window.
 
-The first holds `details_make_way`: on the review page, in a pane where the details would leave the proposal too little beside the queue, the details step aside. With the sidebar hidden, in a wider window, or on any other page, they stay.
+One holds `details_make_way`: on the review page, in a pane where the details would leave the proposal too little beside the queue, the details step aside. In a wider pane, or on any other page, they stay.
 
-The second holds `queue_width`: a wide centre pane gives the queue its full width, a narrow pane gives it the least it may have, between the two it takes its share, and it is never wider than the pane or below zero. In the narrow case the open proposal keeps more room than a fixed width would have left it.
+The other holds `queue_width`: a wide centre pane gives the queue its full width, a narrow pane gives it the least it may have, between the two it takes its share, and it is never wider than the pane or below zero. In the narrow case the open proposal keeps more room than a fixed width would have left it.
 
-What they leave unprotected is nearly all of the page. No test draws the queue or the buttons, opens a proposal, decides one, or runs `decide`. The rule that a retire proposal goes by its own route with its kept notes, the order of results, the reload of a stale queue and the news toasts are not checked here. The pure rules in `crates/codelore-app/src/review.rs` carry their own tests; the code that joins them to the view is checked only by running the app. The width in `review_queue` is drawn from `QUEUE_SHARE`, `QUEUE_MIN` and `QUEUE_WIDTH` again, apart from `queue_width`, so the two can drift apart without a test noticing. The chip and the line under the name have no test.
+The app tests in `crates/codelore-app/src/app/tests.rs` check nothing about the review page.
+
+What is unprotected is nearly all of the page. No test draws the queue or the buttons, opens a proposal, decides one, or runs `decide`. The rule that a retire proposal goes by its own route with its kept notes, the order of results, the reload of a stale queue and the news toasts are not checked. The pure rules in `crates/codelore-app/src/review.rs` carry their own tests; the code that joins them to the view is checked only by running the app. `review_queue` lays out its width from `QUEUE_SHARE`, `QUEUE_MIN` and `QUEUE_WIDTH` apart from `queue_width`, so the two can drift apart unnoticed.
 
 ## Gotchas
 

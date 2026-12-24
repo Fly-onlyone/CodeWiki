@@ -36,6 +36,14 @@ This module lets the bridge name itself to the backend, and track which wiki not
 cargo test -p codelore-mcp tests::texts::
 ```
 
+## What the tests protect
+
+The tests promise that the bridge names itself once per process: the id starts with the process id and stays the same. Each claiming listing gets a different id that builds on it and fits in the backend's limit of 64 characters.
+
+A claimed note is submitted under the id of the listing that claimed it, whether it is named by its vault path or by its name in any case, with or without `.md`. A note that was not claimed, or that belongs to another repository, goes under the bridge's own id. A submission that was saved or proposed frees the note. A submission with faults keeps it.
+
+The tests call the table directly. No test in this crate checks that the listing and submit tools call it. No test has two notes with the same file name, so which one a bare name picks is open.
+
 ## Gotchas
 
 - `agent_id` stays the same for the whole process; do not use it to tell two listings apart. Use the counted ids.

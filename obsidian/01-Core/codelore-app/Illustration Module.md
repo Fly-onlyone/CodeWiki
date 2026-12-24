@@ -59,16 +59,18 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/illustration.rs`. They never draw anything: they check the lists, numbers and mappings that drawing depends on.
+The tests that check this module are unit tests inside `crates/codelore-app/src/illustration.rs`. They never draw anything: they check the lists, numbers and mappings that drawing depends on.
 
 They hold these promises:
 
-- Every component of the picture library from `cl_illustrate` has a branch in `render`. The test compares the library's names with a list of the four drawn ones, so a component added to the library fails until the renderer learns it.
+- The picture library from `cl_illustrate` holds exactly the four components that the test names as drawn, so a component added to the library fails until someone updates that list and the renderer.
 - A callout without a tone, or with `info`, is information. `warning` and `success` map to their tones, and `danger` maps to the error tone.
 - A full row of boxes, with the room of an arrow after each, fits the note's reading column.
-- `rows` spreads the boxes evenly over as few rows as allowed: four boxes make two rows of two, never three and one. For every flow length up to the maximum the rows add up to the box count and none holds more than the row limit.
+- `rows` spreads the boxes evenly over as few rows as allowed: four boxes make two rows of two, never three and one. For every flow length up to the maximum, the rows add up to the box count and none holds more than the row limit.
 
-What they leave unprotected: the look of a picture. No test renders a step, an arrow, a numbered disc or an alert, so the layout, the arrow after the last box of a row, and the wrapping in a narrow pane are checked only by eye. Blank text being treated as absent, the `[Name]` fallback for an unknown component, and a `Step` outside a flow are not tested either.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about pictures.
+
+Unprotected: the look of a picture. No test renders a step, an arrow, a numbered disc or an alert, so the layout, the arrow after the last box of a row, and the wrapping in a narrow pane are checked only by eye. The test of the component list does not call `render`, so a name added to the list without a branch passes. Blank text being treated as absent, the `[Name]` fallback, and a `Step` outside a flow are not tested.
 
 ## Gotchas
 

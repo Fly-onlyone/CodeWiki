@@ -47,6 +47,12 @@ Each setting row (`row` in [[Doc View Module]]) is a label column, a gap and a c
 cargo test -p codelore-app doc_view::tests::
 ```
 
+## What the tests protect
+
+I found no test that checks a value of this module. The listed test file, that of the page builder, checks how tables split into strips, how wide their columns stay, how rows are told apart and where a page stays after a live update. None of it reads these constants.
+
+So a changed width or padding, a row that no longer fits its pane, or a room for tables computed wrongly would break no test. These are judged by eye, on screen.
+
 ## Gotchas
 
 - Label width (240), row gap (24) and control width (360) add up to 624, which fits in the 760 measure with room for the page padding. Change one and check the others.

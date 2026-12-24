@@ -84,16 +84,17 @@ cargo test -p codelore-mcp tests::texts::
 
 ## What the tests protect
 
-The inline tests call the plain functions with paths and JSON values, so they need no backend. They hold these promises:
+The tests inside `crates/codelore-mcp/src/guard.rs` call the plain functions with paths and JSON values, so they need no backend. They hold these promises:
 
-- A session folder covered by a closed entry is refused, and so is a covered `CLAUDE_PROJECT_DIR`. A relative `CLAUDE_PROJECT_DIR` is made absolute first. A session folder that holds a closed entry is refused, and the refusal names that entry. An uncovered session is open.
-- A list that cannot be read refuses the call and names the file.
-- `repo_arg` sorts values into paths and names. A value with a drive and no root counts as an absolute path.
-- A missing path is looked up by its last component. The backend is never given a bare word: it gets a repository id or a folder under the working directory, and an unmatched word is refused when that folder is covered.
-- An id or name resolves to its path, and `path_of` matches by id alone.
-- `hide_repos` drops covered entries and entries that hold a closed one. `hide_in_workspace` drops hidden repositories and shared dependencies left with fewer than two. `hide_in_contracts` drops hidden rows and providers.
+- A session folder covered by a closed entry, or one that holds it, is refused, and the refusal names the entry. A relative `CLAUDE_PROJECT_DIR` is made absolute first. A list that cannot be read refuses the call and names the file.
+- A `repo` value is read as a path or a name. The backend never gets a bare word, and a missing path is looked up by its last component.
+- Closed repositories leave the repository list, the workspace view and the contract lists.
 
-What they leave unprotected: no test in this file calls `listed_project`, `worktree_parent` or `find_by_path`, which decide what a call reaches when agents may not add projects. The known limit of `hide_in_contracts`, a visible route called only by a hidden repository, is not pinned. Reading the real closed-folders file is also outside these tests.
+Two files run the bridge against a stand-in backend and hold what an agent sees. `crates/codelore-mcp/src/tests/screen.rs` holds that a kept repository is refused by path, id or name, also when it is reached through the name fallback or was looked up too late, and that no tool runs for it. `crates/codelore-mcp/src/tests/projects.rs` holds the rules for adding projects. With that switched off nothing is registered; a listed project answers by path, id or name; a folder answers for a listed one only in the same checkout; a linked worktree is told what it is. A name that two projects share removes nothing.
+
+The index also lists `crates/codelore-mcp/src/tests/backend.rs` and `crates/codelore-mcp/src/tests/texts.rs`. They check the backend connection and the wording of answers, not the guard.
+
+Unprotected: the limit of `hide_in_contracts`, a visible route called only by a hidden repository, is not pinned. No test covers `listed_project` when `git` is missing.
 
 ## Gotchas
 

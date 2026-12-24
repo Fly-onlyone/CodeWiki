@@ -25,13 +25,13 @@ Imported by 5 source files. Main users:
 
 ## Wire-up
 
-`crates/codelore-app/src/mui.rs` is one line of code, `pub use gpui_mui::*`, so the app's files write `mui::button::Button`, `mui::motion::scaled` and so on. A few files import the crate by its own name: `contrast` in the entry file (kept under its old path for the glass and the themes), and the icon types in [[Icons Module]].
+`crates/codelore-app/src/mui.rs` re-exports the whole crate with `pub use gpui_mui::*`, so the app's files write `mui::button::Button`, `mui::motion::scaled` and so on. A few files import the crate by its own name: `contrast` in the entry file (kept under its old path for the glass and the themes), and the icon types in [[Icons Module]].
 
 The crate cannot know the app, so `main` lends it what it needs at start. First `mui::motion::speed::set` gets the value that `mui::motion::parse_scale` makes of the motion scale variable (`CODELORE_MOTION_SCALE`, read as `MOTION_SCALE` through `cl_core::env::var`). Then, in `init_app` and after `gpui_kit::init`, a `mui::Host` is filled with the app's name and logo, `glass::lend` and `themes::lend` add the glass and the brand colors, and `host.set` registers it. [[Zoom Module]] hands its factor to the crate's `scale` module and re-exports `factor` and `px`. `AppAssets` in [[Icons Module]] chains the app's own icons first and then the crate's `Assets`.
 
 Entrances use the crate's `Enter`. The app adds `Enter::page()`, `Enter::card(i)` and `Enter::row(i)` in [[Entrances Module]], while `Enter::dialog()` and `Enter::toast()` are the crate's own, used for the palette, the diagram viewer and toasts.
 
-The entry file also draws the find card and the sidebar's search icon with the crate's `IconButton`, `TextField` and `surfaces::paper`. It sizes the card from `mui::text_field::HEIGHT`, and the sidebar's filter row from the same constant.
+The app's view modules under `crates/codelore-app/src/app/` draw the find card and the sidebar's filter with the crate's `IconButton`, `TextField` and `surfaces::paper`. The find card's reveal inset and the filter row's height both come from `mui::text_field::HEIGHT`.
 
 Once in each frame the app calls `mui::motion::drawer` for the sidebar, the details pane and the sidebar's filter field. It takes a key and the wanted state and returns a number from 0 to 1 that eases toward it.
 

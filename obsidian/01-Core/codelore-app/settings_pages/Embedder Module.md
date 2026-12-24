@@ -63,6 +63,22 @@ cargo test -p codelore-app settings_pages::tests::backend::
 cargo test -p codelore-app settings_pages::tests::
 ```
 
+## What the tests protect
+
+The tests build the Search page from made-up backend answers.
+
+- Every provider can be chosen. Each server shows only its own address and key rows, and word forms and none show no server rows.
+- The start hints for llama.cpp, mistral.rs and Ollama keep their commands, set as code. The mistral.rs command keeps `--host 127.0.0.1`.
+- The key-storage line shows for a server with a key and not for one without.
+- A listed server offers a choice. With no list, or a list of another server, the model is typed.
+- An unreachable server says why and that CodeLore tries again.
+- A chosen model that is not listed stays chosen and is warned about. Ollama's `latest` tag counts as listed.
+- A value set by an environment variable is locked and names the variable.
+- Test cannot be pressed while a test runs.
+- A choice sent to the backend never uses `typeahead`.
+
+Unchecked: the words for an embedder that is off, the color of a failed test, and what `probe_embed_models` does in the app to fetch a list.
+
 ## Gotchas
 
 - Ollama accepts a model name without a tag as its latest tag, so `lists` also matches the name with `:latest` added. Other servers need an exact match.

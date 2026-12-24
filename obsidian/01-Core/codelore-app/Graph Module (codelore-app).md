@@ -70,20 +70,22 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/graph.rs`. They need no window: they build small graphs from JSON, and large synthetic ones from `GraphData::stress`.
+The tests that check this module are unit tests inside `crates/codelore-app/src/graph.rs`. They need no window: they build small graphs from JSON, and large synthetic ones from `GraphData::stress`.
 
 They hold these promises:
 
 - `from_json` drops an edge that points at a missing node and an edge from a node to itself, and keeps the largest rank.
-- `Camera::fit` shows every node, and `visible_nodes` then returns all of them.
-- The conversions, `pan` and `zoom_at` behave as Camera promises.
+- `Camera::fit` shows every node.
+- The conversions, `pan` and `zoom_at` behave as `Camera` promises, and the zoom stops at its upper limit.
 - `pick` returns the nearest node near a click and nothing in empty space.
-- `visible_edges` returns exactly the limit on a large graph and nothing for a limit of zero. `visible_nodes` drops most nodes when the view is zoomed in. `label_candidates` returns the highest-ranked nodes first.
-- `place_labels` drops a label that would overlap a higher-ranked one, keeps a far one, and never keeps more than the limit. A wider name gets a larger `label_width`. `label_box` starts past the node's edge and is centred on the node.
-- `density_cells` stays within a bound set by the view size, not the graph size, and counts every node inside the view once.
+- `visible_edges` returns exactly the limit on a large graph and nothing for a limit of zero. `visible_nodes` drops most nodes when zoomed in. `label_candidates` returns the highest-ranked nodes first.
+- `place_labels` drops a label that would overlap a higher-ranked one, keeps a far one, and never keeps more than the limit. `label_box` starts past the node's edge and is centred on the node.
+- `density_cells` stays within a bound set by the view size, and counts every node inside the view once.
 - A node with more rank, or a higher zoom, gets a larger `radius`.
 
-What they leave unprotected: `from_json` on missing or wrongly typed fields, `cell_size` at its lower limit of 6, which community a cell takes, and the exact result of the even sampling in `visible_edges`. The test of the cell bound uses a loose limit, so a small change in the cell count passes unnoticed. `place_labels` is tested with a fixed box size, not with real names, and the gap between boxes has no check of its own. No test checks that `pick` and the drawing use the same radius.
+The file `crates/codelore-app/src/app/tests.rs` is listed as reaching this code, but it asserts nothing about the graph.
+
+Unprotected: `from_json` on missing or wrongly typed fields, `cell_size` at its lower limit of 6, which community a cell takes, and the exact result of the sampling in `visible_edges`. The bound on the cell count is loose. No test checks that `pick` and the drawing use the same radius.
 
 ## Gotchas
 

@@ -46,13 +46,18 @@ Notes can hold Mermaid diagrams. This module draws them in the app: it turns the
 cargo test -p codelore-app app::tests::
 ```
 
+## What the tests protect
+
+The app's test file reaches this module in the dependency graph, but it has no check of its own for it. No test there builds a page with a diagram, draws one, or releases a picture.
+
+So these could break without this file noticing: the line left in place of a diagram still being drawn, the stand-in picture of another scale, the fall back to source text, the handling of a picture that will not decode, the release of pictures from GPUI's atlas, and the size a picture is shown at.
+
 ## Gotchas
 
 - GPUI shows a picture pixel for pixel, so the width comes from the picture's pixels over its pixels per unit. Using the raw pixel size would draw it too large on a sharp screen.
 - A painted picture keeps its texture and its decoded copy (up to 64 MB) until `drop_image` is called. A picture that is let go but never released leaks memory.
 - Drawing takes seconds in a debug build, and the first one in a session reads every installed font.
 - A source that cannot be drawn at all (`render_png_drawn` fails) is kept as source text for good. A picture that draws but does not decode is logged without the diagram's text and marked failed.
-- No test file reaches this code.
 
 ## See also
 

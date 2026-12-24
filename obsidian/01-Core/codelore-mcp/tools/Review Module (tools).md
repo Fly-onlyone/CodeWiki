@@ -52,6 +52,14 @@ On approve, it first reads the proposal. A retire proposal (which deletes notes)
 cargo test -p codelore-mcp tests::review::
 ```
 
+## What the tests protect
+
+The tests promise that a reviewer decides only while auto review is on, and that a missing settings file counts as off. A proposal that deletes notes is never approved. A hold needs a reason, any word other than approve or hold is refused, and no request rejects. Both decisions use the review route, not the one a person uses. The model name and the reason reach the backend on one line, and a backend error reaches the reviewer.
+
+Reading works while auto review is off and changes nothing. In the list, held proposals come last and are marked to skip, and a proposal without a kind shows as a sync one. A long diff is cut, with a count of the lines left.
+
+Unprotected: an empty model id, the cut of a very long model name, and a proposal id that needs encoding or is blank.
+
 ## Gotchas
 
 - Refusals are normal text, not errors, so the agent reads them and goes on.

@@ -60,7 +60,7 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/motion.rs`. They run on plain values, with no window and no preferences file, so they test the decision rule and the stored text of [[MotionPref]] only.
+The unit tests inside `crates/codelore-app/src/motion.rs` run on plain values, with no window and no preferences file. They test the decision rule and the stored text of [[MotionPref]] only.
 
 They hold these promises:
 
@@ -69,7 +69,9 @@ They hold these promises:
 - The default follows Windows. `System` gives Windows's answer back, and `Reduced` and `Full` override it in both cases.
 - Keys and labels are different for each choice.
 
-What they leave unprotected: the functions of this module that use GPUI, `init`, `current` and `set`. No test checks that `init` reads the saved choice, that `set` writes it and applies it, that the Windows value is kept so a return to `System` works, or that `init` must run after `gpui_kit::init`. Nor do they test that an animation in the app really stays still under reduced motion: that is the job of the `mui` components, and it is checked by running the app.
+The settings page tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` check what the user sees of these choices. The Appearance page offers all of them under the names "follow Windows", "reduced" and "full", and each option sends its own action. When animations are off, the page says so. These tests hand the page a ready-made choice and state; they never call this module's functions.
+
+Unprotected: `init`, `refresh`, `current` and `set`, the functions that use GPUI. No test checks that `init` reads the saved choice, that `set` writes and applies it, that the Windows value is kept so a return to `System` works, that idleness adds to the reduction, or that `init` must run after `gpui_kit::init`. Nor does a test check that an animation really stays still under reduced motion.
 
 ## Gotchas
 

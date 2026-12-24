@@ -83,16 +83,16 @@ cargo test -p codelore-app settings_pages::tests::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codelore-app/src/doc.rs`. One of them builds a `Doc` by hand, with a heading, a table and a card, and reads it back.
-
-It holds these promises of `Doc`:
+Unit tests inside `crates/codelore-app/src/doc.rs` build a page by hand and read it back:
 
 - `headings` lists section headings and card titles in order, and opens out the body of a card.
-- `tables` and the table's plain text give the rows as the reader sees them.
-- `words` starts with the title and the lead, then one line per block, and writes a card with its chips.
-- `actions` returns the links of the page in order, including a link inside a card. Another test shows that a row's aside actions follow the row's own action.
+- `tables` and a table's plain text give the rows as the reader sees them.
+- `words` starts with the title and the lead, and writes a card with its chips.
+- `actions` returns the links of the page in order, including a link inside a card, and a row's aside actions after the row's own.
 
-What they leave unprotected: the rules for controls. No test checks that `actions` skips a locked switch, select or secret and a disabled button, that `fields` lists a locked field, or that a saved secret lists replace and remove. `Doc::new` with `lead`, `push` and `text` are only used to set up the page, so they are not tested on their own. Page tests in other modules read their pages with these helpers, so a mistake here would show up there, with a less direct message.
+Many page tests read their pages with these helpers, so they hold the control rules too. The settings tests in `crates/codelore-app/src/settings_pages/tests/mod.rs` and `crates/codelore-app/src/settings_pages/tests/backend.rs` check that a locked switch or select offers no action, that a saved secret has replace and remove and no input, and that each category's page has a title and blocks. The Home and report tests in `crates/codelore-app/src/live/tests/home.rs` and `crates/codelore-app/src/live/tests/mod.rs` check the order of blocks, the actions and the words of whole pages. `crates/codelore-app/src/doc_view/tests.rs` checks that a `Doc` is cut into strips in order, and an empty one is only its title.
+
+Unprotected: that `fields` lists a locked field. `Doc::new` with `lead`, `push` and `text` have no test of their own; the page tests use them indirectly.
 
 ## Gotchas
 

@@ -68,17 +68,19 @@ cargo test -p codelore-app review::tests::
 
 ## What the tests protect
 
-The inline tests need no window: they build `Notice` values and drive `Toasts` with a fake clock. They hold these promises:
+The tests inside `crates/codelore-app/src/toasts.rs` need no window: they build `Notice` values and drive `Toasts` with a made-up clock. They hold these promises:
 
 - A pushed toast shows, the newest is last, and a notice with the same key replaces the shown one and gets a new sequence number.
 - At most three toasts stay, the oldest goes, and the list of leaving toasts stays bounded.
 - `expire` removes only the toast that still has its sequence number, and `dismiss` removes by key.
-- `system` makes a Windows notification tagged with the key, with an empty body when there is none and one button when there is an action. `route` runs the action for a click on the button or the body. A notice without an action only shows the window. A later notice with the same tag answers the click, and only the latest eight sent notices are kept.
+- `system` makes a Windows notification tagged with the key, with an empty body when there is none and one button when there is an action. `route` runs the action for a click on the button or the body, also for an offered notice. A later notice with the same tag answers the click, and only the latest eight sent notices are kept.
 - A throttled notice waits a minute after the last one with its key, and a notice that does not repeat is never held.
 - `place` sends unasked news to Windows as well when the window lies behind another. A notice shown both ways still waits for Windows, and a toast drops the waiting notice with its key.
-- `live` is true while a toast shows or for a minute in Windows, and each topic has its own icon.
+- `live` is true while a toast shows, while a notice waits, or for a minute after Windows showed it. Each topic has its own icon.
 
-What they leave unprotected: the drawing in `main.rs`, the real timers that call `expire` and `take_due`, and the actual send through [[Notifier Module]]. The order push-then-offer for `Place::Both` is kept only by the caller; only the two-way tests exercise its result.
+`crates/codelore-app/src/review/tests.rs` checks the notices that the review page builds: their title, body, tone, topic, action and that two of them have different keys. It does not drive the toast stack. The index also lists `crates/codelore-app/src/app/tests.rs`, which checks nothing here.
+
+Unprotected: the drawing in `main.rs`, the real timers that call `expire` and `take_due`, and the actual send through [[Notifier Module]]. The order of push and then offer for `Place::Both` is kept only by the caller.
 
 ## Gotchas
 

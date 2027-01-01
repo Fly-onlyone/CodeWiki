@@ -59,6 +59,21 @@ impl AppView {
         .detach();
     }
 
+    /// Bring the window to the main screen when it was activated beside every
+    /// one: the taskbar and Alt+Tab restore it without an [`Event`]. In a task
+    /// of its own, between two updates, as in [`Self::listen`].
+    pub(crate) fn keep_window_on_screen(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(hwnd) = self.hwnd.filter(|hwnd| !win32::is_on_a_screen(*hwnd)) else {
+            return;
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Some(home)) = this.update_in(cx, |_, _, cx| first_place(cx)) {
+                win32::keep_on_screen(hwnd, home);
+            }
+        })
+        .detach();
+    }
+
     /// Carry out one event. Returns whether the window is to be shown and
     /// brought to the front afterwards.
     pub(crate) fn handle_event(&mut self, event: Event, cx: &mut Context<Self>) -> bool {

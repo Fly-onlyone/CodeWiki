@@ -27,9 +27,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CallWindowProcW, DefWindowProcW, GWLP_WNDPROC, GetForegroundWindow,
     GetSystemMetrics, GetWindowPlacement, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
     SIZE_MAXIMIZED, SIZE_MINIMIZED, SIZE_RESTORED, SM_CXSMICON, SPI_GETWHEELSCROLLLINES,
-    SPI_GETWORKAREA, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
-    SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WM_CLOSE,
-    WM_SIZE, WNDPROC,
+    SPI_GETWORKAREA, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOZORDER, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow,
+    SystemParametersInfoW, WINDOWPLACEMENT, WM_CLOSE, WM_SIZE, WNDPROC,
 };
 
 /// A window of this process, as Windows names it. Only [`hwnd`] makes one,
@@ -191,7 +191,8 @@ fn screens() -> Vec<Area> {
 }
 
 /// Move a window that lies beside every screen to `home`, on the main one;
-/// any other stays. Call before a window is shown again.
+/// any other stays. Call before a window is shown again, and when it was
+/// activated, since the taskbar restores it without the app.
 ///
 /// A window gets there when its monitor was unplugged. It was also seen after
 /// the app had hung: its normal place had become -32000, -32000, where
@@ -220,12 +221,16 @@ pub fn keep_on_screen(window: Hwnd, home: Area) {
     // would undo the snap.
     let restored = (minimized || maximized)
         .then(|| Area::from(placement.rcNormalPosition).moved(work.left, work.top));
-    let Some(place) = place_to_show(now, restored, &screens(), home) else {
+    let screens = screens();
+    let Some(place) = place_to_show(now, restored, &screens, home) else {
         return;
     };
     log::warn!("the window lay beside every screen, at {now:?}, restored {restored:?}: moved back");
     if minimized || maximized {
-        // It stays minimized or maximized, and is restored to `place`.
+        // It stays minimized or maximized, and is restored to its own place,
+        // or to `place` when that is lost as well.
+        let seen = |area: &Area| screens.iter().any(|screen| area.shows_on(*screen));
+        let place = restored.filter(seen).unwrap_or(place);
         let place = place.moved(-work.left, -work.top);
         placement.rcNormalPosition = RECT {
             left: place.left,
@@ -233,9 +238,21 @@ pub fn keep_on_screen(window: Hwnd, home: Area) {
             right: place.right,
             bottom: place.bottom,
         };
-        // SAFETY: as for `hide`; the call reads `placement`, which lives
-        // until it returns.
-        unsafe { SetWindowPlacement(window.raw(), &placement) };
+        // Windows moves no window that is maximized already, so one that
+        // cannot be seen is restored there first and maximized on that screen
+        // again. One that can be seen stays on its screen.
+        let again = now.is_some_and(|area| !seen(&area));
+        if again {
+            placement.showCmd = SW_SHOWNORMAL as u32;
+        }
+        // SAFETY: as for `hide`; the first call reads `placement`, which lives
+        // until it returns, and the second takes numbers only.
+        unsafe {
+            SetWindowPlacement(window.raw(), &placement);
+            if again {
+                ShowWindow(window.raw(), SW_SHOWMAXIMIZED);
+            }
+        }
         return;
     }
     // Twice: on the way to a screen of another scale the window is resized to
@@ -1051,13 +1068,18 @@ mod tests {
     /// A real window of this thread, never shown, where Windows keeps
     /// minimized ones. Destroy it with `DestroyWindow`.
     fn hidden_window() -> Hwnd {
+        window_with(0)
+    }
+
+    /// [`hidden_window`] with the extended styles `styles`.
+    fn window_with(styles: u32) -> Hwnd {
         use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_OVERLAPPEDWINDOW};
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
         // SAFETY: the class is one of Windows' own and its name ends in a
         // zero; no parent, menu, module or parameter is given.
         let raw = unsafe {
             CreateWindowExW(
-                0,
+                styles,
                 class.as_ptr(),
                 std::ptr::null(),
                 WS_OVERLAPPEDWINDOW,
@@ -1150,6 +1172,46 @@ mod tests {
         assert!(!lost);
         assert_eq!(moved, (home, true, false));
         assert_eq!(left_alone, home);
+    }
+
+    /// As the hunt of 0.11.3 found it: Windows does not move a window that is
+    /// maximized already for a new normal place alone. It keeps the user's own
+    /// place to restore to when that one is on a screen.
+    #[test]
+    fn a_lost_maximized_window_is_maximized_on_a_screen_again() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            IsZoomed, SW_RESTORE, SW_SHOWMAXIMIZED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+            SetWindowPos, ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        };
+        // Layered and given no opacity, it is on screen and nobody sees it.
+        let window = window_with(WS_EX_LAYERED | WS_EX_NOACTIVATE);
+        let work = main_work_area().unwrap();
+        let home = area(0, 0, 640, 480).moved(work.left + 20, work.top + 20);
+        let own = area(0, 0, 500, 400).moved(work.left + 60, work.top + 50);
+        let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+        let none = std::ptr::null_mut();
+        let mut rect = RECT::default();
+        // SAFETY: the window is this test's, made on this thread; the calls
+        // take numbers, and `rect` outlives the last one.
+        let (lost, maximized) = unsafe {
+            SetWindowPos(window.raw(), none, own.left, own.top, 500, 400, flags);
+            ShowWindow(window.raw(), SW_SHOWMAXIMIZED);
+            SetWindowPos(window.raw(), none, -32000, -32000, 0, 0, flags | SWP_NOSIZE);
+            let lost = !is_on_a_screen(window);
+            keep_on_screen(window, home);
+            (lost, IsZoomed(window.raw()) != 0)
+        };
+        let back = is_on_a_screen(window);
+        // SAFETY: as above.
+        unsafe {
+            ShowWindow(window.raw(), SW_RESTORE);
+            GetWindowRect(window.raw(), &mut rect);
+            DestroyWindow(window.raw());
+        }
+        assert!(lost);
+        assert!(back);
+        assert!(maximized);
+        assert_eq!(Area::from(rect), own);
     }
 
     #[test]

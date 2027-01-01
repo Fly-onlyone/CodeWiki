@@ -54,8 +54,11 @@ impl AppView {
             cx,
         );
         [
-            cx.observe_window_activation(window, |_, window, cx| {
+            cx.observe_window_activation(window, |this, window, cx| {
                 efficiency::activation(window.is_window_active(), cx);
+                if window.is_window_active() {
+                    this.keep_window_on_screen(window, cx);
+                }
             }),
             cx.observe_window_visibility(window, |_, visibility, _, cx| {
                 efficiency::visibility(visibility.is_visible(), cx);

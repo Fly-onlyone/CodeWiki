@@ -2591,7 +2591,7 @@ $layout = @{
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)
     tab         = @(330, 112)   # the first tab
     tab2        = @(440, 112)   # the second tab, when the first is 'Wiki map' (it ends near 370)
-    noteLink    = @(350, 503)   # the link 'cl-core' of _HOME, with the window at 992x688 (0.11.1: the renamed crate is narrower, a line less above it)
+    noteLink    = @(350, 478)   # the link 'cl-core' of _HOME, with the window at 992x688 (since 0.11.2 the text above it is a line shorter: no architecture flows are named where there are none)
     detailsBlank = @(-130, 600) # empty space in the details pane of _HOME, below its source list
     reviewAll   = @(311, 158)   # the review queue's header checkbox (select all)
     reviewRow3  = @(388, 304)   # the queue's third row, its label
@@ -2702,7 +2702,7 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
     $change = Get-ImageChange (Join-Path $shots $taken.on) (Join-Path $shots $taken.off)
     Add-Result -Id "BG2" -Title "The background graph in a narrow window" -Expect "the two pictures differ where the graph is" `
         -Status $(if ($change -ge 0.003) { "pass" } else { "fail" }) -Shots @($taken.on, $taken.off) `
-        -Observed "window 992x688 on the wiki map: $([math]::Round($change * 100, 1)) percent of the screen changed between graph on and off; read the first screenshot: the sidebar and the details pane are both open, dots and links show in the narrow strips beside the page and faintly behind the two panes, and no text is harder to read for them; the second: none"
+        -Observed "window 992x688 on the wiki map: $([math]::Round($change * 100, 1)) percent of the screen changed between graph on and off; read the first screenshot: the sidebar and the details pane are both open, dots and links show faintly behind the two panes (the page fills the room between them, so there are no strips beside it), and no text is harder to read for them; the second: none"
 }
 
 # Forget which sidebar folders are open (sidebar_tree.rs keeps them per repository in
@@ -5282,9 +5282,11 @@ function Complete-PvUiCase {
 #                   (it was at 561), right edge at 958; the same offset from its top as before.
 #   factsSwitch:    186-agents-facts-clicked-off.png, the track spans screen x 925 to 961 and y 408
 #                   to 421, at the right of its row after the help; its middle.
+# 0.11.3 gave the text under "Kept from coding agents" a third line, and the end of the page moved
+# up by it: factsSwitch is at screen y 386 to 400 in 229-agents-facts-clicked-off.png of its full pass.
 $layout.proposalSelect = @(762, 276)
 $layout.proposalConfirm = @(869, 392)
-$layout.factsSwitch = @(927, 403)
+$layout.factsSwitch = @(927, 381)
 $settingsNotches = 4
 
 # ---------------------------------------------------------------- CV1 and CV2, the coverage page

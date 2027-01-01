@@ -103,7 +103,7 @@ impl AppView {
     /// minimized, and not beside every screen.
     pub(crate) fn window_on_screen(&self) -> bool {
         self.hwnd.is_none_or(|hwnd| {
-            win32::is_visible(hwnd) && !win32::is_minimized(hwnd) && win32::touches_a_screen(hwnd)
+            win32::is_visible(hwnd) && !win32::is_minimized(hwnd) && win32::is_on_a_screen(hwnd)
         })
     }
 

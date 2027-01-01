@@ -17,9 +17,7 @@ use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, HDC, HMONITOR, MONITOR_DEFAULTTONULL, MonitorFromWindow,
-};
+use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -84,12 +82,19 @@ pub fn is_minimized(window: Hwnd) -> bool {
     unsafe { IsIconic(window.raw()) != 0 }
 }
 
-/// Whether any part of the window lies on a screen. One can be "visible" to
-/// Windows and lie beside every screen ([`keep_on_screen`]).
-pub fn touches_a_screen(window: Hwnd) -> bool {
-    // SAFETY: as for `hide`; the call only reads where the window is.
-    unsafe { !MonitorFromWindow(window.raw(), MONITOR_DEFAULTTONULL).is_null() }
+/// Whether the window lies on a screen, so that someone can see it. One can be
+/// "visible" to Windows and lie beside every screen ([`keep_on_screen`]).
+pub fn is_on_a_screen(window: Hwnd) -> bool {
+    let mut rect = RECT::default();
+    // SAFETY: as for `hide`; the call writes one `RECT` to `rect`, which lives
+    // until it returns.
+    let read = unsafe { GetWindowRect(window.raw(), &mut rect) } != 0;
+    read && screens().iter().any(|s| Area::from(rect).shows_on(*s))
 }
+
+/// How much of a window, across and down, must lie on a screen to count: more
+/// than its invisible border, which reaches a few pixels onto the next screen.
+const LEAST_SHOWN: i32 = 40;
 
 /// A rectangle in the pixels of the screens, as Windows counts them over all
 /// of them: the main screen's left top corner is at 0, 0.
@@ -102,11 +107,10 @@ pub struct Area {
 }
 
 impl Area {
-    fn touches(self, other: Area) -> bool {
-        self.left < other.right
-            && other.left < self.right
-            && self.top < other.bottom
-            && other.top < self.bottom
+    fn shows_on(self, screen: Area) -> bool {
+        let across = self.right.min(screen.right) - self.left.max(screen.left);
+        let down = self.bottom.min(screen.bottom) - self.top.max(screen.top);
+        across >= LEAST_SHOWN && down >= LEAST_SHOWN
     }
 
     fn moved(self, x: i32, y: i32) -> Area {
@@ -132,12 +136,18 @@ impl From<RECT> for Area {
 
 /// Where a window goes that is about to be shown: `home` when it would show
 /// on none of `screens`, and `None` when it can stay. `now` is where it is,
-/// or `None` while it is minimized and so has no place of its own; `normal`
-/// is where Windows puts it when it is restored. With no screen at all, as
-/// while the only one is turned off, nothing can be said, and it stays.
-fn place_to_show(now: Option<Area>, normal: Area, screens: &[Area], home: Area) -> Option<Area> {
-    let seen = |area: Area| screens.iter().any(|screen| area.touches(*screen));
-    let lost = !(now.is_none_or(seen) && seen(normal));
+/// or `None` while it is minimized and so has no place of its own; `restored`
+/// is where Windows puts one that is minimized or maximized, `None` for any
+/// other. With no screen at all, as while the only one is turned off, nothing
+/// can be said, and it stays.
+fn place_to_show(
+    now: Option<Area>,
+    restored: Option<Area>,
+    screens: &[Area],
+    home: Area,
+) -> Option<Area> {
+    let seen = |area: Area| screens.iter().any(|screen| area.shows_on(*screen));
+    let lost = !(now.is_none_or(seen) && restored.is_none_or(seen));
     (lost && !screens.is_empty()).then_some(home)
 }
 
@@ -201,16 +211,20 @@ pub fn keep_on_screen(window: Hwnd, home: Area) {
     let Some(work) = main_work_area().filter(|_| read) else {
         return;
     };
-    // A placement counts from the corner of the main screen's work area.
-    let normal = Area::from(placement.rcNormalPosition).moved(work.left, work.top);
     let minimized = is_minimized(window);
+    // SAFETY: as for `hide`; the call only reads the window's state.
+    let maximized = unsafe { IsZoomed(window.raw()) } != 0;
     let now = (!minimized).then(|| rect.into());
-    let Some(place) = place_to_show(now, normal, &screens(), home) else {
+    // A placement counts from the corner of the main screen's work area. That
+    // of a window snapped to a side may be stale, and moving the window for it
+    // would undo the snap.
+    let restored = (minimized || maximized)
+        .then(|| Area::from(placement.rcNormalPosition).moved(work.left, work.top));
+    let Some(place) = place_to_show(now, restored, &screens(), home) else {
         return;
     };
-    log::warn!("the window lay beside every screen, at {now:?}, normally {normal:?}: moved back");
-    // SAFETY: as for `hide`; the call only reads the window's state.
-    if minimized || unsafe { IsZoomed(window.raw()) } != 0 {
+    log::warn!("the window lay beside every screen, at {now:?}, restored {restored:?}: moved back");
+    if minimized || maximized {
         // It stays minimized or maximized, and is restored to `place`.
         let place = place.moved(-work.left, -work.top);
         placement.rcNormalPosition = RECT {
@@ -823,9 +837,9 @@ mod tests {
     };
 
     use super::{
-        Area, AtomicIsize, Hwnd, has_preferred_app_mode, is_visible, keep_drawing, keep_on_screen,
-        main_work_area, menu_mode, menu_mode_calls, place_to_show, prefer_menu_mode, put_in_front,
-        set_efficiency_mode, set_normal_priority, touches_a_screen,
+        Area, AtomicIsize, Hwnd, has_preferred_app_mode, is_on_a_screen, is_visible, keep_drawing,
+        keep_on_screen, main_work_area, menu_mode, menu_mode_calls, place_to_show,
+        prefer_menu_mode, put_in_front, set_efficiency_mode, set_normal_priority,
     };
 
     #[test]
@@ -1005,31 +1019,31 @@ mod tests {
 
     #[test]
     fn a_window_beside_every_screen_goes_home_and_any_other_stays() {
-        let to_show = |now, normal| place_to_show(now, normal, &SCREENS, HOME);
+        let to_show = |now, restored| place_to_show(now, restored, &SCREENS, HOME);
         let second = area(2000, 100, 3000, 900);
         // As it was seen on 2027-01-01: neither minimized nor anywhere.
         let parked = area(-32000, -32000, -31024, -31392);
-        assert_eq!(to_show(Some(parked), parked), Some(HOME));
+        assert_eq!(to_show(Some(parked), None), Some(HOME));
         // On either screen, or half off one, it stays.
-        assert_eq!(to_show(Some(second), second), None);
+        assert_eq!(to_show(Some(second), None), None);
         let half = area(-500, 900, 500, 1700);
-        assert_eq!(to_show(Some(half), half), None);
+        assert_eq!(to_show(Some(half), None), None);
         // Minimized, only the place it is restored to counts.
-        assert_eq!(to_show(None, second), None);
-        assert_eq!(to_show(None, parked), Some(HOME));
+        assert_eq!(to_show(None, Some(second)), None);
+        assert_eq!(to_show(None, Some(parked)), Some(HOME));
         // Maximized on a screen, and restored to nowhere.
-        assert_eq!(to_show(Some(SCREENS[0]), parked), Some(HOME));
-        // The second screen was unplugged. A window that only meets the edge
-        // of a screen shows nothing either.
+        assert_eq!(to_show(Some(SCREENS[0]), Some(parked)), Some(HOME));
+        // The second screen was unplugged. A window at its left edge reached
+        // onto the first one with its invisible border alone.
         assert_eq!(
-            place_to_show(Some(second), second, &SCREENS[..1], HOME),
+            place_to_show(Some(second), None, &SCREENS[..1], HOME),
             Some(HOME)
         );
         // No screen is on: there is nowhere to go.
-        assert_eq!(place_to_show(Some(parked), parked, &[], HOME), None);
-        let edge = area(1920, 0, 2500, 500);
+        assert_eq!(place_to_show(Some(parked), None, &[], HOME), None);
+        let edge = area(1913, 0, 2500, 500);
         assert_eq!(
-            place_to_show(Some(edge), edge, &SCREENS[..1], HOME),
+            place_to_show(Some(edge), None, &SCREENS[..1], HOME),
             Some(HOME)
         );
     }
@@ -1124,11 +1138,11 @@ mod tests {
             unsafe { GetWindowRect(window.raw(), &mut rect) };
             Area::from(rect)
         };
-        let lost = touches_a_screen(window);
+        let lost = is_on_a_screen(window);
         let work = main_work_area().unwrap();
         let home = area(0, 0, 640, 480).moved(work.left + 20, work.top + 20);
         keep_on_screen(window, home);
-        let moved = (place(), touches_a_screen(window), is_visible(window));
+        let moved = (place(), is_on_a_screen(window), is_visible(window));
         keep_on_screen(window, home.moved(30, 30));
         let left_alone = place();
         // SAFETY: the window is this test's, made on this thread.

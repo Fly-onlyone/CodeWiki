@@ -379,7 +379,7 @@ pub fn counts(items: &[Item], selected: usize) -> Vec<String> {
         lines.push(format!("{agents} from a coding agent"));
     }
     if retires > 0 {
-        lines.push(format!("{retires} about notes of code that is gone"));
+        lines.push(format!("{retires} about notes whose code is gone"));
     }
     if selected > 0 {
         lines.push(format!("{selected} selected"));

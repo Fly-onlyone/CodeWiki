@@ -140,8 +140,8 @@ pub fn relaunch(install: &Path, args: &[OsString]) -> Result<(), String> {
         // a repository as the one to open.
         .current_dir(install)
         .stdin(Stdio::null());
-    // At normal priority, named: the old app may be at idle priority, in
-    // Windows' efficiency mode, and a process inherits that.
+    // At normal priority, named: an app up to 0.11.2 may be at idle priority,
+    // in Windows' efficiency mode, and a process inherits that.
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

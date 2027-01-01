@@ -16,7 +16,7 @@ tags: [moc, integration]
 - [[semver]] — external crate `semver`, imported by 3 source files.
 - [[sentry]] — external crate `sentry`, imported by 4 source files.
 - [[serde]] — external crate `serde`, imported by 35 source files.
-- [[serde_json]] — external crate `serde_json`, imported by 46 source files.
+- [[serde_json]] — external crate `serde_json`, imported by 47 source files.
 - [[sha2]] — external crate `sha2`, imported by 3 source files.
 - [[tokio]] — external crate `tokio`, imported by 3 source files.
 - [[tower]] — external crate `tower`, imported by 3 source files.

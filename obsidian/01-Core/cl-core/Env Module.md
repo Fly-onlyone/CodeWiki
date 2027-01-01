@@ -58,20 +58,20 @@ For tests, `remove_own` removes every variable with either prefix, compared in u
 
 11 tests inline in `crates/cl-core/src/env.rs`.
 
-- [[Tests of codelore-mcp]] — `crates/codelore-mcp/tests/stdin_eof.rs`
-- [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/folder_roots.rs`, `crates/codelore/tests/migrate_vault.rs`, `crates/codelore/tests/plugins.rs`, `crates/codelore/tests/proposals_cli.rs`
+- [[Tests of codelore-mcp]] — `crates/codelore-mcp/tests/kept_folder.rs`, `crates/codelore-mcp/tests/stdin_eof.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/folder_roots.rs`, `crates/codelore/tests/migrate_vault.rs`, `crates/codelore/tests/plugins.rs`
 - [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`
-- and 3 more
+- and 4 more
 
 ```sh
 cargo test -p cl-core --lib env::
+cargo test -p codelore-mcp --test kept_folder
 cargo test -p codelore-mcp --test stdin_eof
 cargo test -p codelore --test agents
 cargo test -p codelore --test folder_roots
 cargo test -p codelore --test hook
 cargo test -p codelore --test migrate_vault
 cargo test -p codelore --test plugins
-cargo test -p codelore --test proposals_cli
 ```
 
 ## What the tests protect

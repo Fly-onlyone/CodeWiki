@@ -114,7 +114,7 @@ What they leave unprotected: spawning the real `codelore serve`, the missing con
 - A start failure shows the user only the file name of the program. The operating system's wording and the full path are in the log (Warn), not in the banner.
 - A newer backend is never stopped by an older client.
 - An unparsable version counts as not older, so that backend is kept.
-- The backend child is started with no console window on Windows, at normal priority, even when the app itself runs at idle priority.
+- The backend child is started with no console window on Windows, at normal priority, whatever priority the program that starts it has.
 - `check_remote` needs a token: passed in, or saved for the same address.
 - `is_loopback_url` only reads the address text; it looks nothing up, so a name that points to this machine but is not `localhost` does not count as loopback.
 - Error answers are not turned into transport errors. The agent is built with `http_status_as_error(false)` so the JSON message reaches the caller.

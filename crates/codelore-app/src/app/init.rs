@@ -30,6 +30,9 @@ impl AppView {
         let (parts, settings_subscriptions) = Self::parts(window, cx);
         let mut this = Self::assemble(parts, page_slot, events.0.clone(), window, cx);
         let (to_app, events) = events;
+        if let Some(hwnd) = this.hwnd {
+            win32::keep_drawing(hwnd);
+        }
         this._subscriptions.extend(settings_subscriptions);
         this._subscriptions.extend(Self::watch_idle(window, cx));
         this._subscriptions

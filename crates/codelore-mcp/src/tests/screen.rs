@@ -16,7 +16,7 @@ fn an_id_or_name_naming_a_kept_repo_is_refused_after_one_lookup() {
     for repo in ["closed-1", "CLOSED", "holder-1", "holder"] {
         let args = json!({ "repo": repo });
         assert_eq!(
-            bridge.screen(args.as_object()),
+            bridge.screen("get_overview", args.as_object()),
             Some(repo_refusal()),
             "{repo}"
         );
@@ -24,7 +24,7 @@ fn an_id_or_name_naming_a_kept_repo_is_refused_after_one_lookup() {
     // One lookup each, and nothing else: no registration, no tool.
     assert_eq!(backend.seen(), vec!["GET /v1/repos"; 4]);
     let fine = json!({ "repo": "open-1" });
-    assert_eq!(bridge.screen(fine.as_object()), None);
+    assert_eq!(bridge.screen("get_overview", fine.as_object()), None);
     drop(session);
     let _ = std::fs::remove_dir_all(root);
 }
@@ -42,7 +42,7 @@ fn call_refuses_a_kept_repo_that_screen_could_not_look_up() {
     let session = Session::start_with(&open, &data, None, Some(&backend.url));
     let bridge = Bridge::default();
     let args = json!({ "repo": "closed-1" });
-    assert_eq!(bridge.screen(args.as_object()), None);
+    assert_eq!(bridge.screen("get_overview", args.as_object()), None);
     let answer = said(run(bridge.get_overview(overview_of("closed-1"))));
     assert_eq!(answer, repo_refusal());
     assert!(
@@ -85,7 +85,7 @@ fn call_refuses_a_kept_repo_reached_by_the_name_fallback() {
     let bridge = Bridge::default();
     let path = namesake.to_string_lossy().into_owned();
     let args = json!({ "repo": path });
-    assert_eq!(bridge.screen(args.as_object()), None);
+    assert_eq!(bridge.screen("get_overview", args.as_object()), None);
     let answer = said(run(bridge.get_overview(overview_of(&path))));
     assert_eq!(answer, repo_refusal());
     assert!(
@@ -217,7 +217,7 @@ fn a_session_in_a_folder_that_holds_a_kept_one_is_refused() {
     let session = Session::start(&root, &data, None);
     let bridge = Bridge::default();
     assert_eq!(
-        bridge.screen(None),
+        bridge.screen("get_overview", None),
         Some(cl_core::agents_off::refusal(&closed))
     );
     assert!(bridge.backend.lock().unwrap().is_none());
@@ -231,7 +231,7 @@ fn screen_refuses_before_any_backend_starts() {
     let session = Session::start(&closed, &data, None);
     let bridge = Bridge::default();
     assert_eq!(
-        bridge.screen(None),
+        bridge.screen("get_overview", None),
         Some(cl_core::agents_off::refusal(&closed))
     );
     assert!(bridge.backend.lock().unwrap().is_none());
@@ -249,16 +249,16 @@ fn screen_refuses_a_covered_repo_path_without_a_backend() {
     for repo in [closed.join("sub"), root.clone()] {
         let args = json!({ "repo": repo.to_string_lossy() });
         assert_eq!(
-            bridge.screen(args.as_object()),
+            bridge.screen("get_overview", args.as_object()),
             Some(repo_refusal()),
             "{}",
             repo.display()
         );
     }
     // The open folder, and a path outside the list, are fine.
-    assert_eq!(bridge.screen(None), None);
+    assert_eq!(bridge.screen("get_overview", None), None);
     let other = json!({ "repo": open.to_string_lossy() });
-    assert_eq!(bridge.screen(other.as_object()), None);
+    assert_eq!(bridge.screen("get_overview", other.as_object()), None);
     assert!(bridge.backend.lock().unwrap().is_none());
     drop(session);
     let _ = std::fs::remove_dir_all(root);
@@ -270,7 +270,7 @@ fn screen_normalizes_a_relative_claude_project_dir() {
     let session = Session::start(&open, &data, Some("../closed"));
     let bridge = Bridge::default();
     assert_eq!(
-        bridge.screen(None),
+        bridge.screen("get_overview", None),
         Some(cl_core::agents_off::refusal(&closed))
     );
     drop(session);
@@ -282,7 +282,7 @@ fn screen_refuses_when_the_list_is_broken() {
     let (root, data, _, open) = scene("broken");
     std::fs::write(cl_core::agents_off::file(&data), "{").unwrap();
     let session = Session::start(&open, &data, None);
-    let refused = Bridge::default().screen(None).unwrap();
+    let refused = Bridge::default().screen("get_overview", None).unwrap();
     assert!(refused.contains("cannot be read"), "{refused}");
     drop(session);
     let _ = std::fs::remove_dir_all(root);

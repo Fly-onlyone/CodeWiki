@@ -8,7 +8,7 @@ argument-hint: "[note | folder/ | waiting | changed] [max | all]"
 
 CodeLore writes each wiki note from the code: where the thing is, its items, what it depends on. Those are facts, and CodeLore keeps them current. It cannot say what the thing is for, how it works, or what can go wrong. Writing that is this skill's task.
 
-If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.
 
 If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 

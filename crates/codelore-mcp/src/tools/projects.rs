@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use crate::bridge::{Bridge, CLOSE_OFF, pretty, text, visible_repos};
+use crate::bridge::{Bridge, CLOSE_OFF, pretty, session_is_kept, text, visible_repos};
 use crate::format::{
     close_text, field, open_text, repo_contracts_text, rows, workspace_contracts_text,
 };
@@ -102,7 +102,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Add a folder to CodeLore's project list, or find it there, and say what CodeLore knows of it: name, id, path and whether it has a wiki. Only CodeLore's own list is written, nothing in the folder. `repo` is a folder path, or the id or name of a listed project; it defaults to the directory the agent runs in. Then call `get_overview`, or `sync_wiki` to write or refresh the wiki. The user can switch it off in CodeLore's settings (\"Agents may open new projects\"): then no tool adds a folder, and this one answers only for projects already in the list."
+        description = "Add a folder to CodeLore's project list, or find it there, and say what CodeLore knows of it: name, id, path and whether it has a wiki. Only CodeLore's own list is written, nothing in the folder. `repo` is a folder path, or the id or name of a listed project; it defaults to the directory the agent runs in. Then call `get_overview`, or `sync_wiki` to write or refresh the wiki. The user can switch it off in CodeLore's settings (\"Agents may open new projects\"): then no tool adds a folder, and this one answers only for projects already in the list. In a folder kept from coding agents every tool refuses. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it. Then `repo` is required, and no other tool follows."
     )]
     pub(crate) async fn open_project(
         &self,
@@ -116,9 +116,9 @@ impl Bridge {
             && let guard::RepoArg::Path(path) = guard::repo_arg(repo, &cwd)
             && !path.is_dir()
         {
+            // As the agent wrote it: made absolute, it could name a kept folder.
             return text(format!(
-                "Not added: `{}` is not an existing folder, so there is nothing to add to CodeLore's project list.",
-                path.display()
+                "Not added: `{repo}` is not an existing folder, so there is nothing to add to CodeLore's project list."
             ));
         }
         let opened = self
@@ -133,7 +133,11 @@ impl Bridge {
                 Ok(json!({ "entry": entry, "notes": notes }))
             })
             .await?;
-        text(open_text(&opened["entry"], opened["notes"].as_u64()))
+        text(open_text(
+            &opened["entry"],
+            opened["notes"].as_u64(),
+            session_is_kept(),
+        ))
     }
 
     #[tool(

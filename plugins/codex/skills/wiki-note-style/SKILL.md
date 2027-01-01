@@ -9,7 +9,7 @@ CodeLore checks every note it writes against a house style and throws away text 
 
 ## Before you edit
 
-- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.
 - If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 - Prefer `sync_wiki` when a note is only out of date: CodeLore rewrites it from the code. Edit by hand to add what the code cannot show, such as a reason, a constraint or a gotcha.
 - A note you edit counts as edited by a person from then on. CodeLore never overwrites it again; when the code behind it changes, the new text waits as a proposal for review.

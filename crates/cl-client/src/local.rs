@@ -304,10 +304,9 @@ pub(crate) fn serve_command(binary: &Path, data_dir: &Path) -> Command {
     // for that terminal before it serves (147 s on a slow machine, against
     // 0.6 s without one, in a clean-Windows test on 2026-11-13). Closing
     // the terminal would also stop the backend.
-    // At normal priority, named: a process inherits the idle priority of the
-    // one that starts it, and the desktop app runs at idle priority while
-    // nobody uses it (Windows' efficiency mode). The backend scans and syncs
-    // for coding agents too, which must not wait for the app's user.
+    // At normal priority, named: a process inherits a low priority from the
+    // one that starts it. Below normal the backend would get no time while
+    // other programs keep the processor busy, and agents wait for it.
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

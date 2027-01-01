@@ -74,7 +74,7 @@ claude plugin marketplace remove codelore
 | `get_proposals` | For auto review: the proposals that wait for a decision, one line each (id, kind `sync`, `agent` or `retire`, note, reason, and who held it and why), or with `id` one proposal in full: the notes a retire proposal would delete and the diff, cut at 400 lines. |
 | `decide_proposal` | For auto review: `approve` or `hold` one pending proposal. `hold` needs a `reason`, one line the user reads; `model` is the reviewer's own name. It never rejects. A retire proposal, which deletes notes, is always held. While auto review is not on it answers that the user decides. |
 | `list_repos` | Repositories the backend manages. |
-| `open_project` | Add a folder to CodeLore's project list, or find it there, and say whether it has a wiki. Writes only CodeLore's own list, nothing in the folder. Refuses a folder that is not in the list while "Agents may open new projects" is off in the app. |
+| `open_project` | Add a folder to CodeLore's project list, or find it there, and say whether it has a wiki. Writes only CodeLore's own list, nothing in the folder. Refuses a folder that is not in the list while "Agents may open new projects" is off in the app. The one tool that answers in a folder kept from coding agents, for another folder in `repo`. |
 | `close_project` | Remove a project from the list. `repo` (id, name or path) is required. Deletes nothing on disk: the folder, its wiki and the index stay, and `open_project` brings the project back. Refuses while "Agents may close projects" is off, which it is until the user turns it on. |
 | `get_workspace` | Every registered repository at a glance, and the external packages two or more of them use. |
 

@@ -147,8 +147,9 @@ impl Block {
 
 /// Whether `entries` keep coding agents out of `path`: an entry that covers
 /// it comes first, then one inside it. Compared as [`covering`] compares, so
-/// `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. `path`
-/// must be absolute.
+/// `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. Where
+/// one side is a network path, the folders themselves are compared too, since
+/// `\\localhost\D$\work` is `D:\work`. `path` must be absolute.
 pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block> {
     if let Some(entry) = covering(entries, path) {
         return Some(Block::Covered(entry));
@@ -162,13 +163,67 @@ pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block> {
                 .any(|a| wanted.iter().any(|b| a.len() > b.len() && a.starts_with(b)))
         })
         .map(|entry| Block::Contains(entry.clone()))
+        .or_else(|| blocking_by_identity(entries, path))
 }
+
+/// [`blocking`] for a network path, which no spelling ties to the folder on
+/// this computer's drive: whether a folder above `path` is an entry on disk,
+/// or one above an entry is `path`.
+#[cfg(windows)]
+fn blocking_by_identity(entries: &[PathBuf], path: &Path) -> Option<Block> {
+    use same_file::Handle;
+    let on_network = is_network(path);
+    let entries = || {
+        entries
+            .iter()
+            .filter(move |entry| on_network || is_network(entry))
+    };
+    entries().next()?;
+    let same = |folder: &Path, other: &Path| {
+        let other = Handle::from_path(other).ok();
+        other.is_some_and(|other| {
+            folder
+                .ancestors()
+                .any(|above| Handle::from_path(above).is_ok_and(|above| above == other))
+        })
+    };
+    if let Some(entry) = entries().find(|entry| same(path, entry)) {
+        return Some(Block::Covered(entry.clone()));
+    }
+    entries()
+        .find(|entry| same(entry, path))
+        .map(|entry| Block::Contains(entry.clone()))
+}
+
+#[cfg(not(windows))]
+fn blocking_by_identity(_: &[PathBuf], _: &Path) -> Option<Block> {
+    None
+}
+
+/// Whether `path` leads over the network, as written or behind a mapped drive.
+#[cfg(windows)]
+fn is_network(path: &Path) -> bool {
+    use std::path::Prefix;
+    let unc = |path: &Path| {
+        matches!(
+            path.components().next(),
+            Some(Component::Prefix(prefix))
+                if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+        )
+    };
+    unc(path) || path.canonicalize().is_ok_and(|real| unc(&real))
+}
+
+/// The one thing an agent may still do in a folder kept from coding agents, as
+/// the refusal, the tool's description, the server's instructions and the
+/// skills of both plugins say it.
+pub const EXCEPTION: &str = "One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.";
 
 /// What an agent is told when a folder of its session is kept from coding
 /// agents: `entry` is the listed folder that keeps it out.
 pub fn refusal(entry: &Path) -> String {
     format!(
-        "CodeLore is turned off for this project ({} is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them.",
+        "CodeLore is turned off for this project ({} is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them. {EXCEPTION}",
         entry.display()
     )
 }
@@ -301,7 +356,7 @@ mod tests {
     fn the_texts_are_exact() {
         assert_eq!(
             refusal(&p("D:\\secret")),
-            "CodeLore is turned off for this project (D:\\secret is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them."
+            "CodeLore is turned off for this project (D:\\secret is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it."
         );
         assert_eq!(
             repo_refusal(),

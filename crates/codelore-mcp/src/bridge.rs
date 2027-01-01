@@ -120,6 +120,14 @@ impl Bridge {
                 Some(arg) => guard::target(arg, listing.as_ref(), &cwd),
                 None => guard::Target::Path(cwd),
             };
+            // Before anything is added: `screen` refuses a kept folder too, but
+            // it may have taken a word for a project that is gone from the
+            // list by now, and the word would be a folder here.
+            if let guard::Target::Path(path) = &target
+                && cl_core::agents_off::blocking(&entries, path).is_some()
+            {
+                return Err(refused(cl_core::agents_off::repo_refusal()));
+            }
             let id = match target {
                 guard::Target::Id(id) => id,
                 // A folder that is not a project yet stays one nobody asked
@@ -238,8 +246,31 @@ pub(crate) fn answered(
     }
 }
 
+/// The one tool that answers in a session folder kept from coding agents, and
+/// only for another folder: it puts that one on CodeLore's project list and
+/// reads nothing of the kept one.
+const OPEN_PROJECT: &str = "open_project";
+
+/// The working directory, and whether the folders of this session are kept
+/// from coding agents by `list`, which was read from `data`. `None` when the
+/// working directory cannot be read.
+fn session(list: &cl_core::Result<Vec<PathBuf>>, data: &Path) -> Option<(PathBuf, guard::Verdict)> {
+    let cwd = std::env::current_dir().ok()?;
+    let project = std::env::var_os("CLAUDE_PROJECT_DIR").filter(|d| !d.is_empty());
+    let folders = guard::session_folders(&cwd, project.as_deref().map(Path::new));
+    let verdict = guard::verdict(list, &cl_core::agents_off::file(data), &folders);
+    Some((cwd, verdict))
+}
+
+/// Whether CodeLore's tools are off in this session's own folders.
+pub(crate) fn session_is_kept() -> bool {
+    let data = cl_core::paths::data_dir();
+    let list = cl_core::agents_off::load(&data);
+    session(&list, &data).is_none_or(|(_, verdict)| verdict != guard::Verdict::Open)
+}
+
 impl Bridge {
-    /// The refusal text when this call may not go ahead.
+    /// The refusal text when this call of `tool` may not go ahead.
     ///
     /// The list is read on every call. The session folders and a path `repo`
     /// argument are checked without a backend; only an id or name `repo`
@@ -248,9 +279,12 @@ impl Bridge {
     /// repository the call reaches. A session folder that is kept, or holds
     /// a kept folder, refuses with the entry's path; a `repo` argument that
     /// is or reaches such a folder refuses with no path, for that repository
-    /// alone.
+    /// alone. [`OPEN_PROJECT`] is not refused for the session's folder when
+    /// its `repo` names another one; without a `repo` it means the session's
+    /// own, and is refused as for any kept repository.
     pub(crate) fn screen(
         &self,
+        tool: &str,
         arguments: Option<&serde_json::Map<String, Value>>,
     ) -> Option<String> {
         let data = cl_core::paths::data_dir();
@@ -258,33 +292,45 @@ impl Bridge {
         if matches!(&list, Ok(entries) if entries.is_empty()) {
             return None;
         }
-        let Ok(cwd) = std::env::current_dir() else {
+        let Some((cwd, verdict)) = session(&list, &data) else {
             return Some("CodeLore cannot read the working directory, so it cannot tell whether this project is kept from coding agents. CodeLore's tools are off for now.".to_string());
         };
-        let project = std::env::var_os("CLAUDE_PROJECT_DIR").filter(|d| !d.is_empty());
-        let folders = guard::session_folders(&cwd, project.as_deref().map(Path::new));
-        if let guard::Verdict::Refused(text) =
-            guard::verdict(&list, &cl_core::agents_off::file(&data), &folders)
-        {
-            return Some(text);
-        }
+        let kept = match verdict {
+            guard::Verdict::Open => false,
+            // A list that cannot be read refuses every tool.
+            guard::Verdict::Refused(_) if tool == OPEN_PROJECT && list.is_ok() => true,
+            guard::Verdict::Refused(text) => return Some(text),
+        };
         let entries = list.ok()?;
-        let value = arguments?.get("repo")?.as_str().filter(|v| !v.is_empty())?;
+        let repo_refusal = || cl_core::agents_off::repo_refusal().to_string();
+        let Some(value) = arguments
+            .and_then(|all| all.get("repo"))
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty() && !(kept && v.trim().is_empty()))
+        else {
+            return kept.then(repo_refusal);
+        };
         let arg = guard::repo_arg(value, &cwd);
+        let listing = || connected(&self.backend).and_then(|backend| backend.get("/v1/repos"));
+        // In a kept folder a word is no folder below it, as it is elsewhere, so
+        // the listed project of that name comes first. When the list cannot be asked,
+        // `call` says so; it refuses a kept folder itself.
+        if kept && let guard::RepoArg::IdOrName(name) = &arg {
+            let listing = listing().ok()?;
+            if let Some(path) = guard::resolve_id(&listing, name) {
+                return cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal());
+            }
+        }
         // As a folder, without a backend: a path as written, a word under the
         // current folder (what it means when no repository answers to it).
         let direct = guard::direct_path(&arg, &cwd);
-        let repo_refusal = || cl_core::agents_off::repo_refusal().to_string();
         if cl_core::agents_off::blocking(&entries, &direct).is_some() {
             return Some(repo_refusal());
         }
         // The backend falls back to a repository's name when it cannot add a
         // path, so a missing path is looked up by its last component too.
         let name = guard::lookup_name(&arg, |path| path.is_dir())?;
-        let listing = connected(&self.backend)
-            .and_then(|backend| backend.get("/v1/repos"))
-            .ok()?;
-        let path = guard::resolve_id(&listing, &name)?;
+        let path = guard::resolve_id(&listing().ok()?, &name)?;
         cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal())
     }
 }

@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-GPUI, the UI toolkit, cannot do a few things Windows needs: hide a window to the tray, keep the tray icon alive on Alt+F4, read the mouse wheel setting, let a second launch take the foreground, catch Ctrl+C from an IDE's Stop button, draw the tray icon's menu dark when the theme is dark, and put the app's process in efficiency mode while it is idle. This module does them with raw Win32 calls. It also reads and writes Windows shortcut files (`.lnk`), which [[Legacy Entries Module]] uses to move the shortcuts of an older CodeWiki install over to CodeLore.
+GPUI, the UI toolkit, cannot do a few things Windows needs: hide a window to the tray, keep the tray icon alive on Alt+F4, read the mouse wheel setting, let a second launch take the foreground, catch Ctrl+C from an IDE's Stop button, draw the tray icon's menu dark when the theme is dark, let Windows save power on the app's process while it is idle, and bring a window back that lies beside every screen. It also keeps GPUI drawing after a window was minimized, which GPUI 0.3.0 can stop doing for good. This module does them with raw Win32 calls. It also reads and writes Windows shortcut files (`.lnk`), which [[Legacy Entries Module]] uses to move the shortcuts of an older CodeWiki install over to CodeLore.
 
 It is the only module of the workspace allowed to use `unsafe`. Each call sits behind a safe function, and each has a SAFETY comment that says what it needs.
 
@@ -18,48 +18,53 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 
 ## How it works
 
-`hwnd` turns a GPUI `Window` into an `Hwnd`, a small wrapper that only this function can make. Every other window call takes an `Hwnd`, which is how the safe functions know the window is real. `hide`, `show`, `is_visible`, `is_minimized` and `is_foreground` call `ShowWindow`, `IsWindowVisible`, `IsIconic` and `GetForegroundWindow`.
+`hwnd` turns a GPUI `Window` into an `Hwnd`, a small wrapper that only this function can make. Every other window call takes an `Hwnd`, which is how the safe functions know the window is real.
 
-`set_efficiency_mode(on)` changes the current process in two ways: execution-speed power throttling (EcoQoS) with `SetProcessInformation`, and the priority class with `SetPriorityClass`, idle when on and normal when off. Off also clears the throttling mask. [[Efficiency Module]] calls it when the app turns idle or wakes. A refusal is only logged. Processes started afterwards inherit the idle priority, so the backend names its own.
+`set_efficiency_mode(on)` sets or clears execution-speed power throttling (EcoQoS). `main` calls `set_normal_priority` once, because a process inherits a low priority from the one that starts it.
 
-`keep_open` swaps the window procedure of the tray icon's hidden window for `tray_procedure`. That procedure answers `WM_CLOSE` with 0 and passes every other message to the old procedure, saved in `TRAY_PROCEDURE`.
+`put_in_front` puts a window procedure before the one a window has, and `hand_on` passes messages to the old one. Two users:
 
-`on_console_stop` stores a callback in `CONSOLE_STOP` and registers `console_handler`. On Ctrl+C or Ctrl+Break the handler calls the callback and reports the event as handled. `main` passes a callback that sends `Event::Quit`, so the normal quit hook runs.
+- `keep_open`: `tray_procedure` answers `WM_CLOSE` of the tray icon's hidden window with 0.
+- `keep_drawing`: `window_procedure` counts for the app's window how often GPUI is told a size (`times_told`). A repeated "minimized" is dropped, since GPUI 0.3.0 would lose its frame callback. The first size after it is told twice, since GPUI resizes its picture only at the second.
 
-`prefer_menu_mode(dark)` makes the menus Windows draws for this process dark or light. The first call looks up two unnamed exports of `uxtheme.dll` by number, `SetPreferredAppMode` and `FlushMenuThemes`, and keeps the result in `MENU_MODE`. Where the build is older than Windows 10 1903, or the lookup fails, the menus stay light and one warning is logged.
+`keep_on_screen` runs before the window is shown. `place_to_show` decides from the window's rectangle, the place a minimized or maximized one is restored to, and the screens. A window of which less than 40 pixels show goes to the place `first_place` in `main.rs` gives, minimized and maximized ones through their placement. With no screen on, it stays.
 
-`read_shortcut` and `write_shortcut` set up COM on the calling thread (`Com`), make the shell's link object, and read or write the target, arguments, working folder and description of a `.lnk` file.
+`on_console_stop` stores a callback that `console_handler` calls on Ctrl+C or Ctrl+Break, so the normal quit hook runs.
 
-`small_icon_size`, `wheel_scroll_lines` and `allow_foreground` read a system setting or pass a process id by value. The first two fall back to 16 and 3 when the call fails.
+`prefer_menu_mode(dark)` makes this process's menus dark or light, through two unnamed exports of `uxtheme.dll` kept in `MENU_MODE`. Before Windows 10 1903, or when the lookup fails, they stay light and one warning is logged.
+
+`read_shortcut` and `write_shortcut` set up COM (`Com`) and read or write a `.lnk` file.
+
+`small_icon_size` and `wheel_scroll_lines` fall back to 16 and 3 when Windows does not answer.
 
 ## Items
 
-- `pub struct Hwnd` — A window of this process, as Windows names it. Only `hwnd` makes one, from a window GPUI has open, so the name is that of a real window for as long as that window lives. The app's one window lives as long as the app.
 - `pub fn hwnd(window: &Window) -> Option<Hwnd>` — what Windows calls `window`.
 - `pub fn hide(window: Hwnd)` — take the window off the screen and off the taskbar. It keeps everything: its place, its page, what was typed.
 - `pub fn show(window: Hwnd)` — put a window that `hide` took away back where it was. It does not bring it to the front; GPUI's `activate_window` does.
 - `pub fn is_visible(window: Hwnd) -> bool` — whether the window is on screen, minimized or not; false once hidden.
 - `pub fn is_minimized(window: Hwnd) -> bool` — whether the window is minimized to the taskbar.
-- `pub fn is_foreground(window: Hwnd) -> bool` — whether the window is the one the user works in: the foreground window. A window on screen behind another is not.
-- `pub fn set_efficiency_mode(on: bool)` — put this process in Windows' efficiency mode, or take it out: what Task Manager's "Efficiency mode" sets. On, Windows runs the process on its most frugal cores and speeds (EcoQoS) and after every other process (idle priority). Off, both go back to what Windows decides by itself. A process this one starts after would get the idle priority as well, so whatever it starts names its own (`cl_client::spawn_backend`). A failure changes nothing but the speed, so it is only logged.
-- `static TRAY_PROCEDURE: AtomicIsize` — the window procedure the tray icon's window had before `keep_open` replaced it; 0 until then.
+- `pub fn is_on_a_screen(window: Hwnd) -> bool` — whether the window lies on a screen, so that someone can see it. One can be "visible" to Windows and lie beside every screen (`keep_on_screen`).
+- `pub struct Area` — A rectangle in the pixels of the screens, as Windows counts them over all of them: the main screen's left top corner is at 0, 0.
+- `pub fn main_work_area() -> Option<Area>` — the main screen without its taskbar.
+- `pub fn keep_on_screen(window: Hwnd, home: Area)` — move a window that lies beside every screen to `home`, on the main one; any other stays. Call before a window is shown again. A window gets there when its monitor was unplugged. It was also seen after the app had hung: its normal place had become -32000, -32000, where Windows keeps minimized windows, and no click brought it back.
+- `pub fn set_efficiency_mode(on: bool)` — put this process in Windows' efficiency mode, or take it out. On, Windows runs the process on its most frugal cores and speeds (EcoQoS). Off, it decides by itself again. A failure changes nothing but the speed, so it is only logged. The priority stays as it is, unlike with Task Manager's "Efficiency mode", which lowers it as well. Never lower it here, not even to "below normal": while programs of normal priority keep every core busy, a process below them gets no time, without an end. The window then hangs, and the app cannot wake either, because leaving this mode takes processor time of its own. Up to 0.11.2 the idle app had idle priority, and beside a virtual machine it left a folder handed to it waiting for two minutes.
+- `pub fn set_normal_priority()` — give this process normal priority. Call once, when the program starts: a process inherits a low priority from the one that starts it, and a CodeLore up to 0.11.2 has idle priority while nobody uses it. Why the app must not run below normal says `set_efficiency_mode`.
+- `pub fn keep_drawing(window: Hwnd)` — keep GPUI drawing the app's window after it was minimized. GPUI 0.3.0 puts its frame callback aside when it is told that the window is minimized. Told so twice, which Windows does when the screens change meanwhile, it puts nothing aside in its place and never draws the window again: it takes clicks and keys and shows its last picture until the app ends (https://github.com/zed-industries/gpui/issues/1089). It also keeps the size of its picture when the window is restored to another one (https://github.com/zed-industries/gpui/pull/492). Remove this when the GPUI in use has both repairs. Call it once, for the app's one window, from the thread that made it.
 - `pub fn keep_open(window: HWND)` — make the window behind the tray icon ignore a request to close. The tray icon lives in a window of its own that never shows. Opening the icon's menu makes that window the one that has the keyboard, and it stays so after the menu closes. Alt+F4 then goes to it. Windows' own answer to that is to destroy the window, and the icon went with it while the app ran on, with nothing left on screen to reach it by. The window must end only when the icon is dropped, which destroys it directly and asks nobody. `window` is what `TrayIcon::window_handle` returns: a window of this process that lives as long as the icon. Call this once, from the thread that made the icon, before that thread handles another message.
 - `pub fn small_icon_size() -> u32` — the side of a small icon, as in the notification area, in pixels on the main screen.
 - `pub fn wheel_scroll_lines() -> u32` — how many lines one notch of the mouse wheel scrolls, as set in Windows. GPUI reports a notch as that many lines; zoom counts notches.
 - `pub fn prefer_menu_mode(dark: bool)` — draw the menus Windows draws for this process dark or light: the tray icon's menu, which `tray-icon` shows with `TrackPopupMenu` and which follows nothing of GPUI. Call it with the theme's mode, at the start and after each change of theme; the next menu opened takes it. The mode is the whole process's. Windows has no documented call for it: these are `SetPreferredAppMode` and `FlushMenuThemes`, exports 135 and 136 of `uxtheme.dll`, found by number, as Notepad++ (`DarkMode.cpp`), ysc3839's win32-darkmode (`DarkMode.h`) and gpui-component's native menu (`native_menu/windows.rs`, the text fields' Cut/Copy/Paste menu) call them. Where they are missing, or the build is older than 1903, the menus stay light and one warning is logged.
 - `pub fn allow_foreground(pid: u32)` — let the process `pid` bring one of its windows to the front. Windows lets only the process the user is working with take the foreground. A second launch of the app is that process: the user has just started it. It hands its request to the app that is already running, and that one, in the background until now, could only flash its taskbar button. The second launch calls this first, with the running app's id. It fails when this process may not take the foreground either; the window then flashes, which is all that can be done.
-- `static CONSOLE_STOP: OnceLock<Box<dyn Fn() + Send + Sync>>` — what `on_console_stop` was given; unset until then.
 - `pub fn on_console_stop(stop: impl Fn() + Send + Sync + 'static)` — call `stop` when the console the app runs in sends Ctrl+C or Ctrl+Break, as an IDE's Stop button does, instead of letting Windows end the process. Windows' own answer ends the process at once, with exit code 0xc000013a. That skips `on_app_quit`, so the backend is never asked to stop: started with no console, it never sees the Ctrl+C and runs on, serving the old build and keeping its file locked. `stop` runs on a thread Windows makes for the event; it should hand the request over and return. A release build has no console, so there the handler never runs. The first call counts; later ones do nothing.
-- `pub struct Shortcut` — what a shortcut (`.lnk`) holds, of what the app reads and writes.
-- `struct Com` — COM, set up on this thread for as long as it lives. A thread that already has it, in either model, keeps its own: each successful call is matched by one `CoUninitialize`, and a failed one by none.
 - `pub fn read_shortcut(path: &Path) -> Result<Shortcut, String>` — read the shortcut at `path`.
 - `pub fn write_shortcut(path: &Path, shortcut: &Shortcut) -> Result<(), String>` — write `shortcut` to `path`, over a file that is there.
 
-And 13 more items.
+And 29 more items.
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `assemble`, `listen`, `main`
+- [[codelore-app]] — from `AppView`, `assemble`, `first_place`, `in_screen_pixels`
 - [[Legacy Entries Module]] — from `ShortcutMove`, `move_shortcut`, `shortcut_move`
 - [[Efficiency Module]] — from `init`, `settle`
 - [[Backdrop Module]] — from `render`
@@ -69,7 +74,7 @@ And 13 more items.
 
 ## Tested by
 
-4 tests inline in `crates/codelore-app/src/win32.rs`.
+11 tests inline in `crates/codelore-app/src/win32.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 
@@ -80,20 +85,25 @@ cargo test -p codelore-app app::tests::
 
 ## What the tests protect
 
-The tests inside `crates/codelore-app/src/win32.rs` cover the dark-menu feature and the shortcut files.
+The tests inside `crates/codelore-app/src/win32.rs` run real Windows calls.
 
-- A dark theme maps to the force-dark mode and a light theme to the force-light mode.
-- `has_preferred_app_mode` is false before Windows 10 1903, including build 17763 where the same export number is another function, and true from build 18362 on.
-- On the Windows that runs the tests, the two `uxtheme.dll` exports are found, and calling `prefer_menu_mode` with true and then false neither fails nor ends the process.
-- A shortcut written to a temporary folder reads back with the same target, arguments, working folder and description, and reading a file that is not there is an error.
+- Efficiency mode sets EcoQoS and leaves the priority normal, and a process that inherited idle priority gets the normal one.
+- An idle program answers within a second while every core is busy. The test starts itself a second time as that program. With idle priority the answer took five seconds on a GitHub runner.
+- A window told several times that it is minimized hears it once, and hears twice that it is back. A plain window stands in for GPUI's.
+- A window beside every screen goes home; one on a screen, half off it, or with no screen on stays. A real hidden window is moved and then left alone.
+- A theme maps to its menu mode, the mode is used from Windows 10 1903 on, and the calls behind it are found and run.
+- A shortcut reads back as it was written, and a missing file is an error.
 
-The index also lists `crates/codelore-app/src/app/tests.rs`, but that file calls nothing here: its window checks work on sizes and rules, not on a real window.
+`crates/codelore-app/src/app/tests.rs` holds the scaling of the first place to a screen's own pixels and which events wake the app.
 
-Everything else is unprotected. No test hides, shows or reads a window, so those functions are checked only by running the app. Nothing tests `set_efficiency_mode`, `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, or the fallbacks of `small_icon_size` and `wheel_scroll_lines`. The menu test proves the calls run, not that the menu is drawn dark. The shortcut test does not cover a long path, a shortcut with variables in it, or a thread that already has COM in the other model.
+Unprotected: that GPUI itself keeps drawing behind `keep_drawing`, the placement of a minimized or maximized window, `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, and the two fallback values. The menu test proves the calls run, not that the menu is drawn dark.
 
 ## Gotchas
 
 - `show` and `hide` make Windows call back into GPUI before they return. Call them from the app's event task between updates, never inside a GPUI update.
+- Never lower the priority of the process, not even to "below normal": on a busy computer it then gets no time, and the window hangs.
+- `keep_drawing` repairs GPUI 0.3.0 from outside. Its comment names the two upstream changes that make it needless. It serves one window, because its state is static.
+- "Visible" to Windows does not mean on a screen. `is_on_a_screen` tells.
 - `show` does not bring the window to the front. GPUI's `activate_window` does that.
 - Call `keep_open` once, on the thread that made the tray icon, before that thread handles another message. The saved old procedure must be stored before any message reaches the new one.
 - Without `keep_open`, Alt+F4 on the tray window destroys it and the icon vanishes while the app keeps running.

@@ -98,17 +98,17 @@ Defined at the crate root:
 - `enum Event` — what reaches the app from outside GPUI: from another thread, or from code that runs with no way to the app's state. Each is sent through a channel and carried out by one task of the app's view (`AppView::listen`), so that none of it ever runs while GPUI is in the middle of something.
 - `struct Tab` — A tab that is not on screen. The active tab's page and history live in the view itself; its slot is refreshed when the user leaves it.
 - `enum MenuTarget` — what a right-click opened a menu on.
-- `enum ContextCommand` — what a row of a right-click menu does.
 - `struct Reader` — the note's text view, kept by the app so that the outline can read its headings and scroll it.
 - `enum Page` — what the centre pane shows.
 - `const SIDEBAR_WIDTH: f32` — width of the sidebar and of the details pane, in pixels.
 - `fn min_window_size(free: Option<Size<Pixels>>) -> Size<Pixels>` — the smallest the window may be made: `MIN_WINDOW`, or less on a screen whose free area (`free`) is smaller, such as a small screen at 150 %. The window's own measures are the screen's pixels, whatever the zoom.
+- `in_screen_pixels` — `bounds`, which lie in a screen's free area, in Windows' pixels. That area is `free` in GPUI's and `work` in Windows', so the two say the scale.
 - `fn stops_backend_on_quit(remote: bool, installing: bool) -> bool` — whether ending the app also stops the backend. `remote` says that the backend is the one `CODELORE_URL` names; `installing` that an update is being installed or waits for a restart.
 - `const SEARCH_HINT: &str` — the search field's placeholder, whole and short.
 - `const FILTER_ROW_GAP: f32` — the room under the sidebar's filter field, and the height of its row: the field and that room.
 - `fn main()` — private function; called by `listed`.
 
-And 35 more items.
+And 37 more items.
 
 ## Depends on
 
@@ -116,10 +116,10 @@ And 35 more items.
 - [[Graph Module (codelore-app)]] — uses `Camera`, `GraphData`, `LABEL_HEIGHT`, `LABEL_PAD`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
+- [[Win32 Module]] — uses `Area`, `Hwnd`, `hide`, `hwnd`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
 - [[Live Module]] — uses `HitTarget`, `agent_view_line`, `explanation_lines`, `file_page`
-- [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
 
 ## Used by
 
@@ -134,7 +134,7 @@ And 35 more items.
 
 ## Tested by
 
-376 tests inline in the crate's source files, and 163 in test files beside them.
+383 tests inline in the crate's source files, and 165 in test files beside them.
 
 ```sh
 cargo test -p codelore-app

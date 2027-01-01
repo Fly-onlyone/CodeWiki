@@ -24,7 +24,7 @@ Two small helpers carry the rest: `field` gives a string under a key or an empty
 
 ## Items
 
-- `pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String` — what `open_project` tells the agent about a project in the list.
+- `pub(crate) fn open_text(entry: &Value, notes: Option<u64>, kept: bool) -> String` — what `open_project` tells the agent about a project in the list. In a `kept` session it names no tool to call next: every other one is refused.
 - `pub(crate) fn close_text(closed: &Value) -> String` — what `close_project` tells the agent when it removed, or found nothing to remove.
 - `pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a str` — the string under `key`, or an empty string.
 - `pub(crate) fn rows<'a>(value: &'a Value, key: &str) -> Vec<&'a Value>` — internal function, returns `Vec<&'a Value>`; called by `Bridge::get_workspace`, `ClaimIds::hold`, `brief_text`, `outcome_text` and 5 more.

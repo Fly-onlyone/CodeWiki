@@ -34,7 +34,7 @@ Every tool except `list_repos`, `get_workspace` and `close_project` takes an opt
 
 ## Rules
 
-- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.
 - If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 - Never edit `obsidian/.codelore/`. It holds CodeLore's manifest and proposals.
 - To change a note by hand, read a neighbouring note first and keep its sections and style. A note you edit counts as edited by a person from then on: CodeLore proposes changes to it instead of rewriting it.

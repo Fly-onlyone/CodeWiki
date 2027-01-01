@@ -16,14 +16,14 @@ Imported by 3 source files. Main users:
 
 - [[Secret Module]] — imports `Win32::Foundation::LocalFree`, `Win32::Security::Cryptography::CRYPTPROTECT_UI_FORBIDDEN`, `Win32::Security::Cryptography::CRYPT_INTEGER_BLOB`, `Win32::Security::Cryptography::CryptProtectData` and 1 more
 - [[Win32 Module (cl-client)]] — imports `Win32::Foundation::CloseHandle`, `Win32::Foundation::HANDLE`, `Win32::Foundation::WAIT_OBJECT_0`, `Win32::System::Threading::OpenProcess` and 7 more
-- [[Win32 Module]] — imports `Wdk::System::SystemServices::RtlGetVersion`, `Win32::Foundation::HWND`, `Win32::Foundation::LPARAM`, `Win32::Foundation::LRESULT` and 34 more
+- [[Win32 Module]] — imports `Wdk::System::SystemServices::RtlGetVersion`, `Win32::Foundation::HWND`, `Win32::Foundation::LPARAM`, `Win32::Foundation::LRESULT` and 50 more
 
 ## Configuration
 
 - `crates/cl-client/Cargo.toml` — declares the dependency: version `0.101.0`, locked `0.101.0`, features `Win32_Foundation`, `Win32_System_Threading`
 - `crates/cl-core/Cargo.toml` — declares the dependency: version `0.101.0`, locked `0.101.0`, features `Win32_Security_Cryptography`
 - `crates/cl-vault/Cargo.toml` — declares the dependency: version `0.101.0`, locked `0.101.0`, features `Win32_Foundation`, `Win32_Security`, `Win32_System_Memory`
-- `crates/codelore-app/Cargo.toml` — declares the dependency: version `0.101`, locked `0.101.0`, features `Wdk_System_SystemServices`, `Win32_Foundation`, `Win32_System_Console`, `Win32_System_LibraryLoader`, `Win32_System_SystemInformation`, `Win32_System_Threading`, `Win32_UI_WindowsAndMessaging`
+- `crates/codelore-app/Cargo.toml` — declares the dependency: version `0.101`, locked `0.101.0`, features `Wdk_System_SystemServices`, `Win32_Foundation`, `Win32_Graphics_Gdi`, `Win32_System_Console`, `Win32_System_LibraryLoader`, `Win32_System_SystemInformation`, `Win32_System_Threading`, `Win32_UI_WindowsAndMessaging`
 
 ## Wire-up
 

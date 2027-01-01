@@ -33,9 +33,13 @@ impl AppView {
                 }
                 if let Some(hwnd) = hwnd
                     && placed
-                    && !win32::is_visible(hwnd)
                 {
-                    win32::show(hwnd);
+                    if let Ok(Some(home)) = this.update_in(cx, |_, _, cx| first_place(cx)) {
+                        win32::keep_on_screen(hwnd, home);
+                    }
+                    if !win32::is_visible(hwnd) {
+                        win32::show(hwnd);
+                    }
                 }
                 placed = true;
                 // Restores a minimized window and brings it to the front. The
@@ -58,6 +62,10 @@ impl AppView {
     /// Carry out one event. Returns whether the window is to be shown and
     /// brought to the front afterwards.
     pub(crate) fn handle_event(&mut self, event: Event, cx: &mut Context<Self>) -> bool {
+        if event.is_use() {
+            // What was asked for runs at full speed.
+            efficiency::tray(cx);
+        }
         match event {
             Event::Handover(request) => {
                 log::info!(
@@ -74,16 +82,9 @@ impl AppView {
                 self.after_hide(cx);
                 false
             }
-            Event::TrayTouched => {
-                efficiency::tray(cx);
-                false
-            }
+            Event::TrayTouched => false,
             Event::Show => true,
-            Event::Menu(command) => {
-                // The row runs at full speed.
-                efficiency::tray(cx);
-                self.run_tray_command(command, cx)
-            }
+            Event::Menu(command) => self.run_tray_command(command, cx),
             Event::Quit => {
                 log::info!("asked to stop from the console");
                 self.quit(cx)
@@ -98,11 +99,12 @@ impl AppView {
         }
     }
 
-    /// Whether the window is on screen: not hidden in the tray and not
-    /// minimized.
+    /// Whether the window is on screen: not hidden in the tray, not
+    /// minimized, and not beside every screen.
     pub(crate) fn window_on_screen(&self) -> bool {
-        self.hwnd
-            .is_none_or(|hwnd| win32::is_visible(hwnd) && !win32::is_minimized(hwnd))
+        self.hwnd.is_none_or(|hwnd| {
+            win32::is_visible(hwnd) && !win32::is_minimized(hwnd) && win32::is_on_a_screen(hwnd)
+        })
     }
 
     /// Whether the window is the one the user works in. A window on screen

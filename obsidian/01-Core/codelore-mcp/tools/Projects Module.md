@@ -18,7 +18,7 @@ This module holds the MCP tools about CodeLore's list of projects and about all 
 
 `list_repos` and `get_workspace` run through `call_global`, which hands them the list of kept folders. `get_visible` fetches the backend's view and, when there are kept folders, drops the repositories they cover. `list_repos` uses `visible_repos` for the same effect. `get_contracts` has two modes: one repository, or `workspace: true` which matches calls and routes across all visible repositories.
 
-`open_project` first refuses a path that is not an existing folder (when the owner allows opening), then asks the backend for the entry and the number of notes. The backend adds the folder to the list, unless the owner's setting forbids it. In that case the bridge has refused already.
+`open_project` first refuses a path that is not an existing folder (when the owner allows opening), then asks the backend for the entry and the number of notes. The backend adds the folder to the list, unless the owner's setting forbids it. In that case the bridge has refused already. In a session whose own folder is kept from agents it is the one tool that answers, for another folder (see [[Bridge]]); its text then says that the other tools stay off and names none to call next.
 
 `close_project` first checks the owner's switch. It then requires `repo`. `close_listed` looks the project up as a path or an id or a name, without ever registering a path. It refuses a kept folder, and refuses a name that more than one project has, listing their ids and paths. When the project is not in the list, it reports that. Otherwise it deletes the entry from the list through the backend.
 
@@ -58,6 +58,7 @@ Unprotected: the contracts of a single repository, the hotspot and error lines o
 ## Gotchas
 
 - `close_project` has no default for `repo`. The folder an agent runs in would be added again by its next call, so closing it would do nothing.
+- `open_project` in a kept session needs a `repo`. `close_project` stays refused there.
 - Nothing on disk is deleted by closing: the folder, the wiki and the index stay.
 - A refusal for a kept folder comes back as the tool's normal text, not as an error.
 - A project open in the app stays on screen until the app reloads its list.

@@ -107,7 +107,7 @@ The backend is stopped first and a new one starts with the new app. A coding age
 
 Closing the app's window does not end the app. CodeLore stays in the notification area (the tray) with its backend, so a coding agent's first call finds a backend that is already running.
 
-While nobody uses it (the window hidden in the tray or minimized, or 30 seconds without the focus or the pointer), the app puts its own process in Windows' efficiency mode, as Task Manager does, and its animations stand still. It wakes as soon as you come back to it. The backend keeps its full speed for coding agents.
+While nobody uses it (the window hidden in the tray or minimized, or 30 seconds without the focus or the pointer), the app asks Windows to save power on its own process (EcoQoS), and its animations stand still. It wakes as soon as you come back to it. The backend keeps its full speed for coding agents.
 
 - **Click the icon** to open the window again, as you left it.
 - **Right-click the icon** for the menu: what CodeLore is doing, Open CodeLore, Update wiki now, Recent repositories, Settings, Check for updates and Quit.
@@ -371,7 +371,7 @@ You can keep coding agents from using CodeLore in a folder, for a project whose 
 What an agent sees in a kept folder, or in one that holds a kept folder:
 
 - The session-start briefing prints nothing.
-- Every MCP tool refuses, with an answer that tells the agent that CodeLore is turned off for this project. The skills tell the agent to stop using CodeLore's tools and the `codelore` command for the rest of the session.
+- Every MCP tool but one refuses, with an answer that tells the agent that CodeLore is turned off for this project. The skills tell the agent to stop using CodeLore's tools and the `codelore` command for the rest of the session. One tool is left: `open_project`, for another folder that you ask the agent to open. It adds that folder to CodeLore's project list and says so; for the kept folder itself, for another kept one and for one that holds a kept folder it refuses, and it follows "Agents may open new projects" as everywhere. In the kept folder the other tools stay off for the opened project too.
 
 What an agent sees elsewhere:
 

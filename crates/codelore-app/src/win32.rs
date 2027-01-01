@@ -11,12 +11,13 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -24,8 +25,11 @@ use windows_sys::Win32::System::LibraryLoader::{
 use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CallWindowProcW, DefWindowProcW, GWLP_WNDPROC, GetForegroundWindow,
-    GetSystemMetrics, IsIconic, IsWindowVisible, SM_CXSMICON, SPI_GETWHEELSCROLLLINES, SW_HIDE,
-    SW_SHOW, SetWindowLongPtrW, ShowWindow, SystemParametersInfoW, WM_CLOSE, WNDPROC,
+    GetSystemMetrics, GetWindowPlacement, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
+    SIZE_MAXIMIZED, SIZE_MINIMIZED, SIZE_RESTORED, SM_CXSMICON, SPI_GETWHEELSCROLLLINES,
+    SPI_GETWORKAREA, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
+    SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WM_CLOSE,
+    WM_SIZE, WNDPROC,
 };
 
 /// A window of this process, as Windows names it. Only [`hwnd`] makes one,
@@ -78,6 +82,180 @@ pub fn is_minimized(window: Hwnd) -> bool {
     unsafe { IsIconic(window.raw()) != 0 }
 }
 
+/// Whether the window lies on a screen, so that someone can see it. One can be
+/// "visible" to Windows and lie beside every screen ([`keep_on_screen`]).
+pub fn is_on_a_screen(window: Hwnd) -> bool {
+    let mut rect = RECT::default();
+    // SAFETY: as for `hide`; the call writes one `RECT` to `rect`, which lives
+    // until it returns.
+    let read = unsafe { GetWindowRect(window.raw(), &mut rect) } != 0;
+    read && screens().iter().any(|s| Area::from(rect).shows_on(*s))
+}
+
+/// How much of a window, across and down, must lie on a screen to count: more
+/// than its invisible border, which reaches a few pixels onto the next screen.
+const LEAST_SHOWN: i32 = 40;
+
+/// A rectangle in the pixels of the screens, as Windows counts them over all
+/// of them: the main screen's left top corner is at 0, 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Area {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Area {
+    fn shows_on(self, screen: Area) -> bool {
+        let across = self.right.min(screen.right) - self.left.max(screen.left);
+        let down = self.bottom.min(screen.bottom) - self.top.max(screen.top);
+        across >= LEAST_SHOWN && down >= LEAST_SHOWN
+    }
+
+    fn moved(self, x: i32, y: i32) -> Area {
+        Area {
+            left: self.left + x,
+            top: self.top + y,
+            right: self.right + x,
+            bottom: self.bottom + y,
+        }
+    }
+}
+
+impl From<RECT> for Area {
+    fn from(rect: RECT) -> Self {
+        Area {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+        }
+    }
+}
+
+/// Where a window goes that is about to be shown: `home` when it would show
+/// on none of `screens`, and `None` when it can stay. `now` is where it is,
+/// or `None` while it is minimized and so has no place of its own; `restored`
+/// is where Windows puts one that is minimized or maximized, `None` for any
+/// other. With no screen at all, as while the only one is turned off, nothing
+/// can be said, and it stays.
+fn place_to_show(
+    now: Option<Area>,
+    restored: Option<Area>,
+    screens: &[Area],
+    home: Area,
+) -> Option<Area> {
+    let seen = |area: Area| screens.iter().any(|screen| area.shows_on(*screen));
+    let lost = !(now.is_none_or(seen) && restored.is_none_or(seen));
+    (lost && !screens.is_empty()).then_some(home)
+}
+
+/// The main screen without its taskbar.
+pub fn main_work_area() -> Option<Area> {
+    let mut rect = RECT::default();
+    // SAFETY: the call writes one `RECT` to `rect`, which lives until it
+    // returns.
+    let read = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut rect).cast(), 0) } != 0;
+    read.then(|| rect.into())
+}
+
+/// Every screen that is on.
+fn screens() -> Vec<Area> {
+    /// Called by Windows with each screen's rectangle.
+    unsafe extern "system" fn add(
+        _: HMONITOR,
+        _: HDC,
+        rect: *mut RECT,
+        list: LPARAM,
+    ) -> windows_sys::core::BOOL {
+        // SAFETY: `list` is the vector `screens` passes below, which nothing
+        // else uses until `EnumDisplayMonitors` returns; `rect` is a
+        // rectangle of Windows' that is valid during this call.
+        unsafe { (*(list as *mut Vec<Area>)).push((*rect).into()) };
+        1
+    }
+    let mut list: Vec<Area> = Vec::new();
+    // SAFETY: `add` runs only during this call, on this thread, and gets the
+    // address of `list`, which outlives it. No device context and no clip
+    // rectangle mean every screen.
+    unsafe {
+        EnumDisplayMonitors(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            Some(add),
+            (&raw mut list) as LPARAM,
+        )
+    };
+    list
+}
+
+/// Move a window that lies beside every screen to `home`, on the main one;
+/// any other stays. Call before a window is shown again.
+///
+/// A window gets there when its monitor was unplugged. It was also seen after
+/// the app had hung: its normal place had become -32000, -32000, where
+/// Windows keeps minimized windows, and no click brought it back.
+pub fn keep_on_screen(window: Hwnd, home: Area) {
+    let mut rect = RECT::default();
+    let mut placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: as for `hide`; each call writes one struct of its own, and both
+    // live until the calls return.
+    let read = unsafe {
+        GetWindowRect(window.raw(), &mut rect) != 0
+            && GetWindowPlacement(window.raw(), &mut placement) != 0
+    };
+    let Some(work) = main_work_area().filter(|_| read) else {
+        return;
+    };
+    let minimized = is_minimized(window);
+    // SAFETY: as for `hide`; the call only reads the window's state.
+    let maximized = unsafe { IsZoomed(window.raw()) } != 0;
+    let now = (!minimized).then(|| rect.into());
+    // A placement counts from the corner of the main screen's work area. That
+    // of a window snapped to a side may be stale, and moving the window for it
+    // would undo the snap.
+    let restored = (minimized || maximized)
+        .then(|| Area::from(placement.rcNormalPosition).moved(work.left, work.top));
+    let Some(place) = place_to_show(now, restored, &screens(), home) else {
+        return;
+    };
+    log::warn!("the window lay beside every screen, at {now:?}, restored {restored:?}: moved back");
+    if minimized || maximized {
+        // It stays minimized or maximized, and is restored to `place`.
+        let place = place.moved(-work.left, -work.top);
+        placement.rcNormalPosition = RECT {
+            left: place.left,
+            top: place.top,
+            right: place.right,
+            bottom: place.bottom,
+        };
+        // SAFETY: as for `hide`; the call reads `placement`, which lives
+        // until it returns.
+        unsafe { SetWindowPlacement(window.raw(), &placement) };
+        return;
+    }
+    // Twice: on the way to a screen of another scale the window is resized to
+    // fit that scale, and only the second call gives it the size asked for.
+    for _ in 0..2 {
+        // SAFETY: as for `hide`; the call takes numbers only.
+        unsafe {
+            SetWindowPos(
+                window.raw(),
+                std::ptr::null_mut(),
+                place.left,
+                place.top,
+                place.right - place.left,
+                place.bottom - place.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        };
+    }
+}
+
 /// Whether the window is the one the user works in: the foreground window.
 /// A window on screen behind another is not.
 pub fn is_foreground(window: Hwnd) -> bool {
@@ -86,19 +264,23 @@ pub fn is_foreground(window: Hwnd) -> bool {
     unsafe { GetForegroundWindow() == window.raw() }
 }
 
-/// Put this process in Windows' efficiency mode, or take it out: what Task
-/// Manager's "Efficiency mode" sets. On, Windows runs the process on its
-/// most frugal cores and speeds (EcoQoS) and after every other process
-/// (idle priority). Off, both go back to what Windows decides by itself.
-/// A process this one starts after would get the idle priority as well, so
-/// whatever it starts names its own (`cl_client::spawn_backend`). A failure
-/// changes nothing but the speed, so it is only logged.
+/// Put this process in Windows' efficiency mode, or take it out. On, Windows
+/// runs the process on its most frugal cores and speeds (EcoQoS). Off, it
+/// decides by itself again. A failure changes nothing but the speed, so it is
+/// only logged.
+///
+/// The priority stays as it is, unlike with Task Manager's "Efficiency mode",
+/// which lowers it as well. Never lower it here, not even to "below normal":
+/// while programs of normal priority keep every core busy, a process below
+/// them gets no time, without an end. The window then hangs, and the app
+/// cannot wake either, because leaving this mode takes processor time of its
+/// own. Up to 0.11.2 the idle app had idle priority, and beside a virtual
+/// machine it left a folder handed to it waiting for two minutes.
 pub fn set_efficiency_mode(on: bool) {
     use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
-        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetPriorityClass,
-        SetProcessInformation,
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+        ProcessPowerThrottling, SetProcessInformation,
     };
     let throttling = PROCESS_POWER_THROTTLING_STATE {
         Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
@@ -131,18 +313,132 @@ pub fn set_efficiency_mode(on: bool) {
             std::io::Error::last_os_error()
         );
     }
-    let class = if on {
-        IDLE_PRIORITY_CLASS
-    } else {
-        NORMAL_PRIORITY_CLASS
+}
+
+/// Give this process normal priority. Call once, when the program starts: a
+/// process inherits a low priority from the one that starts it, and a
+/// CodeLore up to 0.11.2 has idle priority while nobody uses it. Why the app
+/// must not run below normal says [`set_efficiency_mode`].
+pub fn set_normal_priority() {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, NORMAL_PRIORITY_CLASS, SetPriorityClass,
     };
-    // SAFETY: as above for the handle; the call takes no memory of ours.
-    if unsafe { SetPriorityClass(GetCurrentProcess(), class) } == 0 {
+    // SAFETY: `GetCurrentProcess` returns a pseudo handle that needs no
+    // closing; the call takes no memory of ours.
+    if unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS) } == 0 {
         log::warn!(
-            "Windows refused the efficiency mode's priority: {}",
+            "Windows refused the normal priority: {}",
             std::io::Error::last_os_error()
         );
     }
+}
+
+/// A window procedure, which Windows calls with each message of a window.
+type Procedure = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
+/// Put `procedure` in front of the one `window` has, which goes into `slot`
+/// for [`hand_on`]. Returns whether Windows took it.
+///
+/// `window` is a live window of this process, and the caller is on the thread
+/// that made it. `procedure` serves this window alone.
+fn put_in_front(window: HWND, procedure: Procedure, slot: &AtomicIsize) -> bool {
+    // SAFETY: `window` is a live window of this process (see above), and
+    // `procedure` has the signature Windows asks of a window procedure. The
+    // call returns the procedure it replaces. No message reaches the new one
+    // before that is stored: messages for the window are handled on this
+    // thread, which handles none until this function has returned.
+    let previous = unsafe { SetWindowLongPtrW(window, GWLP_WNDPROC, procedure as usize as isize) };
+    if previous != 0 {
+        slot.store(previous, Ordering::Relaxed);
+    }
+    previous != 0
+}
+
+/// Give a message to the procedure the window had before [`put_in_front`].
+///
+/// # Safety
+///
+/// Call it only from the procedure that was put in front with this `slot`,
+/// with the message Windows called that one with.
+unsafe fn hand_on(
+    slot: &AtomicIsize,
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let previous = slot.load(Ordering::Relaxed);
+    // SAFETY: the message is one Windows sent to `window` (see above).
+    // `previous` is 0, or the value `SetWindowLongPtrW` returned for that
+    // window's procedure, which is a window procedure by that function's
+    // contract; `WNDPROC` is an optional pointer to one and has the size of
+    // `isize`.
+    unsafe {
+        match std::mem::transmute::<isize, WNDPROC>(previous) {
+            Some(procedure) => CallWindowProcW(Some(procedure), window, message, wparam, lparam),
+            None => DefWindowProcW(window, message, wparam, lparam),
+        }
+    }
+}
+
+/// GPUI's window procedure of the app's window, once [`keep_drawing`]
+/// replaced it; 0 until then.
+static WINDOW_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
+/// Whether the last size GPUI was told is that of a minimized window.
+static TOLD_MINIMIZED: AtomicBool = AtomicBool::new(false);
+
+/// Keep GPUI drawing the app's window after it was minimized.
+///
+/// GPUI 0.3.0 puts its frame callback aside when it is told that the window
+/// is minimized. Told so twice, which Windows does when the screens change
+/// meanwhile, it puts nothing aside in its place and never draws the window
+/// again: it takes clicks and keys and shows its last picture until the app
+/// ends (https://github.com/zed-industries/gpui/issues/1089). It also keeps
+/// the size of its picture when the window is restored to another one
+/// (https://github.com/zed-industries/gpui/pull/492). Remove this when the
+/// GPUI in use has both repairs.
+///
+/// Call it once, for the app's one window, from the thread that made it.
+pub fn keep_drawing(window: Hwnd) {
+    if !put_in_front(window.raw(), window_procedure, &WINDOW_PROCEDURE) {
+        log::warn!("the window keeps GPUI's own answer to being minimized");
+    }
+}
+
+/// How often GPUI is told a size of the kind `kind` (`SIZE_*`), when the last
+/// one it was told was a minimized window's if `minimized`. Not at all when it
+/// knows; twice after a minimized one, because it only takes its callback back
+/// at the first and resizes its picture at the next.
+fn times_told(kind: u32, minimized: bool) -> usize {
+    match kind {
+        SIZE_MINIMIZED if minimized => 0,
+        SIZE_RESTORED | SIZE_MAXIMIZED if minimized => 2,
+        _ => 1,
+    }
+}
+
+/// The app's window procedure after [`keep_drawing`].
+unsafe extern "system" fn window_procedure(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let mut times = 1;
+    if message == WM_SIZE {
+        let kind = wparam as u32;
+        times = times_told(kind, TOLD_MINIMIZED.load(Ordering::Relaxed));
+        if matches!(kind, SIZE_MINIMIZED | SIZE_RESTORED | SIZE_MAXIMIZED) {
+            TOLD_MINIMIZED.store(kind == SIZE_MINIMIZED, Ordering::Relaxed);
+        }
+    }
+    let mut answer = 0;
+    for _ in 0..times {
+        // SAFETY: this is the procedure `keep_drawing` put in front with that
+        // slot, and the message is the one Windows called it with.
+        answer = unsafe { hand_on(&WINDOW_PROCEDURE, window, message, wparam, lparam) };
+    }
+    answer
 }
 
 /// The window procedure the tray icon's window had before [`keep_open`]
@@ -162,20 +458,9 @@ static TRAY_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
 /// process that lives as long as the icon. Call this once, from the thread
 /// that made the icon, before that thread handles another message.
 pub fn keep_open(window: HWND) {
-    let replacement: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT =
-        tray_procedure;
-    // SAFETY: `window` is a live window of this process (see above), and
-    // `tray_procedure` has the signature Windows asks of a window procedure.
-    // The call returns the procedure it replaces. No message reaches the new
-    // one before that is stored: messages for the window are handled on this
-    // thread, which handles none until this function has returned.
-    let previous =
-        unsafe { SetWindowLongPtrW(window, GWLP_WNDPROC, replacement as usize as isize) };
-    if previous == 0 {
+    if !put_in_front(window, tray_procedure, &TRAY_PROCEDURE) {
         log::warn!("the tray icon's window keeps its own answer to a close request");
-        return;
     }
-    TRAY_PROCEDURE.store(previous, Ordering::Relaxed);
 }
 
 /// The tray window's procedure after [`keep_open`]: a close request is
@@ -190,19 +475,9 @@ unsafe extern "system" fn tray_procedure(
     if message == WM_CLOSE {
         return 0;
     }
-    let previous = TRAY_PROCEDURE.load(Ordering::Relaxed);
-    // SAFETY: Windows calls this for the tray icon's window with a message
-    // meant for it. `previous` is 0, or the value `SetWindowLongPtrW`
-    // returned for that window's procedure in `keep_open`, which is a window
-    // procedure by that function's contract; `WNDPROC` is an optional
-    // pointer to one and has the size of `isize`. Each call passes the
-    // message on unchanged.
-    unsafe {
-        match std::mem::transmute::<isize, WNDPROC>(previous) {
-            Some(procedure) => CallWindowProcW(Some(procedure), window, message, wparam, lparam),
-            None => DefWindowProcW(window, message, wparam, lparam),
-        }
-    }
+    // SAFETY: this is the procedure `keep_open` put in front with that slot,
+    // and the message is the one Windows called it with.
+    unsafe { hand_on(&TRAY_PROCEDURE, window, message, wparam, lparam) }
 }
 
 /// The side of a small icon, as in the notification area, in pixels on the
@@ -549,7 +824,23 @@ pub fn write_shortcut(path: &Path, shortcut: &Shortcut) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_preferred_app_mode, menu_mode, menu_mode_calls, prefer_menu_mode};
+    use std::sync::Mutex;
+
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, SetPriorityClass,
+    };
+
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DefWindowProcW, DestroyWindow, GetWindowRect, SIZE_MAXIMIZED, SIZE_MINIMIZED,
+        SIZE_RESTORED, SendMessageW, WM_SIZE,
+    };
+
+    use super::{
+        Area, AtomicIsize, Hwnd, has_preferred_app_mode, is_on_a_screen, is_visible, keep_drawing,
+        keep_on_screen, main_work_area, menu_mode, menu_mode_calls, place_to_show,
+        prefer_menu_mode, put_in_front, set_efficiency_mode, set_normal_priority,
+    };
 
     #[test]
     fn a_dark_theme_forces_dark_menus_and_a_light_one_light() {
@@ -575,6 +866,290 @@ mod tests {
         assert!(menu_mode_calls().is_ok());
         prefer_menu_mode(true);
         prefer_menu_mode(false);
+    }
+
+    /// The tests that change this process's mode or measure it take turns.
+    static PROCESS_MODE: Mutex<()> = Mutex::new(());
+
+    /// This process's priority class, and whether EcoQoS is on, as Windows
+    /// has them.
+    fn mode() -> (u32, bool) {
+        use windows_sys::Win32::System::Threading::{
+            GetCurrentProcess, GetPriorityClass, GetProcessInformation,
+            PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling,
+        };
+        let mut state = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: 0,
+            StateMask: 0,
+        };
+        // SAFETY: `GetCurrentProcess` returns a pseudo handle that needs no
+        // closing. `GetProcessInformation` writes at most the size given to
+        // `state`, which lives until the call returns.
+        let (class, read) = unsafe {
+            (
+                GetPriorityClass(GetCurrentProcess()),
+                GetProcessInformation(
+                    GetCurrentProcess(),
+                    ProcessPowerThrottling,
+                    (&raw mut state).cast(),
+                    size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+                ),
+            )
+        };
+        assert_ne!(read, 0, "{}", std::io::Error::last_os_error());
+        let eco = state.ControlMask & state.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        (class, eco != 0)
+    }
+
+    #[test]
+    fn efficiency_mode_saves_power_and_keeps_the_priority() {
+        let _turn = PROCESS_MODE.lock().unwrap_or_else(|e| e.into_inner());
+        set_normal_priority();
+        set_efficiency_mode(true);
+        let idle = mode();
+        set_efficiency_mode(false);
+        let awake = mode();
+        assert_eq!(idle, (NORMAL_PRIORITY_CLASS, true));
+        assert_eq!(awake, (NORMAL_PRIORITY_CLASS, false));
+    }
+
+    #[test]
+    fn a_process_that_inherited_idle_priority_gets_the_normal_one() {
+        let _turn = PROCESS_MODE.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: as in `set_normal_priority`.
+        let set = unsafe { SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS) };
+        assert_ne!(set, 0);
+        set_normal_priority();
+        assert_eq!(mode().0, NORMAL_PRIORITY_CLASS);
+    }
+
+    /// Set for the process that [`answer_while_idle`] runs in.
+    const ANSWERER: &str = "CODELORE_TEST_ANSWERER";
+
+    /// No test of its own: the idle program of the test below, which starts
+    /// this test alone in a second process. It answers each line it reads.
+    #[test]
+    fn answer_while_idle() {
+        if std::env::var_os(ANSWERER).is_none() {
+            return;
+        }
+        set_efficiency_mode(true);
+        println!("\nready");
+        for line in std::io::stdin().lines() {
+            println!("answer {}", line.unwrap());
+        }
+    }
+
+    /// Idle priority fails this: the program then waits until Windows lends
+    /// it a moment, which takes seconds. It is asked once, because the moment
+    /// lent for a first answer is enough for many more.
+    #[test]
+    fn an_idle_program_answers_at_once_while_every_core_is_busy() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::windows::process::CommandExt;
+        use std::process::{Command, Stdio};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::time::{Duration, Instant};
+
+        const PATIENCE: Duration = Duration::from_secs(60);
+        let _turn = PROCESS_MODE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut program = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture", "win32::tests::answer_while_idle"])
+            .env(ANSWERER, "1")
+            .creation_flags(NORMAL_PRIORITY_CLASS)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut ask = program.stdin.take().unwrap();
+        let said = BufReader::new(program.stdout.take().unwrap());
+        let (heard, hear) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in said.lines().map_while(Result::ok) {
+                if heard.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+        let wait_for = |wanted: &str| {
+            let asked = Instant::now();
+            while hear.recv_timeout(PATIENCE).expect("the program is silent") != wanted {}
+            asked.elapsed()
+        };
+        wait_for("ready");
+
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let stop = AtomicBool::new(false);
+        let took = std::thread::scope(|scope| {
+            for _ in 0..2 * cores {
+                scope.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        std::hint::spin_loop();
+                    }
+                });
+            }
+            // Until every core has its work.
+            std::thread::sleep(Duration::from_millis(200));
+            writeln!(ask, "one").unwrap();
+            let took = wait_for("answer one");
+            stop.store(true, Ordering::Relaxed);
+            took
+        });
+        // Its input ends, and the program with it.
+        drop(ask);
+        program.wait().unwrap();
+        println!("answered after {took:?}");
+        assert!(took < Duration::from_secs(1), "answered after {took:?}");
+    }
+
+    /// Two screens side by side, and the usual place on the first.
+    const SCREENS: [Area; 2] = [area(0, 0, 1920, 1080), area(1920, 0, 3840, 1080)];
+    const HOME: Area = area(192, 110, 1728, 930);
+
+    const fn area(left: i32, top: i32, right: i32, bottom: i32) -> Area {
+        Area {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn a_window_beside_every_screen_goes_home_and_any_other_stays() {
+        let to_show = |now, restored| place_to_show(now, restored, &SCREENS, HOME);
+        let second = area(2000, 100, 3000, 900);
+        // As it was seen on 2027-01-01: neither minimized nor anywhere.
+        let parked = area(-32000, -32000, -31024, -31392);
+        assert_eq!(to_show(Some(parked), None), Some(HOME));
+        // On either screen, or half off one, it stays.
+        assert_eq!(to_show(Some(second), None), None);
+        let half = area(-500, 900, 500, 1700);
+        assert_eq!(to_show(Some(half), None), None);
+        // Minimized, only the place it is restored to counts.
+        assert_eq!(to_show(None, Some(second)), None);
+        assert_eq!(to_show(None, Some(parked)), Some(HOME));
+        // Maximized on a screen, and restored to nowhere.
+        assert_eq!(to_show(Some(SCREENS[0]), Some(parked)), Some(HOME));
+        // The second screen was unplugged. A window at its left edge reached
+        // onto the first one with its invisible border alone.
+        assert_eq!(
+            place_to_show(Some(second), None, &SCREENS[..1], HOME),
+            Some(HOME)
+        );
+        // No screen is on: there is nowhere to go.
+        assert_eq!(place_to_show(Some(parked), None, &[], HOME), None);
+        let edge = area(1913, 0, 2500, 500);
+        assert_eq!(
+            place_to_show(Some(edge), None, &SCREENS[..1], HOME),
+            Some(HOME)
+        );
+    }
+
+    /// A real window of this thread, never shown, where Windows keeps
+    /// minimized ones. Destroy it with `DestroyWindow`.
+    fn hidden_window() -> Hwnd {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_OVERLAPPEDWINDOW};
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: the class is one of Windows' own and its name ends in a
+        // zero; no parent, menu, module or parameter is given.
+        let raw = unsafe {
+            CreateWindowExW(
+                0,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_OVERLAPPEDWINDOW,
+                -32000,
+                -32000,
+                976,
+                608,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            )
+        };
+        assert!(!raw.is_null(), "{}", std::io::Error::last_os_error());
+        Hwnd(raw as isize)
+    }
+
+    /// The kinds of the sizes that reached the window behind `keep_drawing`.
+    static SIZES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+    unsafe extern "system" fn note_sizes(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if message == WM_SIZE {
+            SIZES.lock().unwrap().push(wparam as u32);
+        }
+        // SAFETY: the message is the one Windows called this procedure with.
+        unsafe { DefWindowProcW(window, message, wparam, lparam) }
+    }
+
+    /// The window of this test stands in for GPUI's: told twice that it is
+    /// minimized, GPUI 0.3.0 never draws again.
+    #[test]
+    fn the_window_hears_once_that_it_is_minimized_and_twice_that_it_is_back() {
+        let window = hidden_window();
+        put_in_front(window.raw(), note_sizes, &AtomicIsize::new(0));
+        keep_drawing(window);
+        for kind in [
+            SIZE_RESTORED,
+            SIZE_MINIMIZED,
+            SIZE_MINIMIZED,
+            SIZE_MINIMIZED,
+            SIZE_MAXIMIZED,
+            SIZE_RESTORED,
+            SIZE_MINIMIZED,
+            SIZE_RESTORED,
+        ] {
+            // SAFETY: the window is this test's, and the message holds
+            // numbers only.
+            unsafe { SendMessageW(window.raw(), WM_SIZE, kind as usize, 0) };
+        }
+        // SAFETY: the window is this test's, made on this thread.
+        unsafe { DestroyWindow(window.raw()) };
+        assert_eq!(
+            *SIZES.lock().unwrap(),
+            [
+                SIZE_RESTORED,
+                SIZE_MINIMIZED,
+                SIZE_MAXIMIZED,
+                SIZE_MAXIMIZED,
+                SIZE_RESTORED,
+                SIZE_MINIMIZED,
+                SIZE_RESTORED,
+                SIZE_RESTORED,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_lost_window_is_moved_and_one_on_a_screen_is_left_alone() {
+        let window = hidden_window();
+        let place = || {
+            let mut rect = RECT::default();
+            // SAFETY: the window is this test's; `rect` outlives the call.
+            unsafe { GetWindowRect(window.raw(), &mut rect) };
+            Area::from(rect)
+        };
+        let lost = is_on_a_screen(window);
+        let work = main_work_area().unwrap();
+        let home = area(0, 0, 640, 480).moved(work.left + 20, work.top + 20);
+        keep_on_screen(window, home);
+        let moved = (place(), is_on_a_screen(window), is_visible(window));
+        keep_on_screen(window, home.moved(30, 30));
+        let left_alone = place();
+        // SAFETY: the window is this test's, made on this thread.
+        unsafe { DestroyWindow(window.raw()) };
+        assert!(!lost);
+        assert_eq!(moved, (home, true, false));
+        assert_eq!(left_alone, home);
     }
 
     #[test]

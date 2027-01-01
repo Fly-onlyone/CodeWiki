@@ -265,6 +265,18 @@ enum Event {
     },
 }
 
+impl Event {
+    /// Whether it shows that someone wants the app now, so that it wakes
+    /// from efficiency mode before it carries the event out. The window back
+    /// on screen wakes it by itself (`efficiency::visibility`).
+    fn is_use(&self) -> bool {
+        match self {
+            Event::Handover(_) | Event::TrayTouched | Event::Menu(_) => true,
+            Event::Hide | Event::Show | Event::Quit | Event::Notification { .. } => false,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 struct NoteInfo {
     path: String,
@@ -806,6 +818,36 @@ fn first_bounds(free: Bounds<Pixels>) -> Bounds<Pixels> {
     )
 }
 
+/// [`first_bounds`] on the main screen as it is now, in Windows' pixels: where
+/// a window goes that lies beside every screen.
+fn first_place(cx: &App) -> Option<win32::Area> {
+    let free = cx.primary_display()?.visible_bounds();
+    Some(in_screen_pixels(
+        first_bounds(free),
+        free,
+        win32::main_work_area()?,
+    ))
+}
+
+/// `bounds`, which lie in a screen's free area, in Windows' pixels. That area
+/// is `free` in GPUI's and `work` in Windows', so the two say the scale.
+fn in_screen_pixels(
+    bounds: Bounds<Pixels>,
+    free: Bounds<Pixels>,
+    work: win32::Area,
+) -> win32::Area {
+    let scale = (work.right - work.left) as f32 / f32::from(free.size.width);
+    let scaled = |length: Pixels| (f32::from(length) * scale).round() as i32;
+    let left = work.left + scaled(bounds.origin.x - free.origin.x);
+    let top = work.top + scaled(bounds.origin.y - free.origin.y);
+    win32::Area {
+        left,
+        top,
+        right: left + scaled(bounds.size.width),
+        bottom: top + scaled(bounds.size.height),
+    }
+}
+
 /// How long stopping the backends may take as the app quits, within the
 /// 200 ms GPUI gives every quit handler together.
 const QUIT_STOP_BUDGET: std::time::Duration = std::time::Duration::from_millis(150);
@@ -853,6 +895,7 @@ fn main() {
         .unwrap_or(log::LevelFilter::Info);
     // Error reports start with the log, when the user turned them on.
     let _telemetry = cl_telemetry::init("app", level);
+    win32::set_normal_priority();
     // Before anything of GPUI: a launch that hands over to the running app
     // ends here, with no window of its own.
     let (to_app, inbox) = async_channel::unbounded();

@@ -4,7 +4,7 @@ tags: [core, codelore-mcp, test-suite]
 
 # Tests of codelore-mcp
 
-> Tests of the `codelore-mcp` crate in `crates/codelore-mcp/tests`: 1 file, 1 test.
+> Tests of the `codelore-mcp` crate in `crates/codelore-mcp/tests`: 2 files, 2 tests.
 
 ## What it protects
 
@@ -14,6 +14,7 @@ The suite is one end-to-end test through a real process. It starts the built bin
 
 ## Source
 
+- `crates/codelore-mcp/tests/kept_folder.rs` — test file
 - `crates/codelore-mcp/tests/stdin_eof.rs` — test file
 
 ## How it works
@@ -26,10 +27,12 @@ Run it alone with `cargo test -p codelore-mcp --test stdin_eof`.
 
 ## Tests
 
+- `crates/codelore-mcp/tests/kept_folder.rs` — 1 test: `open_project_alone_gets_past_the_check_in_a_kept_folder`. Run: `cargo test -p codelore-mcp --test kept_folder`.
 - `crates/codelore-mcp/tests/stdin_eof.rs` — 1 test: `the_bridge_ends_when_its_input_ends`. Run: `cargo test -p codelore-mcp --test stdin_eof`.
 
 ## Protects
 
+- [[Agents Off Module]]
 - [[Env Module]]
 
 ## Gotchas

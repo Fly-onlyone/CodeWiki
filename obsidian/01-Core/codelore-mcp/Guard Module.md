@@ -18,7 +18,7 @@ The functions are plain: they take paths and JSON values and return answers. The
 
 ## How it works
 
-Session check: `session_folders` lists the folders the agent works in, which are the working directory and `CLAUDE_PROJECT_DIR` when set. `verdict` compares them with the closed list. If the list file cannot be read, the call is refused and the refusal names the file. If a closed entry covers a session folder, or lies inside one, the call is refused and names that entry. Otherwise it is `Open`.
+Session check: `session_folders` lists the folders the agent works in, which are the working directory and `CLAUDE_PROJECT_DIR` when set. `verdict` compares them with the closed list. If the list file cannot be read, the call is refused and the refusal names the file. If a closed entry covers a session folder, or lies inside one, the call is refused and names that entry. Otherwise it is `Open`. The one exception to a refusal, `open_project` for another folder, is made by [[Bridge]], not here.
 
 Argument check: `repo_arg` sorts a `repo` argument into a path or an id-or-name. `lookup_name` gives the name to look up in the repository list. `target` returns the repository id when a registered repository answers, and otherwise an absolute folder path. `direct_path` and `path_of` turn it into a folder so it can be tested against the closed list.
 
@@ -28,7 +28,7 @@ List filtering: `hide_repos` removes closed entries from the repository list and
 
 ## Items
 
-- `pub enum Verdict` — whether a tool call may go ahead.
+- [[Verdict]] — whether a tool call may go ahead.
 - `pub fn session_folders(cwd: &Path, project_dir: Option<&Path>) -> Vec<PathBuf>` — the folders the session works in: the working directory, plus `CLAUDE_PROJECT_DIR` when set, made absolute against the working directory so that a relative value cannot slip past the list.
 - [[RepoArg]] — A tool's `repo` argument: a folder path or a repository id or name.
 - `pub fn repo_arg(value: &str, cwd: &Path) -> RepoArg` — A path when it is absolute, starts with a drive (`D:secret`, which Windows reads against that drive's current folder), starts with `.`, or contains a separator; otherwise an id or name. A path is made absolute against `cwd`, so a value with a drive is never taken for an id or name.
@@ -57,12 +57,13 @@ And 5 more items.
 - [[Error Module]] — uses `Result`
 - [[Hook Briefed Module]] — uses `folder_key`
 - [[RepoArg]] — uses `RepoArg`
+- [[Verdict]] — uses `Verdict`
 
 ## Used by
 
 - [[codelore-mcp]] — from `get_contracts`, `get_workspace`, `open_project`
+- [[Bridge Module]] — from `session`, `visible_repos`
 - [[Bridge]] — from `call`, `screen`
-- [[Bridge Module]] — from `visible_repos`
 - [[Projects Module]] — from `close_listed`
 
 ## Tested by
@@ -70,14 +71,18 @@ And 5 more items.
 17 tests inline in `crates/codelore-mcp/src/guard.rs`.
 
 - `crates/codelore-mcp/src/tests/backend.rs`
+- `crates/codelore-mcp/src/tests/kept.rs`
 - `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/review.rs`
 - `crates/codelore-mcp/src/tests/screen.rs`
 - `crates/codelore-mcp/src/tests/texts.rs`
 
 ```sh
 cargo test -p codelore-mcp guard::
 cargo test -p codelore-mcp tests::backend::
+cargo test -p codelore-mcp tests::kept::
 cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 cargo test -p codelore-mcp tests::texts::
 ```

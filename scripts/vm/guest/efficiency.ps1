@@ -4,16 +4,16 @@
 #
 # For each running process of the named programs it reads, with a handle opened for
 # PROCESS_QUERY_LIMITED_INFORMATION only:
-#   priority  the priority class (GetPriorityClass): "Idle" or "Normal" here
+#   priority  the priority class (GetPriorityClass): "Normal" here, "Idle" for an idle app up to 0.11.2
 #   eco       whether EcoQoS is on: GetProcessInformation with ProcessPowerThrottling, and the
 #             flag PROCESS_POWER_THROTTLING_EXECUTION_SPEED in both ControlMask and StateMask,
-#             as Task Manager's "Efficiency mode" (the green leaf) and the app's win32.rs set it
+#             as the app's win32.rs sets it
 # and prints ONE line, "efficiency=<json>":
 #   {"at":..., "until":..., "of":..., "reached":true, "seconds":1.2,
-#    "programs":[{"name":"codelore-app","pid":4321,"priority":"Idle","eco":true,"control":1,"state":1,"error":""}]}
+#    "programs":[{"name":"codelore-app","pid":4321,"priority":"Normal","eco":true,"control":1,"state":1,"error":""}]}
 # A program with no process has no entry. With -Until the script looks again every 100 ms until
-# the first process named -Of is in the wanted state ("idle": Idle priority and EcoQoS; "normal":
-# Normal priority and no EcoQoS) or -TimeoutSec has passed; "seconds" is how long that took.
+# the first process named -Of is in the wanted state ("idle": EcoQoS, "normal": no EcoQoS, both at
+# Normal priority) or -TimeoutSec has passed; "seconds" is how long that took.
 param(
     # Process names without .exe, separated by commas ("-File" cannot pass an array).
     [string]$Names = "codelore-app,codelore",
@@ -73,7 +73,7 @@ function Test-State($programs) {
     $mine = @($programs | Where-Object { $_.name -eq $Of })
     if ($mine.Count -eq 0) { return $false }
     foreach ($program in $mine) {
-        if ($Until -eq "idle" -and -not ($program.priority -eq "Idle" -and $program.eco)) { return $false }
+        if ($Until -eq "idle" -and -not ($program.priority -eq "Normal" -and $program.eco)) { return $false }
         if ($Until -eq "normal" -and -not ($program.priority -eq "Normal" -and -not $program.eco)) { return $false }
     }
     $true

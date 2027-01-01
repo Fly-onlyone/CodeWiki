@@ -2055,6 +2055,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:codelore_mcp::guard::Verdict",
+    "path": "01-Core/codelore-mcp/Verdict.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cl_core::model::Visibility",
     "path": "01-Core/cl-core/Visibility.md",
     "kind": "concept"

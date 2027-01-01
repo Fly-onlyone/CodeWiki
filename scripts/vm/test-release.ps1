@@ -250,7 +250,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -260,6 +260,7 @@ $PreviousNeeds = @{
     "WK2" = @("C1", "C5")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
     "WF1" = @("C1", "C5")
+    "EF1" = @("C1", "C5")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -10515,14 +10516,15 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
 }
 
 # ---------------------------------------------------------------- EF1 to EF3, the app's efficiency mode (0.10.0, a755ce3)
-# While the app is idle, its own process gets what Task Manager's "Efficiency mode" (the green leaf)
-# sets: idle priority and EcoQoS (win32::set_efficiency_mode), and its animations stand still
-# (motion::refresh). Idle is: the window minimized or hidden in the tray, at once; or on screen
+# While the app is idle, its own process gets EcoQoS (win32::set_efficiency_mode) and its animations
+# stand still (motion::refresh). Its priority stays Normal: up to 0.11.2 it was Idle, and with the
+# processor busy the app then hung until something else gave it time, so EF1 to EF3 fail on those.
+# Idle is: the window minimized or hidden in the tray, at once; or on screen
 # without the focus, and with no pointer over it, for 30 s (UNFOCUSED_GRACE in efficiency.rs). The
 # focus, the window back on screen, the pointer over the window, or a press of a button on the tray
 # icon wake it at once; a press on the tray icon keeps it awake for 10 s (TRAY_GRACE). The backend,
-# codelore.exe, keeps Normal priority, also when the app starts it while idle (a child inherits the
-# idle priority, so the app names NORMAL_PRIORITY_CLASS for it) and after an update's relaunch.
+# codelore.exe, keeps Normal priority without EcoQoS, also when the app starts it while idle and
+# after an update's relaunch.
 #
 # What the script decides is what a program can read: the priority class and EcoQoS of the app and
 # of the backend, through guest\efficiency.ps1 (one JSON line for the processes of the names given:
@@ -10542,7 +10544,7 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
 function Get-GuestEfficiency {
     param(
         [string[]]$Name = @("codelore-app", "codelore"),
-        # Wait until the first process named -Of is "idle" (Idle priority and EcoQoS) or "normal".
+        # Wait until the first process named -Of is "idle" (EcoQoS) or "normal" (none), at Normal priority.
         [ValidateSet("", "idle", "normal")][string]$Until = "",
         [string]$Of = "codelore-app",
         [double]$TimeoutSec = 0,
@@ -10567,7 +10569,7 @@ function Get-GuestEfficiency {
     }
 }
 
-# A program's state in words: "Idle priority, EcoQoS on (control 1, state 1)".
+# A program's state in words: "Normal priority, EcoQoS on (control 1, state 1)".
 function Format-Efficiency {
     param($Program)
     if (-not $Program) { return "not running" }
@@ -10595,7 +10597,7 @@ function Get-EfficiencyVerdict {
 
 # What each of EF1 to EF3 needs from the others: the install (C1, C5; with -Hardened S1, C1, C5, S3, D1).
 # Each starts the app on Home of the guest's copy of cl-core, which needs no wiki.
-Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with the focus the app is at Normal priority without EcoQoS; minimized it is Idle with EcoQoS within seconds and its backend keeps Normal; restored the app is Normal again" {
+Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with the focus the app is at Normal priority without EcoQoS; minimized it has EcoQoS, still at Normal priority, within seconds and its backend has none; restored the app has none again" {
     $checks = [System.Collections.Generic.List[object]]::new()
     $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
     $taken = @()
@@ -10615,10 +10617,10 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
         $screen = Get-GuestScreenSize
         Move-Pointer -X ($screen.Width - 4) -Y ($screen.Height - 4)
         $minimized = Get-GuestWindowInfo "codelore-app"
-        $min = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the minimized app is Idle with EcoQoS"
+        $min = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the minimized app is Normal with EcoQoS"
         $taken += Shot "efficiency-minimized"
         & $check "minimized: the click on the title bar's button at $at minimized the window" ($minimized -and $minimized.Minimized) (Format-Window $minimized)
-        & $check "minimized: the app is Idle with EcoQoS within 5 s" $min.Reached "after $($min.Seconds) s of looking: $(Format-Efficiency $min.App)"
+        & $check "minimized: the app is Normal with EcoQoS within 5 s" $min.Reached "after $($min.Seconds) s of looking: $(Format-Efficiency $min.App)"
         & $check "minimized: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $min) "$(($min.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
         # The backend that ends while the app is idle is EF3's: with the window minimized or hidden the
         # app tells its "Reconnected" through Windows, and that notification lies over the tray's
@@ -10636,7 +10638,7 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
         & $check "restored: the window is back on screen" ($restored -and -not $restored.Minimized) (Format-Window $restored)
         & $check "restored: the app is Normal without EcoQoS within 5 s" $woke.Reached "after $($woke.Seconds) s of looking: $(Format-Efficiency $woke.App)"
         $verdict = Get-EfficiencyVerdict $checks
-        Add-Result -Id "EF1" -Title "Efficiency mode: in front, minimized, restored" -Expect "Normal in front; Idle with EcoQoS minimized; the backend always Normal; Normal again restored" `
+        Add-Result -Id "EF1" -Title "Efficiency mode: in front, minimized, restored" -Expect "Always Normal priority; no EcoQoS in front; EcoQoS minimized; the backend never with EcoQoS; none again restored" `
             -Status $verdict.Status -Shots $taken -Output $verdict.Text `
             -Observed "$($verdict.Text); read the screenshots in order: 1 the app in front on Home with its page drawn; 2 the app minimized: no CodeLore window on the screen, its button in the taskbar; 3 the window back where it was, the page drawn and not frozen half way through an entrance (the animations stood still while it was minimized and run again); no CODELORE_BACKDROP_DRIFT is set, so the animations are still while idle"
     } finally {
@@ -10647,7 +10649,7 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
 # A press of a button on the tray icon wakes the app for 10 s (TRAY_GRACE), also with the window
 # hidden; the left button also shows the window. The menu of the right button is the app's own, so it
 # is photographed and closed with Escape, as TR4 does.
-Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "with the window hidden in the tray the app is Idle with EcoQoS and its backend Normal; a right click on the tray icon wakes it for about 10 s; a left click shows the window and keeps it awake" {
+Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "with the window hidden in the tray the app is Normal with EcoQoS and its backend has none; a right click on the tray icon wakes it for about 10 s; a left click shows the window and keeps it awake" {
     $checks = [System.Collections.Generic.List[object]]::new()
     $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
     $taken = @()
@@ -10661,10 +10663,10 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         # c. The title bar's close button hides the window; the app stays in the tray.
         $at = Send-TitleBarClick "close"
         $hiddenWindow = Get-GuestWindowInfo "codelore-app"
-        $hidden = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the app hidden in the tray is Idle with EcoQoS"
+        $hidden = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the app hidden in the tray is Normal with EcoQoS"
         $taken += Shot "efficiency-hidden-in-tray"
         & $check "hidden: the click on the close button at $at left no window on screen" (-not $hiddenWindow) $(if ($hiddenWindow) { Format-Window $hiddenWindow } else { "no window on screen" })
-        & $check "hidden: the app is Idle with EcoQoS within 5 s" $hidden.Reached "after $($hidden.Seconds) s of looking: $(Format-Efficiency $hidden.App)"
+        & $check "hidden: the app is Normal with EcoQoS within 5 s" $hidden.Reached "after $($hidden.Seconds) s of looking: $(Format-Efficiency $hidden.App)"
         & $check "hidden: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $hidden) "$(($hidden.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
         # A right click: a button goes down on the icon, the menu opens, the window stays hidden. The app
         # is awake for 10 s (the documented grace), and idle again once nothing else happens.
@@ -10678,7 +10680,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         $afterPress = [math]::Round(((Get-Date) - $pressedAt).TotalSeconds, 1)
         & $check "tray: the right click at ($($icon.X),$($icon.Y)) woke the app (Normal without EcoQoS) within 5 s" $menuAwake.Reached "after $($menuAwake.Seconds) s of looking: $(Format-Efficiency $menuAwake.App)"
         & $check "tray: the window stayed hidden (the right button only opens the menu)" $stillHidden $(if ($stillHidden) { "no window on screen" } else { "a window is on screen" })
-        & $check "tray: the app is Idle again within 16 s of the menu being closed" $again.Reached "$afterPress s after the press, $(Format-Efficiency $again.App)"
+        & $check "tray: the app is idle (EcoQoS) again within 16 s of the menu being closed" $again.Reached "$afterPress s after the press, $(Format-Efficiency $again.App)"
         # A left click shows the window: awake, in front.
         $icon = Send-GuestTrayClick -Button left
         $shown = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "a left click on the tray icon wakes the app"
@@ -10688,7 +10690,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         & $check "tray: the left click at ($($icon.X),$($icon.Y)) showed the window" ($info -and -not $info.Minimized) (Format-Window $info)
         & $check "tray: the app is Normal without EcoQoS within 5 s of the left click" $shown.Reached "after $($shown.Seconds) s of looking: $(Format-Efficiency $shown.App)"
         $verdict = Get-EfficiencyVerdict $checks
-        Add-Result -Id "EF2" -Title "Efficiency mode: closed to the tray, woken by the tray icon" -Expect "Idle with EcoQoS in the tray; Normal after a press on the tray icon, Idle again within 16 s; Normal with the window shown by a left click" `
+        Add-Result -Id "EF2" -Title "Efficiency mode: closed to the tray, woken by the tray icon" -Expect "Always Normal priority; EcoQoS in the tray; none after a press on the tray icon, again within 16 s; none with the window shown by a left click" `
             -Status $verdict.Status -Shots $taken -Output $verdict.Text `
             -Observed "$($verdict.Text); read the screenshots in order: 1 no CodeLore window on the screen (the app is in the tray; the first time, Windows' notification 'CodeLore is still running' may show); 2 the app's tray menu open over the taskbar's corner, its rows from the greyed status lines down to Quit, the window still hidden; 3 the window back in front after the left click, the page drawn"
     } finally {
@@ -10700,7 +10702,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
 # The window stays on screen but another window has the focus (a click on the empty taskbar, as RV3 and
 # SF1 do it), and the pointer is away from it: 30 s later the app turns idle. The pointer over the window,
 # without a click, wakes it. The holds are exact: they time the 30 s grace.
-Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idle, woken by the pointer" "a window on screen that lost the focus is awake at 20 s and Idle with EcoQoS after 30 s; a backend it starts while idle has Normal priority; the pointer moved over it, with no click, makes it Normal again within seconds" {
+Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idle, woken by the pointer" "a window on screen that lost the focus is awake at 20 s and Normal with EcoQoS after 30 s; a backend it starts while idle has Normal priority without EcoQoS; the pointer moved over it, with no click, ends the EcoQoS within seconds" {
     $checks = [System.Collections.Generic.List[object]]::new()
     $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
     $taken = @()
@@ -10725,15 +10727,15 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
         & $check "unfocused: the app is still Normal $awakeAt s after the focus was lost" ($awake.App -and $awake.App.priority -eq "Normal" -and -not $awake.App.eco) (Format-Efficiency $awake.App)
         $more = 31 - ((Get-Date) - $lostAt).TotalSeconds
         Hold-For ([math]::Max($more, 1)) -Exact -Reason "EF3: the 30 s of the grace end here (efficiency.rs, UNFOCUSED_GRACE)"
-        $idle = Get-GuestEfficiency -Until idle -TimeoutSec 10 -What "the unfocused app is Idle with EcoQoS after its 30 s"
+        $idle = Get-GuestEfficiency -Until idle -TimeoutSec 10 -What "the unfocused app is Normal with EcoQoS after its 30 s"
         $idleAt = [math]::Round(((Get-Date) - $lostAt).TotalSeconds, 1)
         $taken += Shot "efficiency-unfocused-idle"
         Hold-For 4 -Exact -Reason "EF3: a second picture of the idle window, 4 s after the first, for the reader to see that nothing moves"
         $taken += Shot "efficiency-unfocused-idle-later"
-        & $check "unfocused: the app is Idle with EcoQoS by $idleAt s after the focus was lost (30 s grace plus 10 s)" $idle.Reached "$(Format-Efficiency $idle.App)"
+        & $check "unfocused: the app is Normal with EcoQoS by $idleAt s after the focus was lost (30 s grace plus 10 s)" $idle.Reached "$(Format-Efficiency $idle.App)"
         & $check "unfocused: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $idle) "$(($idle.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
-        # The backend ends while the app is idle; the app starts a new one at Normal priority (a child
-        # inherits the idle priority unless the app names another). The window is on screen here, so
+        # The backend ends while the app is idle; the app starts a new one at Normal priority, without
+        # EcoQoS. The window is on screen here, so
         # the app says "Reconnected" in its own window and sends no Windows notification.
         $backendBefore = Get-GuestBackendState
         if (-not $backendBefore) { throw "no backend.json while the app is open" }
@@ -10742,7 +10744,7 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
         $relaunched = Get-GuestEfficiency
         $newPid = if ($backendAfter) { $backendAfter.Pid } else { 0 }
         & $check "relaunch: the app started a new backend after the old one ended" ($backendAfter -and $backendAfter.Pid -ne $backendBefore.Pid -and $backendAfter.Health -eq 200) "backend $($backendBefore.Pid) ended by force; then $($backendAfter.Pid), health $($backendAfter.Health)"
-        & $check "relaunch: the app was still idle when the new backend answered (else this proves nothing about a child of an idle app)" ($relaunched.App -and $relaunched.App.priority -eq "Idle" -and $relaunched.App.eco) (Format-Efficiency $relaunched.App)
+        & $check "relaunch: the app was still idle when the new backend answered (else this proves nothing about a child of an idle app)" ($relaunched.App -and $relaunched.App.priority -eq "Normal" -and $relaunched.App.eco) (Format-Efficiency $relaunched.App)
         & $check "relaunch: the new backend has Normal priority without EcoQoS" (Test-EfficiencyBackend $relaunched $newPid) "pid ${newPid}: $(Format-Efficiency (@($relaunched.Backends | Where-Object { $_.pid -eq $newPid })[0]))"
         # The pointer over the window, no click: awake at once.
         Move-Pointer -X ($window.Left + [int]($window.Width / 2)) -Y ($window.Top + [int]($window.Height / 2))
@@ -10752,7 +10754,7 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
         & $check "pointer: the app is Normal without EcoQoS within 5 s of the pointer moving over its window (no click)" $woke.Reached "after $($woke.Seconds) s of looking: $(Format-Efficiency $woke.App)"
         & $check "pointer: the window still has no focus (the pointer woke it, not the focus)" ($after -and -not $after.Foreground) $(if ($after) { "in front $($after.Foreground)" } else { "no window on screen" })
         $verdict = Get-EfficiencyVerdict $checks
-        Add-Result -Id "EF3" -Title "Efficiency mode: no focus for 30 s, a backend started while idle, woken by the pointer" -Expect "Normal at 20 s without the focus; Idle with EcoQoS by 41 s; a backend started while idle is Normal; Normal within 5 s of the pointer over the window" `
+        Add-Result -Id "EF3" -Title "Efficiency mode: no focus for 30 s, a backend started while idle, woken by the pointer" -Expect "Always Normal priority; no EcoQoS at 20 s without the focus; EcoQoS by 41 s; none on a backend started while idle; none within 5 s of the pointer over the window" `
             -Status $verdict.Status -Shots $taken -Output $verdict.Text `
             -Observed "$($verdict.Text); read the screenshots in order: 1 the window on screen 20 s after the click on the taskbar, page drawn (that it has no focus is the script's check; the title bar does not show it); 2 the same window after 30 s and 3 four seconds later, both drawn whole as in 1 (a page at rest does not move while awake either, so they do not show that animations stand still; they show that the idle window stays drawn); 4 the pointer in the middle of the window, still without the focus, the page drawn"
     } finally {

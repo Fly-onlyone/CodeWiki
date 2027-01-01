@@ -58,7 +58,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 **Logs and error reports**
 
 - Never log a token, a key, a query string, a prompt or note text (note `Logs Module`).
-- Read the logs before guessing why something did not start. They are in `logs\` under the data directory (`CodeLore-Dev\logs\` for a debug build), or in `CODELORE_LOG_DIR`, which the RustRover `codelore-app` configurations set to `<repo>\logs\`. `CODELORE_LOG=debug` keeps more.
+- Read the logs before guessing why something did not start. They are in `logs\` under the data directory (`CodeLore-Dev\logs\` for a debug build), or in `CODELORE_LOG_DIR`, which the `codelore-app` run configurations in `.run/` set to `<repo>\logs\`. `CODELORE_LOG=debug` keeps more.
 - The Sentry project has "Prevent Storing of IP Addresses" on and the scrubbing rule that removes `$user.geo.**`. README and the Settings page promise both. They are project settings in Sentry, not code, and must stay on.
 
 **The app and Windows**
@@ -131,11 +131,10 @@ How each language is parsed is in the notes of `obsidian/01-Core/cl-parse/`: `Sc
 ```
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
 cargo deny check advisories bans sources
 ```
 
-Run all four before reporting work as complete. A bare `cargo deny check` fails on every crate: `deny.toml` has no list of allowed licenses, by the owner's decision.
+Before reporting work as complete, run all three and the tests your change touches (`get_impacted_tests` names them). The whole suite runs in CI (see "A work branch can have the full run" under CI); without push rights, run `cargo test --workspace` here. A bare `cargo deny check` fails on every crate: `deny.toml` has no list of allowed licenses, by the owner's decision.
 
 To run fewer tests:
 
@@ -145,7 +144,7 @@ cargo test -p cl-wiki --test health   # one file in crates/cl-wiki/tests/
 cargo test -p codelore-app themes::   # tests whose path contains the filter
 ```
 
-To run the app (the RustRover run configurations in `.run/` do the same; `codelore-app` builds `codelore backend` first):
+To run the app (the run configurations in `.run/` do the same; `codelore-app` builds `codelore backend` first):
 
 ```
 cargo build -p codelore
@@ -185,15 +184,15 @@ The product is CodeLore, but these keep the old name. Each has a reason; change 
 - **Legacy names, kept for at least two releases:** `CODEWIKI_*` variables (read after `CODELORE_*`), the `.codewiki/` vault (read in place; `codelore migrate-vault` renames it), `.codewikiignore`, the `codewiki-allow` comment, the old AGENTS.md block markers, the `x-codewiki-client` header, and the `codewiki*.exe` shims. A shim sets `CODELORE_LEGACY=1`, so the hooks name the old plugin's tools (`mcp__plugin_codewiki_codewiki__*`). The constants are named `LEGACY_*`, so a later release removes them with one search.
 - **The bridge zip `CodeWiki-<version>-windows-x64.zip`** goes into every release of that window: 0.10.x updaters look only for that name.
 
-## Verifying third-party APIs
+## GPUI version
 
-Check crate APIs against docs.rs or the crate source for the pinned version before using them. GPUI is pre-1.0 and exact-pinned; do not bump it as a side effect of other work.
+GPUI is pre-1.0 and exact-pinned; do not bump it as a side effect of other work.
 
 ## Checking the app without taking focus
 
 Start `codelore-app <repo> <view>` with `CODELORE_INSTANCE=new` in its environment: without it the launch hands over to an app that is already running, and that one comes to the front. Give a check its own `CODELORE_DATA_DIR`, and scratch folders as `APPDATA` and `LOCALAPPDATA`, so that it shares no backend, no settings and no instance with the owner's app, and because every CodeLore program renames CodeWiki's folders when it starts and the owner's installed CodeWiki runs on this machine.
 
-- **Start.** With `System.Diagnostics.ProcessStartInfo` (`UseShellExecute = false`, `CreateNoWindow = true`, the environment through `.Environment`). `Start-Process -WindowStyle Hidden` hides the GPUI window itself: there is then no window to capture or post keys to. Capture the window with `PrintWindow` and post input with `PostMessage`; do not bring the window to the front, and never capture the whole screen.
+- **Start.** With `System.Diagnostics.ProcessStartInfo` (`UseShellExecute = false`, `CreateNoWindow = true`, the environment through `.Environment`). `Start-Process -WindowStyle Hidden` hides the GPUI window itself: there is then no window to capture or post keys to. Capture the window with `PrintWindow` and post input with `PostMessage`.
 - **Views.** `<view>` is a note name or one of `home:` (the default), `graph:`, `palette:<query>`, `edit:<note>`, `review:`, `waiting:`, `settings:` or `settings:<category>` (`appearance`, `search`, `backend`, `repositories`, `updates`, `keyboard`, `diagnostics`), `themes:`, `health:`, `contracts:` and similar. `_HOME` opens the wiki map note.
 - **Waiting.** Wait for the `page drawn: …` line of `app.log`, not for a fixed time.
 - **Backdrop and motion.** The window is glass over the Windows backdrop, which a capture cannot see. `CODELORE_BACKDROP=#RRGGBB` paints an opaque color under the glass, `CODELORE_BACKDROP_DRIFT=1` keeps the backdrop drifting while the window is inactive and every animation running while the app is idle (efficiency mode, which still applies), and `CODELORE_MOTION_SCALE=<n>` slows every animation by `n`.
@@ -233,7 +232,7 @@ Rules for whoever writes or changes a case:
 
 The skill `qingyi:ship-release` runs a release and reads its facts here. What the workflow does is in `.github/workflows/release.yml` and the notes `CI Workflow (release.yml)` and `From Push to Release`.
 
-- **Checks.** The four commands under Commands.
+- **Checks.** The three commands under Commands, and a green `ci.yml` on the commit to be tagged, which runs the whole suite.
 - **Scale sweep.** `cargo build --release -p codelore`, then `pwsh scripts\sync-scale.ps1 -Report report\<run>\sync-scale.md`, with no build and no guest running (about 40 minutes). It syncs generated repositories of 20 shapes at 1,000, 2,000 and 4,000 files and fails when the processor time, the peak memory or a stage of a sync grows more than 2.8 times for a doubling: 0.10.0 shipped a test map whose memory grew with tests × files, and no check saw it. Fix a finding before the tag; never raise a limit to pass. A change that adds a language, or a per-file or per-note loop to the scan, the resolver, the test map or the rendering, adds a shape for it (the script's header says how it judges).
 - **Version.** `version` in the root `Cargo.toml`, the `version = "<old>", path` requirements in `crates/*/Cargo.toml`, `plugins/claude-code/.claude-plugin/plugin.json` and `plugins/codex/.codex-plugin/plugin.json`. `crates/codelore/tests/plugins.rs` fails when a plugin is missed. Then run `cargo check --workspace` once without `--locked`: it rewrites `Cargo.lock`. Commit as `chore(release)`.
 - **Previous package.** Before the bump: `gh release download v<previous> --repo Fly-onlyone/CodeWiki --pattern "*.zip*" --dir dist\old` (a 0.10.x release has only the `CodeWiki-` zip), and check it against its `.sha256`. A package built before the bump has the old version's name and replaces the zip in `dist\`. An older package built here instead needs the workspace version and the crate requirements lowered together and a build without `--locked`; commit none of it.

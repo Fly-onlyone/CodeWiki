@@ -409,7 +409,7 @@ pub(crate) fn toolbar_fit(width: f32, update: bool, editing: bool) -> ToolbarFit
 /// padding included): the whole hint, a short one, or none, where the
 /// magnifier says it alone. Never a hint cut in the middle.
 pub(crate) fn search_hint(width: f32) -> &'static str {
-    if width >= 270.0 {
+    if width >= 290.0 {
         SEARCH_HINT
     } else if width >= 120.0 {
         SEARCH_HINT_SHORT

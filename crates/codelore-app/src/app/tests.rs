@@ -303,6 +303,10 @@ fn the_toolbar_gives_up_labels_before_it_runs_past_its_edge() {
 fn the_search_hint_shortens_with_its_field_and_is_never_cut() {
     assert_eq!(search_hint(400.0), SEARCH_HINT);
     assert_eq!(search_hint(200.0), SEARCH_HINT_SHORT);
+    // What the field had beside "Syncing wiki…", where the whole hint, which
+    // needs 286 with its paddings, lost the end of its "…".
+    assert_eq!(search_hint(280.0), SEARCH_HINT_SHORT);
+    assert_eq!(search_hint(290.0), SEARCH_HINT);
     // About what the field had at 125% zoom in a 1536 px window, where
     // the whole hint read "Searcl".
     assert_eq!(search_hint(90.0), "");

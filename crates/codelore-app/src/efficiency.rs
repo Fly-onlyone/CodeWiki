@@ -1,14 +1,13 @@
 //! Windows' efficiency mode for the app's own process while nobody uses it.
 //!
 //! The app runs all day: minimized, behind the editor, or hidden in the
-//! tray. While it is idle the process asks Windows for what Task Manager's
-//! "Efficiency mode" sets (`win32::set_efficiency_mode`), and its animations
-//! stand still (`motion::refresh`). It wakes at once when the user comes
-//! back to it.
+//! tray. While it is idle the process asks Windows to save power on it
+//! (`win32::set_efficiency_mode`, which also says why its priority stays
+//! normal), and its animations stand still (`motion::refresh`). It wakes at
+//! once when the user comes back to it.
 //!
 //! Only this process: the backend, which scans and syncs for coding agents
-//! too, keeps its speed, and is started at normal priority whatever this
-//! process has (`cl_client`).
+//! too, keeps its speed.
 //!
 //! The rules are in [`Idler`], which knows nothing of GPUI or Windows; the
 //! functions below feed it what the window and the tray say, and carry out
@@ -23,13 +22,15 @@ use gpui_kit::{App, Global, Task};
 /// moved over, stays at full speed.
 pub const UNFOCUSED_GRACE: Duration = Duration::from_secs(30);
 /// How long a click on the tray icon wakes the app for: its menu opens at
-/// full speed, and a row chosen in it runs at full speed.
+/// full speed, and a row chosen in it runs at full speed. So does what a
+/// second launch hands over.
 pub const TRAY_GRACE: Duration = Duration::from_secs(10);
 
 /// When the app is idle. Awake while its window is on screen and has the
 /// focus, and for a while after something showed that the user is there:
 /// the window lost the focus or came back on screen ([`UNFOCUSED_GRACE`]),
-/// the pointer moved over it, the tray icon was clicked ([`TRAY_GRACE`]).
+/// the pointer moved over it, the tray icon was clicked or a second launch
+/// handed something over ([`TRAY_GRACE`]).
 /// A window that is minimized or hidden in the tray is idle at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Idler {
@@ -74,7 +75,8 @@ impl Idler {
         }
     }
 
-    /// The tray icon was clicked, or a row of its menu chosen.
+    /// The tray icon was clicked, a row of its menu chosen, or a second
+    /// launch handed over what to open.
     pub fn tray(&mut self, now: Instant) {
         let until = now + TRAY_GRACE;
         self.awake_until = Some(self.awake_until.map_or(until, |was| was.max(until)));
@@ -122,9 +124,6 @@ impl Global for Efficiency {}
 pub fn init(visible: bool, active: bool, cx: &mut App) {
     let idler = Idler::new(visible, active, Instant::now());
     let idle = idler.idle(Instant::now());
-    // Set either way: a process started by one in efficiency mode (the app
-    // that relaunches itself after an update, say) may start with its idle
-    // priority.
     crate::win32::set_efficiency_mode(idle);
     cx.set_global(Efficiency {
         idler: Cell::new(idler),
@@ -166,7 +165,8 @@ pub fn input(cx: &mut App) {
     feed(cx, |idler, now| idler.input(now));
 }
 
-/// The tray icon was clicked, or a row of its menu chosen.
+/// The tray icon was clicked, a row of its menu chosen, or a second launch
+/// handed over what to open (`Event::is_use`).
 pub fn tray(cx: &mut App) {
     feed(cx, |idler, now| idler.tray(now));
 }

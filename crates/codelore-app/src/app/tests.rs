@@ -11,9 +11,9 @@ use gpui_kit::{Bounds, DEFAULT_WINDOW_SIZE, Keystroke, point, px, size};
 
 use super::toolbar::{ToolbarFit, search_hint, toolbar_fit};
 use crate::{
-    Command, Repo, SEARCH_HINT, SEARCH_HINT_SHORT, first_bounds, min_window_size, names_no_view,
-    parse_repos, recent_menu_entries, startup_command, stops_backend_on_quit, tray, window_title,
-    zoom,
+    Command, Event, Repo, SEARCH_HINT, SEARCH_HINT_SHORT, first_bounds, in_screen_pixels,
+    min_window_size, names_no_view, parse_repos, recent_menu_entries, startup_command,
+    stops_backend_on_quit, tray, window_title, zoom,
 };
 
 #[test]
@@ -36,6 +36,20 @@ fn a_start_argument_names_a_view_or_is_no_note() {
 }
 
 #[test]
+fn a_folder_handed_over_wakes_the_idle_app_as_the_tray_does() {
+    let request = crate::instance::Request {
+        repo: Some(r"D:\code\app".into()),
+        view: None,
+        tray: false,
+    };
+    assert!(Event::Handover(request).is_use());
+    assert!(Event::TrayTouched.is_use());
+    assert!(Event::Menu(tray::Command::Sync).is_use());
+    // Hiding the window is the end of its use.
+    assert!(!Event::Hide.is_use());
+}
+
+#[test]
 fn the_window_keeps_its_measures_at_every_zoom() {
     let free = Bounds::new(point(px(0.), px(0.)), size(px(1600.), px(852.)));
     let small = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(500.)));
@@ -50,6 +64,24 @@ fn the_window_keeps_its_measures_at_every_zoom() {
             assert_eq!(min_window_size(Some(small.size)), size(px(800.), px(500.)));
         });
     }
+}
+
+#[test]
+fn the_first_place_is_scaled_to_the_screens_own_pixels() {
+    // A screen of 2400 x 1350 pixels at 150 %, its taskbar on the left.
+    let free = Bounds::new(point(px(40.), px(0.)), size(px(1560.), px(900.)));
+    let work = crate::win32::Area {
+        left: 60,
+        top: 0,
+        right: 2400,
+        bottom: 1350,
+    };
+    let bounds = Bounds::new(point(px(60.), px(30.)), size(px(1000.), px(600.)));
+    let place = in_screen_pixels(bounds, free, work);
+    assert_eq!(
+        (place.left, place.top, place.right, place.bottom),
+        (90, 45, 1590, 945)
+    );
 }
 
 #[test]

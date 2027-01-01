@@ -107,7 +107,7 @@ The backend is stopped first and a new one starts with the new app. A coding age
 
 Closing the app's window does not end the app. CodeLore stays in the notification area (the tray) with its backend, so a coding agent's first call finds a backend that is already running.
 
-While nobody uses it (the window hidden in the tray or minimized, or 30 seconds without the focus or the pointer), the app puts its own process in Windows' efficiency mode, as Task Manager does, and its animations stand still. It wakes as soon as you come back to it. The backend keeps its full speed for coding agents.
+While nobody uses it (the window hidden in the tray or minimized, or 30 seconds without the focus or the pointer), the app asks Windows to save power on its own process (EcoQoS), and its animations stand still. It wakes as soon as you come back to it. The backend keeps its full speed for coding agents.
 
 - **Click the icon** to open the window again, as you left it.
 - **Right-click the icon** for the menu: what CodeLore is doing, Open CodeLore, Update wiki now, Recent repositories, Settings, Check for updates and Quit.

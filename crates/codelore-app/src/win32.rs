@@ -1180,8 +1180,8 @@ mod tests {
     #[test]
     fn a_lost_maximized_window_is_maximized_on_a_screen_again() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
-            IsZoomed, SW_RESTORE, SW_SHOWMAXIMIZED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-            SetWindowPos, ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+            IsZoomed, SW_RESTORE, SW_SHOWMAXIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+            ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE,
         };
         // Layered and given no opacity, it is on screen and nobody sees it.
         let window = window_with(WS_EX_LAYERED | WS_EX_NOACTIVATE);
@@ -1196,7 +1196,9 @@ mod tests {
         let (lost, maximized) = unsafe {
             SetWindowPos(window.raw(), none, own.left, own.top, 500, 400, flags);
             ShowWindow(window.raw(), SW_SHOWMAXIMIZED);
-            SetWindowPos(window.raw(), none, -32000, -32000, 0, 0, flags | SWP_NOSIZE);
+            // With a size: Windows refuses a move alone to a maximized window
+            // whose frame it draws itself, unlike to the app's.
+            SetWindowPos(window.raw(), none, -32000, -32000, 1600, 900, flags);
             let lost = !is_on_a_screen(window);
             keep_on_screen(window, home);
             (lost, IsZoomed(window.raw()) != 0)

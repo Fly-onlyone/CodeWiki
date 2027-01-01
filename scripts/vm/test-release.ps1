@@ -209,7 +209,7 @@ $NoGpuCases = @(
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "FB2", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
-    "EF1", "EF2", "EF3",
+    "EF1", "EF2", "EF3", "LW1",
     "BK1"
 )
 # What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
@@ -250,7 +250,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1", "LW1" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -261,6 +261,7 @@ $PreviousNeeds = @{
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
     "WF1" = @("C1", "C5")
     "EF1" = @("C1", "C5")
+    "LW1" = @("C1", "C5")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -10794,6 +10795,59 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
     } finally {
         Stop-GuestApp
     }
+}
+
+# ---------------------------------------------------------------- LW1, a window beside every screen (0.11.3)
+# Up to 0.11.2 a window that lay beside the screen stayed there, whatever the user clicked. The hunt of
+# 0.11.3 found two ways back that its first repair had missed: a maximized window, which Windows does not
+# move for a new normal place, and the window's own restore (the taskbar, Alt+Tab), which sends the app
+# no event. The window is put there by a script, as no guest has a second screen to unplug.
+Test-Case "LW1" "A window beside the screen comes back" "put at -32000,-32000 by a script, the window is on the screen again after a second launch, maximized after a second launch, and minimized after Alt+Tab" {
+    $app = "$guestTarget\codelore-app.exe"
+    $move = {
+        param([int]$Show, [int]$Last)
+        $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script @"
+$script:GuestTypes
+$script:GuestWindowOf
+`$h = Get-MainWindow 'codelore-app'
+[void][VmTest.Windows]::ShowWindow(`$h, 9)
+if ($Show) { [void][VmTest.Windows]::ShowWindow(`$h, $Show) }
+Start-Sleep -Milliseconds 700
+# SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+[void][VmTest.Windows]::SetWindowPos(`$h, [IntPtr]::Zero, -32000, -32000, 0, 0, 0x0015)
+Start-Sleep -Milliseconds 300
+`$rect = New-Object VmTest.Windows+Rect
+[void][VmTest.Windows]::GetWindowRect(`$h, [ref]`$rect)
+"moved=`$(`$rect.Left),`$(`$rect.Top)"
+if ($Last) { [void][VmTest.Windows]::ShowWindow(`$h, $Last) }
+"@
+        if ($run.Output -match 'moved=(-?\d+),(-?\d+)') { "$($Matches[1]),$($Matches[2])" } else { "not read" }
+    }
+    # Whether the middle of the window's title bar is on the screen, which a user needs to take hold of it.
+    $shown = { param($Info) [bool]($Info -and -not $Info.Minimized -and $Info.Left -ge -20 -and $Info.Top -ge -20 -and $Info.Left -lt $Info.Free.Right -and $Info.Top -lt $Info.Free.Bottom) }
+    $said = @(); $problems = @(); $taken = @()
+    try {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 25
+        foreach ($way in @(
+                @{ What = "a second launch"; Show = 0; Last = 0; Max = $false },
+                @{ What = "maximized, a second launch"; Show = 3; Last = 0; Max = $true },
+                @{ What = "minimized, Alt+Tab"; Show = 0; Last = 6; Max = $false })) {
+            $at = & $move $way.Show $way.Last
+            if ($way.Last) { Send-Keys "alt+tab" } else { Start-GuestExe -Exe $app -Arguments $guestRepo | Out-Null }
+            Hold-For 3 -Reason "LW1: the app answers and the window is moved"
+            Wait-ScreenSettled -TimeoutSec 3
+            $info = Get-GuestWindowInfo "codelore-app"
+            $ok = (& $shown $info) -and $info.Maximized -eq $way.Max
+            $taken += Shot "lost-window-$(($way.What -replace '[^a-z]+', '-').Trim('-'))"
+            $said += "$($way.What): it lay at $at, then $(if ($info) { Format-Window $info } else { 'no window' })"
+            if (-not $ok) { $problems += "$($way.What): the window is not back on the screen$(if ($way.Max) { ', maximized' })" }
+        }
+    } finally { Stop-GuestApp }
+    Add-Result -Id "LW1" -Title "A window beside the screen comes back" -Expect "on the screen after each way, the maximized one maximized" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots $taken `
+        -Observed "$($said -join '; '); $(if ($problems) { $problems -join '; ' } else { 'it came back each time' }); read the screenshots: the window whole on the screen each time, its page drawn, the second time over the whole free part of the screen"
 }
 
 # ---------------------------------------------------------------- GS11 to GS13, pictures for the guide (0.9.1)

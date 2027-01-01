@@ -60,7 +60,8 @@ Each entry must be an absolute folder. A list with an empty or relative entry ca
 In a kept folder, or in one that holds a kept folder:
 
 * The session-start briefing prints nothing.
-* Every MCP tool refuses, with an answer that tells the agent that CodeLore is turned off for this project. The skills tell the agent to stop using CodeLore's tools and the `codelore` command for the rest of the session.
+* Every MCP tool but one refuses, with an answer that tells the agent that CodeLore is turned off for this project. The skills tell the agent to stop using CodeLore's tools and the `codelore` command for the rest of the session.
+* `open_project` still opens **another** folder, when you ask the agent for it: it adds the folder to CodeLore's project list. So you can direct work in several projects from a folder that is kept. It refuses the kept folder itself, any other kept folder and a folder that holds one, and it adds nothing while **Agents may open new projects** is off. The other tools stay off in the kept folder, for the opened project too.
 
 Elsewhere:
 

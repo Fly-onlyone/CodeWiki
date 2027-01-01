@@ -18,7 +18,7 @@ Lets a user close chosen folders to coding agents. In a closed folder, CodeLore'
 
 `load` reads the file. A missing file is an empty list. A file that cannot be read, cannot be parsed, has another version number, or holds a non-absolute entry is an error.
 
-Matching is done on path components, not text. `forms` gives up to two spellings of a path: as written after `normalize`, and as the disk has it (links followed, the Windows `\\?\` prefix removed by `strip_verbatim`). Components are lower-cased on Windows. `covering` finds an entry that equals the path or is its parent. `blocking` adds the other direction: an entry lying inside the folder gives `Block::Contains`, because indexing the folder would index the entry's code. A covering entry is reported first as `Block::Covered`.
+Matching is done on path components, not text. `forms` gives up to two spellings of a path: as written after `normalize`, and as the disk has it (links followed, the Windows `\\?\` prefix removed by `strip_verbatim`). Components are lower-cased on Windows. `covering` finds an entry that equals the path or is its parent. `blocking` adds the other direction: an entry lying inside the folder gives `Block::Contains`, because indexing the folder would index the entry's code. A covering entry is reported first as `Block::Covered`. Where one side is a network path, `blocking_by_identity` compares the folders on disk as well, because `\\localhost\D$\work` and `D:\work` are one folder that no spelling ties together.
 
 `add` skips a folder already covered and returns `Added::CoveredBy`. `remove` takes off only an exact entry; a folder covered only by a listed parent returns `Removed::CoveredBy` and nothing is written. `save` writes a temporary file and renames it, so a reader never sees half a list. `reset` overwrites even a broken file.
 
@@ -27,7 +27,6 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 ## Items
 
 - `pub const FILE: &str` — name of the list file inside the data directory.
-- `const VERSION: u32` — the only layout of the file this version understands.
 - `pub enum Added` — what `add` did.
 - `pub enum Removed` — what `remove` did.
 - `pub fn file(data_dir: &Path) -> PathBuf` — path of the list file.
@@ -35,7 +34,9 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 - `pub fn normalize(path: &Path, base: &Path) -> PathBuf` — make `path` absolute (relative paths are joined to `base`), resolve `.` and `..` without touching the disk, and drop any trailing separator. A path that joining leaves relative (on Windows a drive without a root, `D:secret`) is resolved by the system first, against the process's folder on that drive. Only when the system cannot do that, for a path with a NUL in it or one too long for it, is the result still relative; the backend cannot open such a path either, and `load` and `add` refuse it.
 - `pub fn covering(entries: &[PathBuf], path: &Path) -> Option<PathBuf>` — the listed entry that is `path` or a parent of it, if any. Both sides are compared as they are on disk (links followed) when they exist, and as written otherwise. Windows ignores case. `path` must be absolute.
 - `pub enum Block` — why coding agents get no CodeLore in a folder.
-- `pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block>` — whether `entries` keep coding agents out of `path`: an entry that covers it comes first, then one inside it. Compared as `covering` compares, so `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. `path` must be absolute.
+- `pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block>` — whether `entries` keep coding agents out of `path`: an entry that covers it comes first, then one inside it. Compared as `covering` compares, so `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. Where one side is a network path, the folders themselves are compared too, since `\\localhost\D$\work` is `D:\work`. `path` must be absolute.
+- `fn blocking_by_identity(entries: &[PathBuf], path: &Path) -> Option<Block>` — `blocking` for a network path, which no spelling ties to the folder on this computer's drive: whether a folder above `path` is an entry on disk, or one above an entry is `path`.
+- `fn is_network(path: &Path) -> bool` — whether `path` leads over the network, as written or behind a mapped drive.
 - `pub const EXCEPTION: &str` — the one thing an agent may still do in a folder kept from coding agents, as the refusal, the tool's description, the server's instructions and the skills of both plugins say it.
 - `pub fn refusal(entry: &Path) -> String` — what an agent is told when a folder of its session is kept from coding agents: `entry` is the listed folder that keeps it out.
 - `pub fn repo_refusal() -> &'static str` — what an agent is told when only the repository a tool names is kept from coding agents. It names no path, so it tells nothing about the folder.
@@ -46,7 +47,7 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 - `fn forms(path: &Path) -> Vec<Vec<String>>` — the component lists a path can be compared by: as written (normalized), and as the disk has it when the path exists and that differs.
 - `fn components(path: &Path) -> Vec<String>` — private function, returns `Vec<String>`; called by `forms`.
 
-And 4 more private items with no comment.
+And 5 more items.
 
 ## Depends on
 
@@ -103,7 +104,7 @@ What they leave unprotected: the hook and app that read the list. That the bridg
 - An empty entry would cover every folder, and a relative one would mean different folders to different readers, so `load` rejects both.
 - `D:\work\client` does not cover `D:\work\clients\x`; comparison is by whole components.
 - `normalize` does not touch the disk, but `covering` does call `canonicalize` for existing paths. A symlink to a closed folder is closed too.
-- `covering` and `blocking` need an absolute path.
+- `covering` and `blocking` need an absolute path. Only `blocking` knows a folder by its network path.
 - Removing a subfolder of a closed parent does not open it. Remove the parent entry.
 - `refusal` and `repo_refusal` texts are asserted exactly in tests, and the plugin texts must carry a matching sentence. Change them with care: agents read them.
 

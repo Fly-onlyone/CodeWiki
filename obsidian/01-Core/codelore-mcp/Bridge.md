@@ -18,7 +18,7 @@ tags: [core, codelore-mcp]
 
 `screen` runs before a tool is chosen and gets its name. It reads the kept-folder list on every call. With an empty list it passes at once. Otherwise it checks the folders of the session (the working directory and the project directory the host names) and a `repo` argument given as a path, with no backend. Only an id or a name argument needs one `GET /v1/repos`. It returns the refusal text, or nothing.
 
-One tool gets past a kept session folder: `open_project`, when its `repo` names another folder. Without a `repo` it means the session's own folder and is refused, with no path in the text. A word can only name a listed project there, because a folder of that name would lie in the kept one.
+One tool gets past a kept session folder: `open_project`, when its `repo` names another folder. Without a `repo` it means the session's own folder and is refused, with no path in the text. A word is looked up as a listed project first there, because a folder of that name would lie in the kept one.
 
 `call` is for work on one repository. In a blocking task it reads the kept-folder list, connects, and turns the `repo` argument into an absolute path or an id. A path becomes an id with `repo_id`, unless the owner switched off opening projects. In that case a folder not in the list is refused. With kept folders present, it refuses a kept path before the backend adds it, then checks the folder of the id it ended up with and refuses if kept. Then it runs the work with the backend and the id.
 

@@ -27,7 +27,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `keep_open`: `tray_procedure` answers `WM_CLOSE` of the tray icon's hidden window with 0.
 - `keep_drawing`: `window_procedure` counts for the app's window how often GPUI is told a size (`times_told`). A repeated "minimized" is dropped, since GPUI 0.3.0 would lose its frame callback. The first size after it is told twice, since GPUI resizes its picture only at the second.
 
-`keep_on_screen` runs before the window is shown. `place_to_show` decides from the window's rectangle, its normal place and the screens. A window that touches no screen goes to the place `first_place` in `main.rs` gives, minimized and maximized ones through their placement. With no screen on, it stays.
+`keep_on_screen` runs before the window is shown. `place_to_show` decides from the window's rectangle, the place a minimized or maximized one is restored to, and the screens. A window of which less than 40 pixels show goes to the place `first_place` in `main.rs` gives, minimized and maximized ones through their placement. With no screen on, it stays.
 
 `on_console_stop` stores a callback that `console_handler` calls on Ctrl+C or Ctrl+Break, so the normal quit hook runs.
 
@@ -44,7 +44,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `pub fn show(window: Hwnd)` — put a window that `hide` took away back where it was. It does not bring it to the front; GPUI's `activate_window` does.
 - `pub fn is_visible(window: Hwnd) -> bool` — whether the window is on screen, minimized or not; false once hidden.
 - `pub fn is_minimized(window: Hwnd) -> bool` — whether the window is minimized to the taskbar.
-- `pub fn touches_a_screen(window: Hwnd) -> bool` — whether any part of the window lies on a screen. One can be "visible" to Windows and lie beside every screen (`keep_on_screen`).
+- `pub fn is_on_a_screen(window: Hwnd) -> bool` — whether the window lies on a screen, so that someone can see it. One can be "visible" to Windows and lie beside every screen (`keep_on_screen`).
 - `pub struct Area` — A rectangle in the pixels of the screens, as Windows counts them over all of them: the main screen's left top corner is at 0, 0.
 - `pub fn main_work_area() -> Option<Area>` — the main screen without its taskbar.
 - `pub fn keep_on_screen(window: Hwnd, home: Area)` — move a window that lies beside every screen to `home`, on the main one; any other stays. Call before a window is shown again. A window gets there when its monitor was unplugged. It was also seen after the app had hung: its normal place had become -32000, -32000, where Windows keeps minimized windows, and no click brought it back.
@@ -60,7 +60,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `pub fn read_shortcut(path: &Path) -> Result<Shortcut, String>` — read the shortcut at `path`.
 - `pub fn write_shortcut(path: &Path, shortcut: &Shortcut) -> Result<(), String>` — write `shortcut` to `path`, over a file that is there.
 
-And 28 more items.
+And 29 more items.
 
 ## Used by
 
@@ -103,7 +103,7 @@ Unprotected: that GPUI itself keeps drawing behind `keep_drawing`, the placement
 - `show` and `hide` make Windows call back into GPUI before they return. Call them from the app's event task between updates, never inside a GPUI update.
 - Never lower the priority of the process, not even to "below normal": on a busy computer it then gets no time, and the window hangs.
 - `keep_drawing` repairs GPUI 0.3.0 from outside. Its comment names the two upstream changes that make it needless. It serves one window, because its state is static.
-- "Visible" to Windows does not mean on a screen. `touches_a_screen` tells.
+- "Visible" to Windows does not mean on a screen. `is_on_a_screen` tells.
 - `show` does not bring the window to the front. GPUI's `activate_window` does that.
 - Call `keep_open` once, on the thread that made the tray icon, before that thread handles another message. The saved old procedure must be stored before any message reaches the new one.
 - Without `keep_open`, Alt+F4 on the tray window destroys it and the icon vanishes while the app keeps running.

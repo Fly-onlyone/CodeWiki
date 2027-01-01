@@ -16,7 +16,7 @@ Imported by 3 source files. Main users:
 
 - [[Secret Module]] — imports `Win32::Foundation::LocalFree`, `Win32::Security::Cryptography::CRYPTPROTECT_UI_FORBIDDEN`, `Win32::Security::Cryptography::CRYPT_INTEGER_BLOB`, `Win32::Security::Cryptography::CryptProtectData` and 1 more
 - [[Win32 Module (cl-client)]] — imports `Win32::Foundation::CloseHandle`, `Win32::Foundation::HANDLE`, `Win32::Foundation::WAIT_OBJECT_0`, `Win32::System::Threading::OpenProcess` and 7 more
-- [[Win32 Module]] — imports `Wdk::System::SystemServices::RtlGetVersion`, `Win32::Foundation::HWND`, `Win32::Foundation::LPARAM`, `Win32::Foundation::LRESULT` and 52 more
+- [[Win32 Module]] — imports `Wdk::System::SystemServices::RtlGetVersion`, `Win32::Foundation::HWND`, `Win32::Foundation::LPARAM`, `Win32::Foundation::LRESULT` and 50 more
 
 ## Configuration
 

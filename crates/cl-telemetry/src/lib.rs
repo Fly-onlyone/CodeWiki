@@ -17,8 +17,8 @@
 //! and an Error record also becomes a report, while Info and Warn records go
 //! along with the next report as its trail. The Error records of a lost
 //! graphics device that the UI recovers from are only trail too, and so is
-//! the pointer's place refused while Windows shows another desktop. A panic is
-//! reported with its
+//! the pointer's place refused while Windows shows another desktop, and a
+//! display change while no screen is on. A panic is reported with its
 //! backtrace. Before anything leaves the machine it is scrubbed ([`scrub`]):
 //! no host name, no absolute path, and no query string, headers or body of a
 //! request.
@@ -308,13 +308,16 @@ fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
 }
 
 /// What a log record sends: what [`log_filter`] says, except that the
-/// records of a recovered graphics device loss, and of a pointer that
-/// another desktop holds, go only as trail.
+/// records of a recovered graphics device loss, of a pointer that another
+/// desktop holds, and of a screen that is turned off go only as trail.
 fn map_record(record: &log::Record<'_>) -> Vec<RecordMapping> {
     if cl_core::logs::is_font_probe(record) {
         return Vec::new();
     }
-    if is_recovered_gpu_reset(record) || is_pointer_on_another_desktop(record) {
+    if is_recovered_gpu_reset(record)
+        || is_pointer_on_another_desktop(record)
+        || is_screen_turned_off(record)
+    {
         return vec![RecordMapping::Breadcrumb(breadcrumb_from_record(record))];
     }
     let filter = log_filter(record.metadata());
@@ -367,6 +370,18 @@ fn is_pointer_on_another_desktop(record: &log::Record<'_>) -> bool {
     }
     let message = record.args().to_string();
     message.starts_with("unable to get cursor position") && message.contains("0x80070005")
+}
+
+/// Whether a record is gpui's word that the window is on no monitor when the
+/// displays change. That is so while the only screen is off: Windows turns it
+/// off after some minutes without input, and a DisplayPort screen then counts
+/// as unplugged. gpui keeps the display it knew and goes on, so with the app
+/// in the tray it was a report each time the screen went dark. Only this
+/// message of this module: any other error of gpui stays a report.
+fn is_screen_turned_off(record: &log::Record<'_>) -> bool {
+    record.level() == log::Level::Error
+        && record.target() == "gpui_platform_windows::events"
+        && record.args().to_string() == "No monitor detected!"
 }
 
 /// Send what is queued, waiting up to two seconds. For a program that is
@@ -614,6 +629,31 @@ mod tests {
             ),
             "E"
         );
+    }
+
+    #[test]
+    fn a_screen_that_is_turned_off_is_only_trail() {
+        let error = log::Level::Error;
+        let events = "gpui_platform_windows::events";
+        assert_eq!(mapped(error, events, "No monitor detected!"), "B");
+        // Any other error of that module, and these words from elsewhere.
+        assert_eq!(
+            mapped(error, events, "unable to create timer: Access is denied."),
+            "E"
+        );
+        assert_eq!(
+            mapped(error, events, "No monitor detected! Closing the window"),
+            "E"
+        );
+        assert_eq!(
+            mapped(
+                error,
+                "gpui_platform_windows::display",
+                "No monitor detected!"
+            ),
+            "E"
+        );
+        assert_eq!(mapped(error, "codelore_app", "No monitor detected!"), "E");
     }
 
     #[test]

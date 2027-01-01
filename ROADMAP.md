@@ -4,12 +4,13 @@ Status as of 2026-12-24. "Verified" means covered by automated tests or by a liv
 
 ## Current state
 
-- 18 crates. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2054 tests) and `cargo deny check advisories bans sources` all pass. The licenses of dependencies are no longer checked, by the owner's decision of 2026-11-20.
+- 18 crates. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2055 tests) and `cargo deny check advisories bans sources` all pass. The licenses of dependencies are no longer checked, by the owner's decision of 2026-11-20.
 - Version 0.11.3 is the eighteenth release, a patch. It repairs what 0.11.2 did badly while nobody used the app, and lets an agent in a kept folder open another project:
   - the idle app keeps normal priority and saves power with EcoQoS alone. With idle priority it got no processor time beside a busy program, so the window hung and a folder opened from outside waited (`win32::set_efficiency_mode`);
-  - the window draws again after the screens changed while it was minimized, a repair of GPUI 0.3.0 from outside (`win32::keep_drawing`), and a window that lies beside every screen comes back to the main one when it is shown (`win32::keep_on_screen`);
+  - the window draws again after the screens changed while it was minimized, a repair of GPUI 0.3.0 from outside (`win32::keep_drawing`), and a window that lies beside every screen comes back when it is shown or activated, by the tray, the taskbar, Alt+Tab or a second launch, a maximized one maximized (`win32::keep_on_screen`, `AppView::keep_window_on_screen`);
   - in a folder kept from coding agents `open_project` adds another folder, and a kept folder is known by its network path too ("M12 Folders kept from coding agents");
-  - a display change while no screen is on sends no error report.
+  - a display change while no screen is on sends no error report;
+  - the help of "Who decides proposals" names the one choice that deletes notes without asking, and the search field's hint is never cut.
 
 - Version 0.11.2 is the seventeenth release, a patch (the version bump is `91ac41a3`), tagged `v0.11.2` on `7ed7c3f7` and published on 2026-12-24. The published package was checked in the guest: its checksum, the updates from 0.10.0 and 0.11.1 through GitHub, the error reports. It corrects facts that the rules wrote wrongly into notes, found by note writers on a workspace of 264 Rust crates:
   - the root file a manifest names (`[lib] path`) is read: module names, module counts and "crate root" are right for such a crate, and names in its tests resolve;

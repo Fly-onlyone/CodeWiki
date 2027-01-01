@@ -5284,9 +5284,10 @@ function Complete-PvUiCase {
 #   factsSwitch:    186-agents-facts-clicked-off.png, the track spans screen x 925 to 961 and y 408
 #                   to 421, at the right of its row after the help; its middle.
 # 0.11.3 gave the text under "Kept from coding agents" a third line, and the end of the page moved
-# up by it: factsSwitch is at screen y 386 to 400 in 229-agents-facts-clicked-off.png of its full pass.
+# up by it. The help of "Who decides proposals" has a fourth line: proposalConfirm is at screen y 416
+# to 430 in 22-proposal-review-armed.png of ...-0.11.3-fix1. factsSwitch is at screen y 386 to 400 in 229-agents-facts-clicked-off.png of its full pass.
 $layout.proposalSelect = @(762, 276)
-$layout.proposalConfirm = @(869, 392)
+$layout.proposalConfirm = @(869, 411)
 $layout.factsSwitch = @(927, 381)
 $settingsNotches = 4
 

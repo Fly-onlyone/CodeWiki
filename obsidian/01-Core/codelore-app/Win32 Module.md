@@ -47,7 +47,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `pub fn is_on_a_screen(window: Hwnd) -> bool` — whether the window lies on a screen, so that someone can see it. One can be "visible" to Windows and lie beside every screen (`keep_on_screen`).
 - `pub struct Area` — A rectangle in the pixels of the screens, as Windows counts them over all of them: the main screen's left top corner is at 0, 0.
 - `pub fn main_work_area() -> Option<Area>` — the main screen without its taskbar.
-- `pub fn keep_on_screen(window: Hwnd, home: Area)` — move a window that lies beside every screen to `home`, on the main one; any other stays. Call before a window is shown again. A window gets there when its monitor was unplugged. It was also seen after the app had hung: its normal place had become -32000, -32000, where Windows keeps minimized windows, and no click brought it back.
+- `pub fn keep_on_screen(window: Hwnd, home: Area)` — move a window that lies beside every screen to `home`, on the main one; any other stays. Call before a window is shown again, and when it was activated, since the taskbar restores it without the app. A window gets there when its monitor was unplugged. It was also seen after the app had hung: its normal place had become -32000, -32000, where Windows keeps minimized windows, and no click brought it back.
 - `pub fn set_efficiency_mode(on: bool)` — put this process in Windows' efficiency mode, or take it out. On, Windows runs the process on its most frugal cores and speeds (EcoQoS). Off, it decides by itself again. A failure changes nothing but the speed, so it is only logged. The priority stays as it is, unlike with Task Manager's "Efficiency mode", which lowers it as well. Never lower it here, not even to "below normal": while programs of normal priority keep every core busy, a process below them gets no time, without an end. The window then hangs, and the app cannot wake either, because leaving this mode takes processor time of its own. Up to 0.11.2 the idle app had idle priority, and beside a virtual machine it left a folder handed to it waiting for two minutes.
 - `pub fn set_normal_priority()` — give this process normal priority. Call once, when the program starts: a process inherits a low priority from the one that starts it, and a CodeLore up to 0.11.2 has idle priority while nobody uses it. Why the app must not run below normal says `set_efficiency_mode`.
 - `pub fn keep_drawing(window: Hwnd)` — keep GPUI drawing the app's window after it was minimized. GPUI 0.3.0 puts its frame callback aside when it is told that the window is minimized. Told so twice, which Windows does when the screens change meanwhile, it puts nothing aside in its place and never draws the window again: it takes clicks and keys and shows its last picture until the app ends (https://github.com/zed-industries/gpui/issues/1089). It also keeps the size of its picture when the window is restored to another one (https://github.com/zed-industries/gpui/pull/492). Remove this when the GPUI in use has both repairs. Call it once, for the app's one window, from the thread that made it.
@@ -74,7 +74,7 @@ And 29 more items.
 
 ## Tested by
 
-11 tests inline in `crates/codelore-app/src/win32.rs`.
+12 tests inline in `crates/codelore-app/src/win32.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 

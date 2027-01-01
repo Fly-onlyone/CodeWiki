@@ -1068,21 +1068,22 @@ mod tests {
     /// A real window of this thread, never shown, where Windows keeps
     /// minimized ones. Destroy it with `DestroyWindow`.
     fn hidden_window() -> Hwnd {
-        window_with(0)
+        use windows_sys::Win32::UI::WindowsAndMessaging::WS_OVERLAPPEDWINDOW;
+        window_with(WS_OVERLAPPEDWINDOW, 0)
     }
 
-    /// [`hidden_window`] with the extended styles `styles`.
-    fn window_with(styles: u32) -> Hwnd {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_OVERLAPPEDWINDOW};
+    /// [`hidden_window`] of the style `style` and the extended one `extended`.
+    fn window_with(style: u32, extended: u32) -> Hwnd {
+        use windows_sys::Win32::UI::WindowsAndMessaging::CreateWindowExW;
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
         // SAFETY: the class is one of Windows' own and its name ends in a
         // zero; no parent, menu, module or parameter is given.
         let raw = unsafe {
             CreateWindowExW(
-                styles,
+                extended,
                 class.as_ptr(),
                 std::ptr::null(),
-                WS_OVERLAPPEDWINDOW,
+                style,
                 -32000,
                 -32000,
                 976,
@@ -1180,11 +1181,13 @@ mod tests {
     #[test]
     fn a_lost_maximized_window_is_maximized_on_a_screen_again() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
-            IsZoomed, SW_RESTORE, SW_SHOWMAXIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-            ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+            IsZoomed, SW_RESTORE, SW_SHOWMAXIMIZED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+            SetWindowPos, ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_POPUP, WS_THICKFRAME,
         };
-        // Layered and given no opacity, it is on screen and nobody sees it.
-        let window = window_with(WS_EX_LAYERED | WS_EX_NOACTIVATE);
+        // Layered and given no opacity, it is on screen and nobody sees it. A
+        // popup, because Windows refuses to move a maximized window with a
+        // frame of its own, and lets the app's be moved.
+        let window = window_with(WS_POPUP | WS_THICKFRAME, WS_EX_LAYERED | WS_EX_NOACTIVATE);
         let work = main_work_area().unwrap();
         let home = area(0, 0, 640, 480).moved(work.left + 20, work.top + 20);
         let own = area(0, 0, 500, 400).moved(work.left + 60, work.top + 50);
@@ -1196,10 +1199,9 @@ mod tests {
         let (lost, maximized) = unsafe {
             SetWindowPos(window.raw(), none, own.left, own.top, 500, 400, flags);
             ShowWindow(window.raw(), SW_SHOWMAXIMIZED);
-            // With a size: Windows refuses a move alone to a maximized window
-            // whose frame it draws itself, unlike to the app's.
-            SetWindowPos(window.raw(), none, -32000, -32000, 1600, 900, flags);
-            let lost = !is_on_a_screen(window);
+            SetWindowPos(window.raw(), none, -32000, -32000, 0, 0, flags | SWP_NOSIZE);
+            GetWindowRect(window.raw(), &mut rect);
+            let lost = Area::from(rect);
             keep_on_screen(window, home);
             (lost, IsZoomed(window.raw()) != 0)
         };
@@ -1210,7 +1212,7 @@ mod tests {
             GetWindowRect(window.raw(), &mut rect);
             DestroyWindow(window.raw());
         }
-        assert!(lost);
+        assert_eq!((lost.left, lost.top), (-32000, -32000));
         assert!(back);
         assert!(maximized);
         assert_eq!(Area::from(rect), own);

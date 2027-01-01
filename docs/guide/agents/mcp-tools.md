@@ -7,7 +7,7 @@ icon: wrench
 
 `codelore-mcp` gives a coding agent 31 tools. Every tool except `list_repos`, `get_workspace`, `open_project` and `close_project` takes an optional `repo` path, and works on the folder the agent runs in when you give none.
 
-In a folder [kept from coding agents](keep-agents-out.md), every tool refuses and says that CodeLore is turned off for this project.
+In a folder [kept from coding agents](keep-agents-out.md), every tool but one refuses and says that CodeLore is turned off for this project. `open_project` still opens another folder there, when you ask for it.
 
 ## Find your way
 
@@ -86,4 +86,4 @@ These two tools are for the reviewer agent that works when [Settings → Reposit
 | `open_project`  | Adds a folder to CodeLore's project list.                                                                  |
 | `close_project` | Takes a project off the list. Nothing on disk is deleted. |
 
-Two switches in Settings → Repositories, **Agents may open new projects** and **Agents may close projects**, turn them off.
+Two switches in Settings → Repositories, **Agents may open new projects** and **Agents may close projects**, turn them off. In a folder kept from coding agents, `open_project` works for another folder only, and needs its path, id or name in `repo`. `close_project` refuses there.

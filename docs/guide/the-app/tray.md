@@ -26,9 +26,9 @@ If Windows refuses a tray icon, closing the window ends the app.
 
 ## While you work elsewhere
 
-CodeLore steps aside while nobody uses it. When its window is hidden in the tray or minimized, and when the window has been without the focus and the pointer for 30 seconds, the app puts its own process into Windows' efficiency mode. Task Manager then shows the green leaf beside CodeLore. The animations of the window stand still for that time.
+CodeLore steps aside while nobody uses it. When its window is hidden in the tray or minimized, and when the window has been without the focus and the pointer for 30 seconds, the app asks Windows to run its own process on little power. The animations of the window stand still for that time.
 
-The app wakes at once when you come back to it: the window in front, the pointer over the window, or a click on the tray icon.
+The app wakes at once when you come back to it: the window in front, the pointer over the window, a click on the tray icon, or a folder you open from outside while it runs. It does so while other programs keep the computer busy, too.
 
 The backend keeps its full speed, so a coding agent that asks CodeLore is not slowed.
 

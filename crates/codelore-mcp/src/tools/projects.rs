@@ -116,9 +116,9 @@ impl Bridge {
             && let guard::RepoArg::Path(path) = guard::repo_arg(repo, &cwd)
             && !path.is_dir()
         {
+            // As the agent wrote it: made absolute, it could name a kept folder.
             return text(format!(
-                "Not added: `{}` is not an existing folder, so there is nothing to add to CodeLore's project list.",
-                path.display()
+                "Not added: `{repo}` is not an existing folder, so there is nothing to add to CodeLore's project list."
             ));
         }
         let opened = self

@@ -20,6 +20,8 @@ thiserror = "2.0.21"
 # The Data Protection API, which encrypts a saved secret for the current user
 # (`secret.rs`).
 [target.'cfg(windows)'.dependencies]
+# Tells whether two paths are one folder (`agents_off.rs`). Already in the tree.
+same-file = "1.0.6"
 windows-sys = { version = "0.101.0", features = ["Win32_Security_Cryptography"] }
 
 [dev-dependencies]

@@ -215,3 +215,86 @@ fn every_text_an_agent_reads_names_the_same_exception() {
     let description = open.description.as_deref().unwrap_or_default();
     assert!(description.contains(exception), "{description}");
 }
+
+/// `folder` as a network path to this computer's own drive.
+#[cfg(windows)]
+fn over_the_network(folder: &Path) -> PathBuf {
+    let written = folder.to_string_lossy().replacen(':', "$", 1);
+    PathBuf::from(format!(r"\\localhost\{written}"))
+}
+
+#[cfg(windows)]
+#[test]
+fn a_kept_folder_is_known_by_its_network_path_too() {
+    let (root, data, closed, open) = scene("kept-unc");
+    if !over_the_network(&closed).is_dir() {
+        // The drive is not shared here, so there is no such way in.
+        let _ = std::fs::remove_dir_all(root);
+        return;
+    }
+    let inside = closed.join("crates");
+    std::fs::create_dir_all(&inside).unwrap();
+    let backend = project_backend(&root, &closed, &open, 3);
+    let session = Session::start_with(&closed, &data, None, Some(&backend.url));
+    let bridge = Bridge::default();
+    for folder in [&closed, &inside, &root] {
+        let repo = over_the_network(folder).to_string_lossy().into_owned();
+        let said = call(&bridge, "open_project", Some(&repo));
+        assert_eq!(said, repo_refusal(), "{repo}");
+    }
+    assert!(writes(&backend).is_empty(), "{:?}", backend.seen());
+    // Another folder is still another one.
+    let repo = over_the_network(&open).to_string_lossy().into_owned();
+    let answer = call(&bridge, "open_project", Some(&repo));
+    assert!(answer.contains("id: open-1"), "{answer}");
+    drop(session);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_project_named_while_the_backend_is_away_is_not_called_kept() {
+    let (root, data, closed, _) = scene("kept-away");
+    let session = Session::start_with(&closed, &data, None, Some("http://127.0.0.1:9"));
+    let answer = call(&Bridge::default(), "open_project", Some("open"));
+    assert!(!answer.contains("turned off"), "{answer}");
+    drop(session);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_blank_repo_is_none_when_only_the_project_folder_is_kept() {
+    let (root, data, closed, open) = scene("kept-blank");
+    let other = outside("kept-blank");
+    let backend = project_backend(&root, &closed, &open, 3);
+    let project = closed.to_string_lossy().into_owned();
+    let session = Session::start_with(&other, &data, Some(&project), Some(&backend.url));
+    let bridge = Bridge::default();
+    for repo in ["", "  "] {
+        assert_eq!(call(&bridge, "open_project", Some(repo)), repo_refusal());
+    }
+    // A folder that is not there is named as the agent wrote it.
+    let answer = call(&bridge, "open_project", Some(r"x\gone"));
+    assert!(
+        answer.starts_with(r"Not added: `x\gone` is not"),
+        "{answer}"
+    );
+    assert!(writes(&backend).is_empty(), "{:?}", backend.seen());
+    drop(session);
+    let _ = std::fs::remove_dir_all(root);
+    let _ = std::fs::remove_dir_all(other);
+}
+
+#[test]
+fn a_word_beside_an_open_working_folder_is_that_folder() {
+    let (root, data, closed, open) = scene("kept-word");
+    let other = outside("kept-word");
+    std::fs::create_dir_all(other.join("app")).unwrap();
+    let backend = project_backend(&root, &closed, &open, 3);
+    let project = closed.to_string_lossy().into_owned();
+    let session = Session::start_with(&other, &data, Some(&project), Some(&backend.url));
+    let answer = call(&Bridge::default(), "open_project", Some("app"));
+    assert!(!answer.contains("turned off"), "{answer}");
+    drop(session);
+    let _ = std::fs::remove_dir_all(root);
+    let _ = std::fs::remove_dir_all(other);
+}

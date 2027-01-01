@@ -306,22 +306,20 @@ impl Bridge {
         let Some(value) = arguments
             .and_then(|all| all.get("repo"))
             .and_then(Value::as_str)
-            .filter(|v| !v.is_empty())
+            .filter(|v| !v.is_empty() && !(kept && v.trim().is_empty()))
         else {
             return kept.then(repo_refusal);
         };
         let arg = guard::repo_arg(value, &cwd);
-        let listed = |name: &str| {
-            let backend = connected(&self.backend).ok()?;
-            guard::resolve_id(&backend.get("/v1/repos").ok()?, name)
-        };
-        // In a kept folder a word is no folder below it, as it is elsewhere:
-        // it can only name a listed project.
-        if kept
-            && let guard::RepoArg::IdOrName(name) = &arg
-            && let Some(path) = listed(name)
-        {
-            return cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal());
+        let listing = || connected(&self.backend).and_then(|backend| backend.get("/v1/repos"));
+        // In a kept folder a word is no folder below it, as it is elsewhere, so
+        // the listed project of that name comes first. When the list cannot be asked,
+        // `call` says so; it refuses a kept folder itself.
+        if kept && let guard::RepoArg::IdOrName(name) = &arg {
+            let listing = listing().ok()?;
+            if let Some(path) = guard::resolve_id(&listing, name) {
+                return cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal());
+            }
         }
         // As a folder, without a backend: a path as written, a word under the
         // current folder (what it means when no repository answers to it).
@@ -332,7 +330,7 @@ impl Bridge {
         // The backend falls back to a repository's name when it cannot add a
         // path, so a missing path is looked up by its last component too.
         let name = guard::lookup_name(&arg, |path| path.is_dir())?;
-        let path = listed(&name)?;
+        let path = guard::resolve_id(&listing().ok()?, &name)?;
         cl_core::agents_off::blocking(&entries, &path).map(|_| repo_refusal())
     }
 }

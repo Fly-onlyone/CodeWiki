@@ -424,7 +424,7 @@ fn repositories_offers_the_proposal_review_select() {
         "{words}"
     );
     assert!(
-        words.contains("Deleting notes always waits for you."),
+        words.contains("Only Approve everything deletes notes without asking you."),
         "{words}"
     );
     assert!(

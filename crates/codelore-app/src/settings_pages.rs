@@ -598,7 +598,7 @@ fn proposal_review_card(model: &Model) -> Block {
     };
     let mut body = vec![Block::Select {
         label: "Who decides proposals".into(),
-        help: Some("Proposals are changes to notes you edited. Deleting notes always waits for you. It applies to every repository on this machine.".into()),
+        help: Some("Proposals are changes to notes you edited. Only Approve everything deletes notes without asking you. The choice applies to every repository on this machine.".into()),
         options: vec![
             choice("Ask me", Mode::Ask),
             choice("Auto review", Mode::Auto),

@@ -86,7 +86,7 @@ Under the select, a line says what the mode you chose does. The setting applies 
 
 ### Agents and the project list
 
-**Agents may open new projects** and **Agents may close projects** decide whether a coding agent can add a folder to your project list or take one off it. Both are on by default. Closing removes nothing on disk. See [MCP tools](../agents/mcp-tools.md#manage-the-project-list).
+**Agents may open new projects** and **Agents may close projects** decide whether a coding agent can add a folder to your project list or take one off it. Opening is on by default, closing is off. Closing removes nothing on disk. See [MCP tools](../agents/mcp-tools.md#manage-the-project-list).
 
 ### Agents and edits
 

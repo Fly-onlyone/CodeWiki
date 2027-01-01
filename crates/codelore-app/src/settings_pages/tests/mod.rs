@@ -726,7 +726,7 @@ fn the_appearance_page_offers_every_zoom_level() {
     assert!(zoom.iter().any(|option| option.label == "100% (default)"));
 }
 
-const AGENTS_LINE: &str = "Claude Code and Codex get no CodeLore tools in these folders and everything below them. The app and the command line still work there.";
+const AGENTS_LINE: &str = "Claude Code and Codex get no CodeLore tools in these folders and everything below them, except to open another folder as a project when you ask for it. The app and the command line still work there.";
 
 fn missing_folder() -> PathBuf {
     std::env::temp_dir().join("codelore-no-such-folder-for-a-test")

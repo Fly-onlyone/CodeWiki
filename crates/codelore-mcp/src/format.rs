@@ -3,8 +3,9 @@
 use cl_core::VAULT_DIR;
 use serde_json::{Value, json};
 
-/// What `open_project` tells the agent about a project in the list.
-pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String {
+/// What `open_project` tells the agent about a project in the list. In a
+/// `kept` session it names no tool to call next: every other one is refused.
+pub(crate) fn open_text(entry: &Value, notes: Option<u64>, kept: bool) -> String {
     let (name, id) = (field(entry, "name"), field(entry, "id"));
     let wiki = match notes {
         Some(0) => "no wiki yet".to_string(),
@@ -18,9 +19,12 @@ pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String {
     if !wiki.is_empty() {
         body.push_str(&format!("{wiki}\n"));
     }
-    body.push_str(&format!(
-        "Only CodeLore's own project list was written; nothing in the folder changed.\nNext: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n"
-    ));
+    body.push_str("Only CodeLore's own project list was written; nothing in the folder changed.\n");
+    body.push_str(&if kept {
+        "CodeLore's other tools stay off here, for this project too, because the folder you work in is kept from coding agents. Do not call them; continue without them.\n".to_string()
+    } else {
+        format!("Next: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n")
+    });
     body
 }
 

@@ -7,7 +7,7 @@ description: Use this skill when the CodeLore session briefing says auto review 
 
 A proposal is a change to a wiki note that its owner edited by hand. CodeLore does not overwrite such a note: the change waits for a decision. With auto review on, you make that decision for the proposals you can check, and leave the others to the user.
 
-If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.
 
 If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 

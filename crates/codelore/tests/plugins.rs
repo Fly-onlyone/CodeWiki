@@ -955,6 +955,10 @@ fn skills_stop_at_the_agents_refusal() {
             assert!(line.contains(phrase), "`{line}` lacks `{phrase}`");
             assert!(text.contains(line), "{skill} lacks `{line}`");
         }
+        // Without it an agent that reads the skill never tries the one tool
+        // that answers in a kept folder.
+        let line = format!("{} {}", session.2, cl_core::agents_off::EXCEPTION);
+        assert!(text.contains(&line), "{skill} lacks `{line}`");
     }
 }
 

@@ -18,7 +18,7 @@ You review the proposals of the CodeLore wiki while the user works on something 
 - Call `decide_proposal` with `decision` set to `approve` or `hold`, the `reason` (required for a hold), and `model` set to your own model id, as your system prompt names it, for example `claude-sonnet-5-5`. It is recorded as `auto review (<model id>)`.
 - If `decide_proposal` answers "The user decides proposals: auto review is off. Leave them for the user.", stop at once and decide nothing more.
 - If `decide_proposal` answers "Deleting notes always waits for the user: hold this proposal with your reason.", call it again with `hold`.
-- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.
 - If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 - Review the proposals the list gave you that are not held; do not go back to the list for more.
 - End with one line: N approved, M held.

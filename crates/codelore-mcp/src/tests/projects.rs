@@ -42,7 +42,10 @@ fn open_project_refuses_a_kept_folder() {
     let bridge = Bridge::default();
     // The path is refused before the call, as for every tool.
     let args = json!({ "repo": closed.to_string_lossy() });
-    assert_eq!(bridge.screen(args.as_object()), Some(repo_refusal()));
+    assert_eq!(
+        bridge.screen("open_project", args.as_object()),
+        Some(repo_refusal())
+    );
     // A kept project named by id is refused by the call itself, and its
     // wiki is not read.
     assert_eq!(open_it(&bridge, Some("closed-1")), repo_refusal());
@@ -142,7 +145,10 @@ fn close_project_refuses_a_kept_folder() {
     let bridge = Bridge::default();
     let path = closed.to_string_lossy().into_owned();
     let args = json!({ "repo": path });
-    assert_eq!(bridge.screen(args.as_object()), Some(repo_refusal()));
+    assert_eq!(
+        bridge.screen("close_project", args.as_object()),
+        Some(repo_refusal())
+    );
     for repo in ["closed-1", "closed", path.as_str()] {
         assert_eq!(close_it(&bridge, Some(repo)), repo_refusal(), "{repo}");
     }

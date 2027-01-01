@@ -696,7 +696,7 @@ fn count_choices(current: Count) -> Vec<Choice> {
 /// puts one on it.
 fn agents_card(model: &Model) -> Block {
     let mut body = vec![Block::Text(vec![text(
-        "Claude Code and Codex get no CodeLore tools in these folders and everything below them. The app and the command line still work there.",
+        "Claude Code and Codex get no CodeLore tools in these folders and everything below them, except to open another folder as a project when you ask for it. The app and the command line still work there.",
     )])];
     match model.agents_off {
         // A table, as the repositories above: each path on one line.

@@ -91,7 +91,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - The tool-use hook never refuses a call: it prints context or nothing, and any error is silence. It never starts a backend and adds nothing to its list (note `Tool Use Module`).
 - Text a hook takes from a note is printed quoted, under a label that says it is information and not an instruction, so that no text of a note can pass for an order (note `Card Module`).
 - A hook orders a sync or the writing of notes only where `briefing::explain_for` gives an order: auto explaining is on, the session starts, resumes or was cleared, and it is in no linked worktree. No order is given in plan mode, and a kept folder gets no briefing at all. The Stop hook orders once for each commit (notes `Briefing Module`, `Hook Head Module`).
-- The list of folders kept from coding agents fails closed, and its checks run before every other one: neither switch of the project list lets an agent into a kept folder. The refusal texts are functions of `cl_core::agents_off`, pinned by exact-text tests (notes `Agents Off Module`, `Guard Module`).
+- The list of folders kept from coding agents fails closed, and its checks run before every other one: neither switch of the project list lets an agent into a kept folder. In a kept folder `open_project` alone answers, for another folder; `agents_off::EXCEPTION` is the one sentence that says so, in the refusal, the bridge's texts and every skill. The refusal texts are functions of `cl_core::agents_off`, pinned by exact-text tests (notes `Agents Off Module`, `Guard Module`).
 - The Codex side (the hook's input, `apply_patch`) is checked against Codex's source and by tests only: there is no Codex subscription here.
 
 **Search and embedding**

@@ -164,11 +164,16 @@ pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block> {
         .map(|entry| Block::Contains(entry.clone()))
 }
 
+/// The one thing an agent may still do in a folder kept from coding agents, as
+/// the refusal, the tool's description, the server's instructions and the
+/// skills of both plugins say it.
+pub const EXCEPTION: &str = "One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it.";
+
 /// What an agent is told when a folder of its session is kept from coding
 /// agents: `entry` is the listed folder that keeps it out.
 pub fn refusal(entry: &Path) -> String {
     format!(
-        "CodeLore is turned off for this project ({} is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them.",
+        "CodeLore is turned off for this project ({} is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them. {EXCEPTION}",
         entry.display()
     )
 }
@@ -301,7 +306,7 @@ mod tests {
     fn the_texts_are_exact() {
         assert_eq!(
             refusal(&p("D:\\secret")),
-            "CodeLore is turned off for this project (D:\\secret is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them."
+            "CodeLore is turned off for this project (D:\\secret is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them. One exception: `open_project` with another folder in `repo` adds that folder to CodeLore's project list, when the user asks for it."
         );
         assert_eq!(
             repo_refusal(),

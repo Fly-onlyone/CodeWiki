@@ -30,7 +30,7 @@ Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Editing Module]], [[F
 
 ## Tested by
 
-20 tests in `crates/codelore-app/src/app/tests.rs`.
+22 tests in `crates/codelore-app/src/app/tests.rs`.
 
 ```sh
 cargo test -p codelore-app app::tests::

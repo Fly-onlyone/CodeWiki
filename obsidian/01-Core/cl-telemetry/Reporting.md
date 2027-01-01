@@ -37,7 +37,7 @@ Declared as `pub enum Reporting`.
 
 ## Tested by
 
-13 tests inline in `crates/cl-telemetry/src/lib.rs`.
+14 tests inline in `crates/cl-telemetry/src/lib.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/repos.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`

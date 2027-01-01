@@ -35,9 +35,11 @@ When the agent calls a tool, `call_tool` first copies the bridge and runs `scree
 
 ## Tested by
 
+- `crates/codelore-mcp/src/tests/kept.rs`
 - `crates/codelore-mcp/src/tests/texts.rs`
 
 ```sh
+cargo test -p codelore-mcp tests::kept::
 cargo test -p codelore-mcp tests::texts::
 ```
 
@@ -45,7 +47,7 @@ cargo test -p codelore-mcp tests::texts::
 
 The tests promise that the instructions name the skill of the plugin that started the server, the new name or the old one, and that nothing else in the text differs. The router is checked to hold the two review tools and the expected total of tools, so a tool group dropped from it would fail.
 
-The screen and the handling of refusals are tested on their own, outside this module. No test sends a call through `call_tool`, so nothing notices if the screen is no longer run before the router. The server's name, version and capabilities are unchecked, and so is whether the instructions mention every tool.
+The screen and the handling of refusals are tested on their own, outside this module. `crates/codelore-mcp/tests/kept_folder.rs` calls the real program in a kept folder, so a call that skips the screen, or a screen that gets the wrong tool name, is noticed. A test also holds the instructions to the one sentence about `open_project` there. The server's name, version and capabilities are unchecked, and so is whether the instructions mention every tool.
 
 ## Gotchas
 

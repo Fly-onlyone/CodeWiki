@@ -38,6 +38,9 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 - `pub(crate) const REFUSED: &str` — marks an error that is a refusal, found once the backend has answered: `answered` gives the agent its text as a normal result.
 - `pub(crate) fn refused(text: impl Into<String>) -> McpError` — A refusal that a tool's work returns as an error, to stop it there.
 - `answered` — A tool call's response, with a refusal made the text an agent reads, as the refusals of `screen` are.
+- `const OPEN_PROJECT: &str` — the one tool that answers in a session folder kept from coding agents, and only for another folder: it puts that one on CodeLore's project list and reads nothing of the kept one.
+- `fn session(list: &cl_core::Result<Vec<PathBuf>>, data: &Path) -> Option<(PathBuf, guard::Verdict)>` — the working directory, and whether the folders of this session are kept from coding agents by `list`, which was read from `data`. `None` when the working directory cannot be read.
+- `pub(crate) fn session_is_kept() -> bool` — whether CodeLore's tools are off in this session's own folders.
 - `pub(crate) fn listed_folders() -> Result<Vec<PathBuf>, McpError>` — the folders on the list. A list that cannot be read refuses the call, as `screen` does: it never passes for an empty one.
 - `visible_repos` — the `/v1/repos` listing without the repositories whose folders `entries` keep or that hold one of them, and their names.
 - `pub(crate) fn failed(message: String) -> McpError` — A tool call that failed: logged, and returned to the agent as an error.
@@ -46,9 +49,11 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 
 - [[Backend]] — uses `Backend`, `connect`, `is_remote`, `with_client`
 - [[Agents Off Module]] — uses `file`, `load`, `unreadable`
+- [[Guard Module]] — uses `hide_repos`, `session_folders`, `verdict`
 - [[cl-core]] — uses `MCP_CLIENT`
+- [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `data_dir`
-- [[Guard Module]] — uses `hide_repos`
+- [[Verdict]] — uses `Verdict`
 
 ## Used by
 
@@ -60,13 +65,17 @@ Errors come in two kinds. `failed` logs and returns an internal error. `refused`
 ## Tested by
 
 - `crates/codelore-mcp/src/tests/backend.rs`
+- `crates/codelore-mcp/src/tests/kept.rs`
 - `crates/codelore-mcp/src/tests/projects.rs`
+- `crates/codelore-mcp/src/tests/review.rs`
 - `crates/codelore-mcp/src/tests/screen.rs`
 - `crates/codelore-mcp/src/tests/texts.rs`
 
 ```sh
 cargo test -p codelore-mcp tests::backend::
+cargo test -p codelore-mcp tests::kept::
 cargo test -p codelore-mcp tests::projects::
+cargo test -p codelore-mcp tests::review::
 cargo test -p codelore-mcp tests::screen::
 cargo test -p codelore-mcp tests::texts::
 ```

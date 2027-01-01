@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codelore-app Startup Flow
 
-> Call sequence from the `main` entry point of `codelore-app` across 13 parts of the codebase.
+> Call sequence from the `main` entry point of `codelore-app` across 12 parts of the codebase.
 
 ## Source
 
@@ -21,27 +21,26 @@ sequenceDiagram
     participant p3 as Prefs Module
     participant p4 as Logs Module
     participant p5 as cl-telemetry
-    participant p6 as Instance Module
-    participant p7 as Startup Module
-    participant p8 as Win32 Module
+    participant p6 as Win32 Module
+    participant p7 as Instance Module
+    participant p8 as Startup Module
     participant p9 as Glass Module
     participant p10 as Themes Module
     participant p11 as Motion Module
-    participant p12 as Backdrop Module
     p0->>p1: move_legacy_folders_patiently()
     p0->>p2: var()
     p0->>p3: read()
     p0->>p4: level_named()
     p0->>p5: init()
-    p0->>p6: acquire()
-    p0->>p7: launch()
-    p0->>p6: hold()
-    p0->>p8: on_console_stop()
+    p0->>p6: set_normal_priority()
+    p0->>p7: acquire()
+    p0->>p8: launch()
+    p0->>p7: hold()
+    p0->>p6: on_console_stop()
     p5->>p4: init_with()
     p0->>p9: lend()
     p0->>p10: lend()
     p0->>p11: init()
-    p0->>p12: init()
 ```
 
 `main` in `crates/codelore-app/src/main.rs` starts the desktop app. The diagram shows the calls that leave the file. In words, in order:
@@ -64,13 +63,12 @@ On quit, the app handler releases the instance slot, flushes the error reports, 
 - [[Prefs Module]]
 - [[Logs Module]]
 - [[cl-telemetry]]
+- [[Win32 Module]]
 - [[Instance Module]]
 - [[Startup Module]]
-- [[Win32 Module]]
 - [[Glass Module]]
 - [[Themes Module]]
 - [[Motion Module]]
-- [[Backdrop Module]]
 
 ## Gotchas
 

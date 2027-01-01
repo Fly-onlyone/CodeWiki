@@ -49,8 +49,8 @@ Defined at the crate root:
 
 - [[Params Module]] — uses `AnswerParams`, `BriefParams`, `CloseParam`, `ContextParams`
 - [[Format Module]] — uses `brief_text`, `close_text`, `field`, `impacted_file_text`
+- [[Bridge Module]] — uses `CLOSE_OFF`, `answered`, `pretty`, `session_is_kept`
 - [[Review Module (tools)]] — uses `MAX_MODEL_LEN`, `RETIRE_HELD`, `REVIEW_OFF`, `one_line`
-- [[Bridge Module]] — uses `CLOSE_OFF`, `answered`, `pretty`, `text`
 - [[Guard Module]] — uses `hide_in_contracts`, `hide_in_workspace`, `repo_arg`
 - [[Backend]] — uses `proposal`, `proposals`, `review_proposal`
 - [[Bridge]] — uses `call`, `call_global`, `screen`
@@ -58,7 +58,7 @@ Defined at the crate root:
 
 ## Tested by
 
-17 tests inline in the crate's source files, and 53 in test files beside them.
+17 tests inline in the crate's source files, and 61 in test files beside them.
 
 - [[Tests of codelore-mcp]]
 

@@ -103,7 +103,7 @@ Unprotected: `install` itself, the whole sequence of download, stage, version ch
 - Folder `.update` lives inside the installation on purpose, so every move is a rename on one volume.
 - A failed Apps-entry update is only logged. It does not undo a working update.
 - `relaunch` starts the new app with the installation folder as working directory. The app treats a working folder that is a repository as the one to open, so the old app's folder must not be passed on.
-- `relaunch` sets the normal priority class on Windows. The old app may run at idle priority in efficiency mode, and a child process would inherit that.
+- `relaunch` sets the normal priority class on Windows. An app up to 0.11.2 may run at idle priority while nobody uses it, and a child process would inherit that.
 - `.old` files stay until the next start of the app, because the running programs still use them.
 - `install` takes the backend stop as a closure, so this crate does not know how the backend runs.
 - `PROGRAMS` lists the three CodeLore programs a package must hold. A package missing one is rejected before any file is replaced. `LEGACY_PROGRAMS` are the same programs under the old names. A package holds them too, but nothing in the update checks them.

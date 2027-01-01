@@ -4,7 +4,7 @@ tags: [moc, core, codelore-mcp]
 
 # Core / codelore-mcp — Map of Content
 
-> Notes for `codelore-mcp`: 17 concepts.
+> Notes for `codelore-mcp`: 18 concepts.
 
 ## Notes
 
@@ -21,8 +21,9 @@ tags: [moc, core, codelore-mcp]
 - [[RepoArg]] — A tool's `repo` argument: a folder path or a repository id or name.
 - [[RepoParam]] — `RepoParam` struct defined in `codelore_mcp::params`.
 - [[Server Module]] — what the server tells an agent that connects, and how it answers a call to a tool.
-- [[Tests of codelore-mcp]] — tests of the `codelore-mcp` crate in `crates/codelore-mcp/tests`: 1 file, 1 test.
+- [[Tests of codelore-mcp]] — tests of the `codelore-mcp` crate in `crates/codelore-mcp/tests`: 2 files, 2 tests.
 - [[Tools Module]] — the tools of the bridge, in groups.
+- [[Verdict]] — whether a tool call may go ahead.
 - [[WrittenPicture]] — `WrittenPicture` struct defined in `codelore_mcp::params`.
 - [[WrittenSection]] — `WrittenSection` struct defined in `codelore_mcp::params`.
 

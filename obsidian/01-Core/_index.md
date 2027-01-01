@@ -23,7 +23,7 @@ tags: [moc, core]
 - [[01-Core/cl-wiki/_index|cl-wiki]] — 82 notes
 - [[01-Core/codelore/_index|codelore]] — 19 notes
 - [[01-Core/codelore-app/_index|codelore-app]] — 86 notes
-- [[01-Core/codelore-mcp/_index|codelore-mcp]] — 20 notes
+- [[01-Core/codelore-mcp/_index|codelore-mcp]] — 21 notes
 - [[01-Core/codewiki/_index|codewiki]] — 3 notes
 - [[01-Core/codewiki-files/_index|codewiki-files]] — 5 notes
 - [[01-Core/legacy-names/_index|legacy-names]] — 6 notes

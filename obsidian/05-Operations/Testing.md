@@ -18,8 +18,8 @@ cargo test --workspace
 ```
 
 ```text
-Files with tests: 244
-Tests: 2035
+Files with tests: 246
+Tests: 2054
 Source files no test reaches: 22
 .github/scripts/upstream_check.py
 crates/cl-parse/src/c/references.rs
@@ -65,7 +65,7 @@ and 2 more
 - [[Tests of cl-wiki (pipeline.rs)]] — 156 tests
 - [[Tests of codelore]] — 43 tests
 - [[Tests of codelore (hook.rs)]] — 66 tests
-- [[Tests of codelore-mcp]] — 1 test
+- [[Tests of codelore-mcp]] — 2 tests
 - [[Tests of legacy-names]] — 5 tests
 
 ## Gotchas

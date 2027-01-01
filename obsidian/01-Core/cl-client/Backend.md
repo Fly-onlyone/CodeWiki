@@ -118,7 +118,7 @@ Unprotected: a real `codelore serve`, the 30 second wait, the 600 second timeout
 - `hold_starts(true)` makes a start fail while an update replaces the programs.
 - A start that finds its own child ended says so at once, with the exit status and the path of the backend log.
 - The spawned backend gets no console window on Windows. A console made it wait 147 s to serve in a clean-Windows test.
-- It is started with the normal priority class. The app puts itself at idle priority when idle, and a child would inherit that; the backend serves coding agents too.
+- It is started with the normal priority class. Below normal it would get no time on a busy computer.
 - Requests time out after 600 seconds; `status` uses 3 seconds.
 - Keep tokens out of the log. `noted` logs no query, token or body, and `cl_core::logs` keeps no Debug or Trace line from other crates such as `ureq`, which writes the full address with its query. Do not log a request path without `route`.
 - `decide_proposals` and `review_proposal` turn a 404 or 405 with no error body into a message to update the backend.

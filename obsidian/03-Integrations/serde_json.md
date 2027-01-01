@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde_json
 
-> External crate `serde_json`, imported by 46 source files.
+> External crate `serde_json`, imported by 47 source files.
 
 ## What it does
 
@@ -12,7 +12,7 @@ tags: [integration]
 
 ## Used for
 
-Imported by 46 source files. Main users:
+Imported by 47 source files. Main users:
 
 - [[Live Module]] — imports `Value`, `json`
 - [[Review Module]] — imports `Value`, `json`
@@ -20,8 +20,8 @@ Imported by 46 source files. Main users:
 - [[Tools Module]] — imports `Value`, `json`
 - [[cl-embed]] — imports `Value`, `json`
 - [[cl-server]] — imports `Value`, `json`
+- [[codelore-mcp]] — imports `Value`, `json`
 - [[Activity Module]] — imports `Value`, `json`
-- [[Api Module]] — imports `Value`, `json`
 
 ## Configuration
 

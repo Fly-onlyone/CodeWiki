@@ -6,13 +6,13 @@ tags: [moc, home]
 
 A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into packages, modules and patterns.
 
-> **CodeWiki** is a Rust and Python codebase of 18 crates, 1 Python package and 407 source files. 40 source files in PowerShell and Batch are mapped at file level: CodeLore has no parser for them yet. This vault maps its architecture, modules and conventions.
+> **CodeWiki** is a Rust and Python codebase of 18 crates, 1 Python package and 409 source files. 40 source files in PowerShell and Batch are mapped at file level: CodeLore has no parser for them yet. This vault maps its architecture, modules and conventions.
 
 ## 🧭 Start here — Architecture flows
 
 - [[Crate Dependency Flow]] — how the 19 packages of the repository depend on each other, from entry points down to shared foundations.
 - [[codelore Startup Flow]] — call sequence from the `main` entry point of `codelore` across 11 parts of the codebase.
-- [[codelore-app Startup Flow]] — call sequence from the `main` entry point of `codelore-app` across 13 parts of the codebase.
+- [[codelore-app Startup Flow]] — call sequence from the `main` entry point of `codelore-app` across 12 parts of the codebase.
 - [[codelore-mcp Startup Flow]] — call sequence from the `main` entry point of `codelore-mcp` across 9 parts of the codebase.
 
 → [[00-Architecture/_index|All architecture concepts]]

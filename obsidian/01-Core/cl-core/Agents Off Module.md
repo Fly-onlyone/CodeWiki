@@ -8,7 +8,7 @@ tags: [core, cl-core, module]
 
 ## What it does
 
-Lets a user close chosen folders to coding agents. In a closed folder, CodeLore's session-start hook and MCP tools stay silent. One JSON file in the data directory (`agents-off.json`) holds the list. The MCP bridge, the hook, the command line (`codelore agents`) and the desktop app all read and change it through this module, so they agree on what is closed.
+Lets a user close chosen folders to coding agents. In a closed folder, CodeLore's session-start hook stays silent and its MCP tools refuse. One tool is left there: `open_project`, for another folder. One JSON file in the data directory (`agents-off.json`) holds the list. The MCP bridge, the hook, the command line (`codelore agents`) and the desktop app all read and change it through this module, so they agree on what is closed.
 
 ## Source
 
@@ -22,7 +22,7 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 
 `add` skips a folder already covered and returns `Added::CoveredBy`. `remove` takes off only an exact entry; a folder covered only by a listed parent returns `Removed::CoveredBy` and nothing is written. `save` writes a temporary file and renames it, so a reader never sees half a list. `reset` overwrites even a broken file.
 
-`refusal`, `repo_refusal` and `unreadable` build the fixed messages an agent or user sees. The refusal text tells the agent to stop calling CodeLore tools.
+`refusal`, `repo_refusal` and `unreadable` build the fixed messages an agent or user sees. The refusal for a session's own folder tells the agent to stop calling CodeLore tools, and ends with `EXCEPTION`, the one sentence about `open_project` that the tool's description, the server's instructions and the skills repeat.
 
 ## Items
 
@@ -36,6 +36,7 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 - `pub fn covering(entries: &[PathBuf], path: &Path) -> Option<PathBuf>` — the listed entry that is `path` or a parent of it, if any. Both sides are compared as they are on disk (links followed) when they exist, and as written otherwise. Windows ignores case. `path` must be absolute.
 - `pub enum Block` — why coding agents get no CodeLore in a folder.
 - `pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block>` — whether `entries` keep coding agents out of `path`: an entry that covers it comes first, then one inside it. Compared as `covering` compares, so `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. `path` must be absolute.
+- `pub const EXCEPTION: &str` — the one thing an agent may still do in a folder kept from coding agents, as the refusal, the tool's description, the server's instructions and the skills of both plugins say it.
 - `pub fn refusal(entry: &Path) -> String` — what an agent is told when a folder of its session is kept from coding agents: `entry` is the listed folder that keeps it out.
 - `pub fn repo_refusal() -> &'static str` — what an agent is told when only the repository a tool names is kept from coding agents. It names no path, so it tells nothing about the folder.
 - `pub fn unreadable(file: &Path) -> String` — what the MCP bridge, the command line and the app say when the list (`file`) cannot be read.
@@ -57,21 +58,23 @@ And 4 more private items with no comment.
 
 - [[Guard Module]] — from `direct_path`, `find_by_path`, `hide_repos`, `repo_arg`
 - [[codelore-app]] — from `keep_agents_out`, `let_agents_in`, `run_agent_settings_action`
+- [[Bridge Module]] — from `listed_folders`, `session`, `session_is_kept`
 - [[Tool Use Module]] — from `edit_facts`, `other_project_hook`
 - [[Bridge]] — from `call`, `screen`
 - [[Agents Module]] — from `run`
 - [[Home Module]] — from `kept_by`
 - [[Agents Module (settings_view)]] — from `read_agents_off`
-- [[Bridge Module]] — from `listed_folders`
 
 ## Tested by
 
 15 tests inline in `crates/cl-core/src/agents_off.rs`.
 
+- [[Tests of codelore-mcp]] — `crates/codelore-mcp/tests/kept_folder.rs`
 - [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p cl-core --lib agents_off::
+cargo test -p codelore-mcp --test kept_folder
 cargo test -p codelore --test agents
 cargo test -p codelore --test plugins
 ```
@@ -90,9 +93,9 @@ The inline tests use temporary folders and check the matching rules:
 
 The end to end tests run the real `codelore agents` command in its own data folder, with the machine's variables removed. They check `off`, a second `off`, `on`, `on` for a child of a listed parent (exit 1, the parent still covers it), status for a folder that holds a listed one, a failed write that says what failed, and a broken list reported by every subcommand and left alone.
 
-One plugin test ties the two refusal texts to the skill and agent texts of both plugins. Reword a refusal and it fails until the plugin texts follow.
+One plugin test ties the two refusal texts to the skill and agent texts of both plugins. Reword a refusal or `EXCEPTION` and it fails until the plugin texts follow. A test of the bridge holds its own texts to the same sentence.
 
-What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each treats an unreadable list as closed.
+What they leave unprotected: the hook and app that read the list. That the bridge treats an unreadable list as closed is held by its own tests, see [[Bridge]].
 
 ## Gotchas
 

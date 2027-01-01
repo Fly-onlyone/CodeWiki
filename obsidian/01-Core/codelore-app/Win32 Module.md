@@ -27,11 +27,11 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `keep_open`: `tray_procedure` answers `WM_CLOSE` of the tray icon's hidden window with 0.
 - `keep_drawing`: `window_procedure` counts for the app's window how often GPUI is told a size (`times_told`). A repeated "minimized" is dropped, since GPUI 0.3.0 would lose its frame callback. The first size after it is told twice, since GPUI resizes its picture only at the second.
 
-`keep_on_screen` runs before the window is shown. `place_to_show` decides from the window's rectangle, the place a minimized or maximized one is restored to, and the screens. A window of which less than 40 pixels show goes to the place `first_place` in `main.rs` gives, minimized and maximized ones through their placement. With no screen on, it stays.
+`keep_on_screen` runs before the app shows the window, and after an activation beside every screen: the taskbar restores it without telling the app. `place_to_show` decides from its rectangle, the place it is restored to, and the screens. One that shows less than 40 pixels goes to `first_place` of `main.rs`. A minimized or maximized one keeps its own place when that is on a screen. Windows moves no maximized window, so that one is restored first and maximized again. With no screen on, it stays.
 
 `on_console_stop` stores a callback that `console_handler` calls on Ctrl+C or Ctrl+Break, so the normal quit hook runs.
 
-`prefer_menu_mode(dark)` makes this process's menus dark or light, through two unnamed exports of `uxtheme.dll` kept in `MENU_MODE`. Before Windows 10 1903, or when the lookup fails, they stay light and one warning is logged.
+`prefer_menu_mode(dark)` makes this process's menus dark or light, through two unnamed exports of `uxtheme.dll`. Before Windows 10 1903, or when the lookup fails, they stay light.
 
 `read_shortcut` and `write_shortcut` set up COM (`Com`) and read or write a `.lnk` file.
 
@@ -90,13 +90,13 @@ The tests inside `crates/codelore-app/src/win32.rs` run real Windows calls.
 - Efficiency mode sets EcoQoS and leaves the priority normal, and a process that inherited idle priority gets the normal one.
 - An idle program answers within a second while every core is busy. The test starts itself a second time as that program. With idle priority the answer took five seconds on a GitHub runner.
 - A window told several times that it is minimized hears it once, and hears twice that it is back. A plain window stands in for GPUI's.
-- A window beside every screen goes home; one on a screen, half off it, or with no screen on stays. A real hidden window is moved and then left alone.
+- A window beside every screen goes home; one on a screen, half off it, or with no screen on stays. A real hidden window is moved and then left alone, and a lost maximized one is maximized on a screen again and keeps its own place.
 - A theme maps to its menu mode, the mode is used from Windows 10 1903 on, and the calls behind it are found and run.
 - A shortcut reads back as it was written, and a missing file is an error.
 
 `crates/codelore-app/src/app/tests.rs` holds the scaling of the first place to a screen's own pixels and which events wake the app.
 
-Unprotected: that GPUI itself keeps drawing behind `keep_drawing`, the placement of a minimized or maximized window, `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, and the two fallback values. The menu test proves the calls run, not that the menu is drawn dark.
+Unprotected: that GPUI itself keeps drawing behind `keep_drawing`, the placement of a minimized window, the check after an activation (the guest case LW1 holds both), `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, and the two fallback values. The menu test proves the calls run, not that the menu is drawn dark.
 
 ## Gotchas
 

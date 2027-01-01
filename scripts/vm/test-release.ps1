@@ -188,7 +188,7 @@ $ErrorActionPreference = "Stop"
 # agents' switches (SW1), the motion of the page, the panes, the rows, the glide and the toast
 # (MT1 to MT5), the find card (FB1) and the sidebar's filter (SF1), each with the setup of the
 # ids above it. The cases of 0.9.0 that
-# draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1, WF1), the tray menu (TR8) and the diagram
+# draw nothing (NV1, PV4 to PV6, MC1, MC2, EH1 to EH7, DT1, WF1), the tray menu (TR8) and the diagram
 # dialog's motion (MT6, inside DV1) are for the full pass.
 # 0.9.1 adds what it draws: the settings rows (SS1), the notes about tests and CI (TN1, CN1), the diagram
 # after a zoom or a theme change (PF1), the search by title (PF2), To explain, the Tests page and a code
@@ -7997,6 +7997,38 @@ Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
         Add-Result -Id "MC1" -Title "open_project and close_project over stdio" -Expect "added and listed; close refused with the switch off and, with it on, taken off the list and left on the disk; no-folder and switch-off refusals" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "both tools listed: $named; open: '$(& $line 'open')', listed after: $opened; close with its switch off: '$(& $line 'close with the switch off')' (still listed: $(& $line 'listed after the refused close')); close with it on: '$(& $line 'close')', listed after: $(& $line 'listed after close'), folder kept on disk: $(& $line 'folder kept on disk'); a project that is not listed: '$(& $line 'close of a project that is not listed')'; no name: '$(& $line 'close without a name')'; a path that is no folder: '$(& $line 'open of a path that is no folder')'; open with its switch off: '$(& $line 'open with the switch off')', listed after: $(& $line 'listed after the refused open')"
+    }
+
+    # What an agent may still do in a folder kept from coding agents (0.11.3): open_project for
+    # another folder, and nothing else.
+    Test-Case "MC2" "open_project from a folder kept from coding agents" "in a kept folder open_project adds another folder to the project list; it refuses the kept folder itself (also by its network path) and another kept one, and every other tool refuses" {
+        Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-projects.ps1") -GuestDirectory $script:Vm.GuestDir
+        if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+        $target = "$guestHome\repos\mc-other"
+        $kept = "$guestHome\repos\mc-kept"
+        $second = "$guestHome\repos\mc-second"
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
+foreach ($folder in '{{TARGET}}', '{{KEPT}}', '{{SECOND}}') {
+    New-Item -ItemType Directory -Force "$folder\.git" | Out-Null
+    Set-Content "$folder\README.md" 'A folder for open_project.'
+}
+try {
+    foreach ($folder in '{{KEPT}}', '{{SECOND}}') { & '{{CLI}}' agents off $folder 2>&1 | ForEach-Object { "off: $_" } }
+    & '{{POWERSHELL}}' -NoProfile -ExecutionPolicy Bypass -File '{{DIR}}\mcp-projects.ps1' -Mcp '{{MCP}}' -Repo '{{KEPT}}' -Target '{{TARGET}}' -Missing '{{SECOND}}' -Kept
+} finally {
+    foreach ($folder in '{{KEPT}}', '{{SECOND}}') { & '{{CLI}}' agents on $folder 2>&1 | ForEach-Object { "on: $_" } }
+}
+'@).Replace('{{TARGET}}', $target).Replace('{{KEPT}}', $kept).Replace('{{SECOND}}', $second).Replace('{{CLI}}', "$guestTarget\codelore.exe").Replace('{{MCP}}', "$guestTarget\codelore-mcp.exe").Replace('{{POWERSHELL}}', $powershell).Replace('{{DIR}}', $script:Vm.GuestDir)
+        Remove-GuestProjects "mc-other", "mc-kept", "mc-second"
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $off = "CodeLore is turned off for this project"
+        $offRepo = "CodeLore is turned off for that repository"
+        $others = (& $line "overview of the other folder").StartsWith($off) -and (& $line "list").StartsWith($off) -and (& $line "overview after open").StartsWith($off)
+        $refused = @("open without a folder", "open of the kept folder", "open of its network path", "open of another kept folder" | Where-Object { -not (& $line $_).StartsWith($offRepo) })
+        $opened = (& $line "listed after open") -eq "True" -and (& $line "kept folders listed") -eq "False" -and (& $line "open") -match "CodeLore's other tools stay off here"
+        Add-Result -Id "MC2" -Title "open_project from a folder kept from coding agents" -Expect "another folder is added; the kept folder, its network path and another kept folder are refused and not listed; every other tool refuses, before and after" `
+            -Status $(if ($others -and -not $refused -and $opened) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "open of another folder: '$(& $line 'open')', listed after: $(& $line 'listed after open'); the other tools refuse: $others; wrongly not refused: $(if ($refused) { $refused -join ', ' } else { 'none' }); a kept folder in the list: $(& $line 'kept folders listed'); by its network path: '$(& $line 'open of its network path')'"
     }
 
     # The edit-facts hook, `codelore hook tool-use`, called the way Claude Code calls it: the

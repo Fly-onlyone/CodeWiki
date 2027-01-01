@@ -8,11 +8,14 @@
 #   -Repo    a repository, the bridge's working folder
 #   -Target  an existing folder that is not in the project list
 #   -Missing a path that is no folder
+#   -Kept    -Repo is a folder kept from coding agents (codelore agents off), and -Missing another
+#            kept folder: only what an agent may still do there is tried (case MC2)
 param(
     [Parameter(Mandatory)][string]$Mcp,
     [Parameter(Mandatory)][string]$Repo,
     [Parameter(Mandatory)][string]$Target,
-    [Parameter(Mandatory)][string]$Missing
+    [Parameter(Mandatory)][string]$Missing,
+    [switch]$Kept
 )
 $ErrorActionPreference = "Stop"
 $data = Join-Path $env:LOCALAPPDATA "CodeLore"
@@ -73,6 +76,21 @@ try {
     "has close_project: $($names -contains 'close_project')"
 
     Set-Switch "open" "on"
+    if ($Kept) {
+        # Every other tool refuses here, list_repos too, so the list is read from its file.
+        function Test-Listed([string]$name) { (Get-Content -Raw -LiteralPath (Join-Path $data "repos.json") -ErrorAction SilentlyContinue) -match [regex]::Escape($name) }
+        "overview of the other folder: $(Flat (Invoke-Tool 'get_overview' @{ repo = $Target }))"
+        "list: $(Flat (Invoke-Tool 'list_repos' @{}))"
+        "open without a folder: $(Flat (Invoke-Tool 'open_project' @{}))"
+        "open of the kept folder: $(Flat (Invoke-Tool 'open_project' @{ repo = $Repo }))"
+        "open of its network path: $(Flat (Invoke-Tool 'open_project' @{ repo = ('\\localhost\' + $Repo.Replace(':', '$')) }))"
+        "open of another kept folder: $(Flat (Invoke-Tool 'open_project' @{ repo = $Missing }))"
+        "kept folders listed: $((Test-Listed (Split-Path -Leaf $Repo)) -or (Test-Listed (Split-Path -Leaf $Missing)))"
+        "open: $(Flat (Invoke-Tool 'open_project' @{ repo = $Target }))"
+        "listed after open: $(Test-Listed $leaf)"
+        "overview after open: $(Flat (Invoke-Tool 'get_overview' @{ repo = $Target }))"
+        return
+    }
     Set-Switch "close" "off"
     "open: $(Flat (Invoke-Tool 'open_project' @{ repo = $Target }))"
     "listed after open: $((Invoke-Tool 'list_repos' @{}) -match [regex]::Escape($leaf))"

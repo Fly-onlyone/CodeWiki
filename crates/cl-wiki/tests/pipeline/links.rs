@@ -164,7 +164,17 @@ fn the_home_note_leaves_out_the_flows_of_the_tools() {
     write(
         r,
         "crates/data/src/lib.rs",
-        "//! Data.\n\n/// Load the rows.\npub fn load() -> u8 { 1 }\n",
+        "//! Data.\npub mod rows;\npub mod sums;\n",
+    );
+    write(
+        r,
+        "crates/data/src/rows.rs",
+        "//! Rows.\n\n/// Load the rows.\npub fn load() -> u8 { 1 }\n",
+    );
+    write(
+        r,
+        "crates/data/src/sums.rs",
+        "//! Sums.\n\n/// Add one.\npub fn add(a: u8) -> u8 { a + 1 }\n",
     );
     for (name, toolkit) in [("shop_app", "gpui = \"1\"\n"), ("theme_importer", "")] {
         write(
@@ -177,7 +187,7 @@ fn the_home_note_leaves_out_the_flows_of_the_tools() {
         write(
             r,
             &format!("crates/{name}/src/main.rs"),
-            "fn main() {\n    let _ = data::load();\n}\n",
+            "fn main() {\n    let rows = data::rows::load();\n    let _ = data::sums::add(rows);\n}\n",
         );
     }
     run(r);

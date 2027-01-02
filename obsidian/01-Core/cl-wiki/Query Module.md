@@ -31,12 +31,12 @@ A note kind that is not explainable gets `None`. So does a note nobody explained
 - `pub struct NoteInfo` — public struct; used by `NoteContent`, `info`, `list_notes`.
 - `pub enum Explanation` — where a note's explanation stands. Rules write a note's facts; what the thing is for and how it works is a coding agent's to write.
 - `pub struct NoteContent` — public struct; used by `read_note`, `read_note_as`.
-- `pub fn agent_view(text: &str, kind: NoteKind, by_agent: &[String]) -> (String, Vec<String>)` — the text of a note for a coding agent: the note without the sections in `AGENT_OMITS`, and the headings that were left out. Only a note about a module, a crate or a type is cut. In a flow note `How it works` is the diagram, which is the note. `by_agent` are the headings an agent wrote. Such a section stays: it holds reasons, conditions and error paths, which the code does not say in one place.
 - `pub struct Status` — public struct; used by `Overview`, `repo_status`, `status`.
 - `pub struct Overview` — public struct; used by `overview`, `repo_overview`.
 - `pub struct Related` — A related symbol with how sure the resolver is of the relation.
 - `pub struct SymbolDetail` — public struct; used by `Context`, `symbol_detail`.
 - `pub struct FileContext` — public struct; used by `Context`, `context`.
+- `pub struct Answer` — public struct; used by `answer`, `ask`.
 - `pub fn list_notes(root: &Path) -> Result<Vec<NoteInfo>>` — public function, returns `Result<Vec<NoteInfo>>`; called by `list_notes`.
 - `pub fn read_note(root: &Path, path_or_name: &str) -> Result<NoteContent>` — read a whole note by vault path or by name.
 - `pub fn read_note_as(root: &Path, path_or_name: &str, view: View) -> Result<NoteContent>` — read a note by vault path or by name, as much of it as `view` says.
@@ -68,6 +68,7 @@ And 12 more items.
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `search`
 - [[Explanations Module]] — from `brief`, `row`
 - [[Workspace Module (cl-server)]] — from `summarize`
+- [[Backstage Module]] — from `of`
 - [[Edit Module]] — from `file_note`
 - [[Submit Module]] — from `submit`
 
@@ -77,7 +78,7 @@ And 12 more items.
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
 - [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/submit.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/links.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
 
 ```sh
 cargo test -p cl-wiki --lib query::

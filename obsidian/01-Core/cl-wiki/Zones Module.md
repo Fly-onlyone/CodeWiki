@@ -32,7 +32,7 @@ The five `ZONE_*` constants are the folder names: `00-Architecture` for the crat
 ## Used by
 
 - [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `index_notes`
-- [[Backstage Module]] — from `holds`, `of`, `place`
+- [[Backstage Module]] — from `hides`, `place`, `seen`
 - [[cl-wiki]] — from `render_home`, `summary_index`
 - [[Filemap Module]] — from `choose_folders`, `make_folders`
 - [[Plan Module]] — from `module_dir`
@@ -42,7 +42,7 @@ The five `ZONE_*` constants are the folder names: `00-Architecture` for the crat
 
 - [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
 - [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/submit.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/links.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
 
 ```sh
 cargo test -p cl-wiki --test briefing

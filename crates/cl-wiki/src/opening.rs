@@ -144,6 +144,37 @@ pub(crate) fn lead(text: &str, written: &[String], always: bool) -> String {
     }
 }
 
+/// The note `text`, which nobody edited, with the sentence it should have:
+/// the one of `draft`, what rules write now, or its explanation's where that
+/// says only the kind. An explanation that no longer opens with a sentence,
+/// or whose link was renamed, leaves none of the old one.
+pub(crate) fn settle(text: &str, draft: &str, written: &[String]) -> String {
+    let (Some(at), Some(ruled)) = (place(text), place(draft)) else {
+        return text.to_string();
+    };
+    let ruled = format!("{}{}{}", &text[..at.start], &draft[ruled], &text[at.end..]);
+    lead(&ruled, written, false)
+}
+
+/// What is proposed to the owner of the note `current`, whose sentence is
+/// theirs: it stays where rules could say only the kind of the thing.
+pub(crate) fn keep(proposed: &str, current: &str) -> String {
+    match (place(proposed), place(current)) {
+        (Some(at), Some(own))
+            if says_only_the_kind(&proposed[at.clone()])
+                && !says_only_the_kind(&current[own.clone()]) =>
+        {
+            format!(
+                "{}{}{}",
+                &proposed[..at.start],
+                &current[own],
+                &proposed[at.end..]
+            )
+        }
+        _ => proposed.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

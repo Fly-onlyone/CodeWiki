@@ -245,19 +245,23 @@ impl Run<'_> {
                     let woven = weave_kept(entry, current, current, note.kind, links, false);
                     let dead = links.take_dead();
                     let relinked = links.take_relinked();
+                    let sections = entry.explained.as_ref().map(|e| e.sections.clone());
+                    let sections = sections.unwrap_or_default();
                     if (relinked || !dead.is_empty()) && woven.text != *current {
-                        write_note(&input.full, &woven.text)?;
-                        entry.body_hash = body_hash(&woven.text);
+                        let text = opening::settle(&woven.text, draft, &sections);
+                        write_note(&input.full, &text)?;
+                        entry.body_hash = body_hash(&text);
                         if !dead.is_empty() {
                             self.report.unlinked.push(path.clone());
                         }
                         for name in dead {
                             moved.push(format!("{}`{name}`", gone::UNLINKED));
                         }
-                    } else if let Some(explained) = &entry.explained {
+                    } else {
                         // An explanation from before notes opened with its
-                        // first sentence: this line changes, and no other.
-                        let led = opening::lead(current, &explained.sections, false);
+                        // first sentence, or a sentence that is no longer
+                        // right: this line changes, and no other.
+                        let led = opening::settle(current, draft, &sections);
                         if led != *current {
                             write_note(&input.full, &led)?;
                             entry.body_hash = body_hash(&led);
@@ -335,6 +339,8 @@ impl Run<'_> {
         let explained: &[String] = entry.explained.as_ref().map_or(&[], |e| &e.sections);
         if opening::taken(&current, explained) {
             proposed = opening::lead(&proposed, explained, false);
+        } else {
+            proposed = opening::keep(&proposed, &current);
         }
         // Its owner sees the change in the proposal, or, when
         // there is none, in nothing: the text does not change.

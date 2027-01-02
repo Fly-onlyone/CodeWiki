@@ -113,6 +113,57 @@ fn a_note_its_owner_changed_keeps_its_sentence() {
     assert!(proposal::list(&vault).unwrap().is_empty());
 }
 
+/// The sentence is never one that the explanation no longer has, and never
+/// stands where the author wrote one.
+#[test]
+fn a_sync_puts_a_sentence_right_that_a_new_explanation_left_wrong() {
+    let dir = repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    explain_cli(root, WHAT);
+    // What opens with a list gives no sentence.
+    explain_cli(root, "- Places an order.\n- Prints it.");
+    sync(root);
+    assert!(read(&vault, CLI).contains(RULE));
+    explain_cli(root, "Tries the engine.");
+    assert!(read(&vault, CLI).contains("\n> Tries the engine.\n"));
+
+    // An explanation that began with the author's own sentence.
+    for what in ["A price in integer ticks. It is exact.", "Counts ticks."] {
+        let sent = submission(root, PRICE, &[("What it does", what)]);
+        submit(root, PRICE, &sent);
+    }
+    sync(root);
+    assert!(read(&vault, PRICE).contains("\n> A price in integer ticks.\n"));
+    assert!(sync(root).merged.is_empty());
+}
+
+#[test]
+fn a_proposal_does_not_take_a_good_sentence_from_its_owner() {
+    let dir = repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    explain_cli(root, WHAT);
+    // The explanation is the owner's now, and the title line stays.
+    let mine = read(&vault, CLI).replace(
+        "The command a trader types to try the [[engine]].",
+        "My words.",
+    );
+    assert!(mine.contains(&plain()) && mine.contains("My words."));
+    write(&vault, CLI, &mine);
+    let main = read(root, "crates/cli/src/main.rs");
+    write(
+        root,
+        "crates/cli/src/main.rs",
+        &format!("{main}\npub fn again() {{ main() }}\n"),
+    );
+    sync(root);
+    let proposals = proposal::list(&vault).unwrap();
+    assert_eq!(proposals.len(), 1);
+    let proposed = proposal::proposed_text(&vault, &proposals[0].id).unwrap();
+    assert!(proposed.contains(&plain()), "{proposed}");
+}
+
 /// The sentences rules write for want of a better one give way. This holds
 /// the list in `opening.rs` to what the rules really write.
 #[test]

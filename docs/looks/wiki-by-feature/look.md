@@ -4,7 +4,7 @@ Chosen by the owner on 2027-01-02: version A (By Feature) with the best of the o
 
 It is built in four parts: 1 the tree by folder made readable, 2 features, 3 search that knows features, 4 Start Here.
 
-## Settled, part 1
+## Settled
 
 - Folders nest. A row is indented by its depth, and a folder that holds nothing but one folder is one row with it, `evals / fixtures`.
 - In a folder: its overview, then its folders, then its notes.
@@ -14,7 +14,7 @@ It is built in four parts: 1 the tree by folder made readable, 2 features, 3 sea
 - The headings are How It Fits Together, Code, Libraries, How To Add One More, Build And Release. The flow that starts the app is the first flow.
 - The search list under the field shows three notes in a window 820 px high, each with its sentence.
 
-## Settled, later parts
+## Later Parts
 
 - A switch under the sidebar's header: Features, Folders. Each half has its icon; the chosen one is filled and bold.
 - The first page: the project's name, its sentence, What It Does with one card for each feature in two columns (icon, name, one sentence).

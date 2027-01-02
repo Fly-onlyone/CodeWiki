@@ -4,7 +4,7 @@ tags: [operations, ci-workflow]
 
 # CI Workflow (ci.yml)
 
-> GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push`, `pull_request`, and `workflow_dispatch`.
+> GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 4 jobs, started by `push`, `pull_request`, and `workflow_dispatch`.
 
 ## What it checks
 
@@ -22,7 +22,7 @@ The release and Docker workflows are separate. [[From Push to Release]] shows ho
 
 - `push` — branches: `main`.
 - `pull_request`
-- `workflow_dispatch`
+- `workflow_dispatch` — inputs: `programs`.
 
 ## Jobs
 
@@ -38,6 +38,12 @@ Environment variables for every job: `CARGO_TERM_COLOR`.
 - `deny`: Runs on `ubuntu-latest`. Matrix: `checks` = `advisories, bans sources`.
   - `actions/checkout@v7`
   - `EmbarkStudios/cargo-deny-action@v2`
+- `programs`: Runs on `windows-latest`. Step labels: build. Points at [[codelore]], [[codelore-app]], and [[codelore-mcp]].
+  - `actions/checkout@v7`
+  - `dtolnay/rust-toolchain@stable`
+  - `Swatinem/rust-cache@v2`
+  - `cargo build --locked --release -p codelore -p codelore-app -p codelore-mcp` — build
+  - `actions/upload-artifact@v7`
 - `wiki-check`: Runs on `ubuntu-latest`. Points at [[codelore]]. Environment variables: `CODELORE_DATA_DIR`.
   - `actions/checkout@v7`
   - `dtolnay/rust-toolchain@stable`

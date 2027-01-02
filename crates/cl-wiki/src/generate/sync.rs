@@ -186,7 +186,7 @@ pub(super) fn hand_zones(meta: &VaultMeta, notes: &[Planned]) -> BTreeMap<String
     hand_zones
 }
 
-/// The ids of the planned flows that are behind the scenes, by the rule and
+/// The ids of the planned notes that are behind the scenes, by the rule and
 /// by what a person chose.
 pub(super) fn behind(
     ctx: &RenderCtx,
@@ -205,7 +205,6 @@ pub(super) fn behind(
     let backstage = Backstage::seen(seen, app, vault);
     notes
         .iter()
-        .filter(|note| note.kind == NoteKind::Flow)
         .filter(|note| {
             let start = note.sources.first().map(String::as_str);
             backstage.hides(&note.id, &paths[&note.id], note.kind, start)

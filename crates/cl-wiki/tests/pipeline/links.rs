@@ -156,7 +156,7 @@ fn the_home_note_counts_source_files_and_names_no_flow_that_is_not_there() {
 /// The home note is where a newcomer starts: it lists how the product starts,
 /// and not the tools its maintainers keep among the packages.
 #[test]
-fn the_home_note_leaves_out_the_flows_of_the_tools() {
+fn the_home_note_leaves_out_the_tools() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
     write(r, "Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
@@ -194,8 +194,15 @@ fn the_home_note_leaves_out_the_flows_of_the_tools() {
     let vault = r.join("obsidian");
     let home = read(&vault, "_HOME.md");
     assert!(home.contains("[[shop_app Startup Flow]]"), "{home}");
-    assert!(!home.contains("theme_importer Startup Flow"), "{home}");
-    // The overview of the folder still has them all.
+    assert!(!home.contains("theme_importer"), "{home}");
+    assert!(home.contains("[[01-Core/shop_app/_index|"), "{home}");
+    // The overviews of the folders still have them all, and it says so.
+    assert!(
+        home.contains("[[01-Core/_index|All of the code]]"),
+        "{home}"
+    );
+    let code = read(&vault, "01-Core/_index.md");
+    assert!(code.contains("theme_importer"), "{code}");
     let all = read(&vault, "00-Architecture/_index.md");
     assert!(all.contains("[[theme_importer Startup Flow]]"), "{all}");
     let notes = cl_wiki::query::list_notes(r).unwrap();

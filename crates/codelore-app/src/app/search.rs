@@ -173,10 +173,15 @@ impl AppView {
         // The list holds its rows to a share of the window and cuts the one
         // that crosses its edge: give it the rows that fit whole.
         let groups = self.suggestions.groups();
-        let fitted = suggest::fit(groups, window.viewport_size().height / px(1.));
+        let fitted = suggest::fit(
+            groups,
+            self.suggestions.lead(),
+            window.viewport_size().height / px(1.),
+        );
         let total: usize = groups.iter().map(|(_, hits)| hits.len()).sum();
         let shown: usize = fitted.iter().sum();
-        self.suggestions.set_shown((shown < total).then_some(shown));
+        self.suggestions
+            .set_shown((shown < total).then(|| fitted.clone()));
         for ((heading, hits), count) in groups.iter().zip(fitted) {
             let choices = hits
                 .iter()

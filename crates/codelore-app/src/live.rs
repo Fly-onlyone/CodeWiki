@@ -98,6 +98,18 @@ pub fn hit_groups(hits: &Value) -> Vec<(&'static str, Vec<HitTarget>)> {
         .collect()
 }
 
+/// Which of `groups`, made of `hits`, holds the best of them: the first one
+/// the app opens.
+pub fn best_group(hits: &Value, groups: &[(&'static str, Vec<HitTarget>)]) -> usize {
+    list(hits)
+        .iter()
+        .find_map(|hit| {
+            let (_, heading) = HIT_GROUPS.iter().find(|(kind, _)| hit["kind"] == *kind)?;
+            groups.iter().position(|(group, _)| group == heading)
+        })
+        .unwrap_or(0)
+}
+
 /// What a search hit opens, and how a list names it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HitTarget {

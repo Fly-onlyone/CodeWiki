@@ -6,7 +6,7 @@
 //! Enter opens the highlighted hit, or, with none highlighted, the Search
 //! page of every hit, as before the list existed.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::time::Duration;
 
 use gpui_kit::Task;
@@ -35,16 +35,54 @@ const SUBHEADER_HEIGHT: f32 = 48.0;
 /// `list.rs`, `TWO_LINE_HEIGHT`: a row with a quieter line under its label.
 const TWO_LINE_HEIGHT: f32 = 52.0;
 
+/// How many rows the group of the best hit gets before the others share.
+const LEAD_ROWS: usize = 3;
+
+fn row_height(hit: &HitTarget) -> f32 {
+    if hit.detail.is_empty() {
+        list::ROW_HEIGHT
+    } else {
+        TWO_LINE_HEIGHT
+    }
+}
+
 /// How many hits of each of `groups` the list shows when the window is
 /// `window_height` high: only whole rows, and a group's heading only with its
-/// first row. Each group gets its first row before any gets a second, and so
-/// on, as the search deals the places out in turns, so a long group of notes
-/// does not push the symbols out of the list. Always at least the first row
-/// of the first group that has one, even in a window too low for it.
-pub fn fit(groups: &[(&'static str, Vec<HitTarget>)], window_height: f32) -> Vec<usize> {
+/// first row.
+///
+/// The group `lead`, which holds the best hit, gets up to [`LEAD_ROWS`] rows
+/// first, as long as one row of another group still fits after them: with one
+/// row for each group a question showed a single note, and the right one was
+/// the second. The rest is dealt out in turns, as the search deals its
+/// places, so that a long group of notes does not push the symbols out of the
+/// list. Always at least the first row of the first group that has one, even
+/// in a window too low for it.
+pub fn fit(
+    groups: &[(&'static str, Vec<HitTarget>)],
+    lead: usize,
+    window_height: f32,
+) -> Vec<usize> {
     let budget = window_height * HEIGHT_SHARE;
     let mut used = 2.0 * LIST_PADDING;
     let mut shown = vec![0; groups.len()];
+    let other = groups
+        .iter()
+        .enumerate()
+        .filter(|(group, _)| *group != lead)
+        .find_map(|(_, (_, hits))| hits.first())
+        .map_or(0.0, |hit| SUBHEADER_HEIGHT + row_height(hit));
+    if let Some((_, hits)) = groups.get(lead) {
+        let mut top = SUBHEADER_HEIGHT;
+        for hit in hits.iter().take(LEAD_ROWS) {
+            if used + top + row_height(hit) + other > budget {
+                break;
+            }
+            used += top + row_height(hit);
+            top = 0.0;
+            shown[lead] += 1;
+        }
+    }
+    let mut round = 0;
     let mut progress = true;
     while progress {
         progress = false;
@@ -52,11 +90,12 @@ pub fn fit(groups: &[(&'static str, Vec<HitTarget>)], window_height: f32) -> Vec
             let Some(hit) = hits.get(shown[group]) else {
                 continue;
             };
-            let row = if hit.detail.is_empty() {
-                list::ROW_HEIGHT
-            } else {
-                TWO_LINE_HEIGHT
-            };
+            // The group ahead waits until the others have as many rows.
+            if shown[group] > round {
+                progress = true;
+                continue;
+            }
+            let row = row_height(hit);
             let heading = if shown[group] == 0 {
                 SUBHEADER_HEIGHT
             } else {
@@ -68,6 +107,7 @@ pub fn fit(groups: &[(&'static str, Vec<HitTarget>)], window_height: f32) -> Vec
                 progress = true;
             }
         }
+        round += 1;
     }
     if shown.iter().all(|count| *count == 0)
         && let Some(first) = groups.iter().position(|(_, hits)| !hits.is_empty())
@@ -90,9 +130,12 @@ pub struct Suggestions {
     pub task: Option<Task<()>>,
     /// Where the field is drawn, for the list to hang under.
     pub anchor: AnchorBounds,
-    /// How many rows the list showed in its last frame, when it showed fewer
-    /// than the hits: the keys do not move onto a row nobody sees.
-    shown: Cell<Option<usize>>,
+    /// The group of the best hit, whose rows the list shows first of all.
+    lead: usize,
+    /// How many rows of each group the list showed in its last frame, when it
+    /// left some out: the keys do not move onto a row nobody sees, and a row
+    /// stands for the hit it shows, not for one that was left out before it.
+    shown: RefCell<Option<Vec<usize>>>,
     /// Whether the field has the focus, as far as its events and typing
     /// tell. Hits that come while it has not are kept, with the list closed:
     /// a list that opened after the focus left stayed over the page.
@@ -105,6 +148,7 @@ impl Suggestions {
     pub fn show(&mut self, query: &str, hits: &Value) {
         self.query = query.trim().to_string();
         self.groups = live::hit_groups(hits);
+        self.lead = live::best_group(hits, &self.groups);
         self.open = self.focused;
         self.highlighted = None;
     }
@@ -114,6 +158,7 @@ impl Suggestions {
     pub fn show_targets(&mut self, query: &str, groups: Vec<(&'static str, Vec<HitTarget>)>) {
         self.query = query.trim().to_string();
         self.groups = groups;
+        self.lead = 0;
         self.open = true;
         self.highlighted = None;
     }
@@ -171,6 +216,11 @@ impl Suggestions {
         &self.groups
     }
 
+    /// Which of the groups holds the best hit.
+    pub fn lead(&self) -> usize {
+        self.lead
+    }
+
     pub fn highlighted(&self) -> Option<usize> {
         self.highlighted
     }
@@ -180,23 +230,33 @@ impl Suggestions {
         self.highlighted = row.filter(|row| *row < self.count());
     }
 
-    /// The rows the keys can reach: those the list shows.
-    fn count(&self) -> usize {
-        let all = self.groups.iter().map(|(_, targets)| targets.len()).sum();
-        self.shown.get().map_or(all, |shown| shown.min(all))
-    }
-
-    /// The list drew `shown` rows, or all of them with `None`.
-    pub fn set_shown(&self, shown: Option<usize>) {
-        self.shown.set(shown);
-    }
-
-    /// The hit at `index`, counted across the groups.
-    pub fn target(&self, index: usize) -> Option<&HitTarget> {
+    /// The hits whose rows the list shows, in the order of the rows.
+    fn rows(&self) -> impl Iterator<Item = &HitTarget> {
+        let shown = self.shown.borrow().clone();
         self.groups
             .iter()
-            .flat_map(|(_, targets)| targets)
-            .nth(index)
+            .enumerate()
+            .flat_map(move |(group, (_, targets))| {
+                let rows = shown.as_ref().map_or(targets.len(), |shown| {
+                    shown.get(group).copied().unwrap_or(0)
+                });
+                targets.iter().take(rows)
+            })
+    }
+
+    /// The rows the keys can reach: those the list shows.
+    fn count(&self) -> usize {
+        self.rows().count()
+    }
+
+    /// The list drew `shown` rows of each group, or all of them with `None`.
+    pub fn set_shown(&self, shown: Option<Vec<usize>>) {
+        self.shown.replace(shown);
+    }
+
+    /// The hit whose row is at `index`, counted across the groups.
+    pub fn target(&self, index: usize) -> Option<&HitTarget> {
+        self.rows().nth(index)
     }
 
     /// The highlighted hit, which Enter opens.
@@ -354,11 +414,29 @@ mod tests {
         let groups = vec![("Notes", notes.clone())];
         // 820 high: 328 for the list, 16 of padding, a heading of 48 and
         // rows of 52: 5 rows would need 324.
-        assert_eq!(fit(&groups, 820.0), [4]);
-        assert_eq!(fit(&groups, 600.0), [3]);
+        assert_eq!(fit(&groups, 0, 820.0), [4]);
+        assert_eq!(fit(&groups, 0, 600.0), [3]);
         // A first row needs 16 + 48 + 52 = 116 of the list, a window of 290:
         // in a lower one the first row is all there is.
-        assert_eq!(fit(&groups, 100.0), [1]);
+        assert_eq!(fit(&groups, 0, 100.0), [1]);
+    }
+
+    #[test]
+    fn a_question_shows_several_notes_in_a_window_of_normal_height() {
+        let several = |name: &str, detail: &str| -> Vec<HitTarget> {
+            (0..4).map(|n| hit(&format!("{name}{n}"), detail)).collect()
+        };
+        let groups = vec![
+            ("Notes", several("note", "text")),
+            ("Symbols", several("symbol", "app::x")),
+            ("Files", several("src/f", "")),
+        ];
+        assert_eq!(fit(&groups, 0, 820.0), [3, 1, 0]);
+        // A higher window has room for every kind, then for more of each.
+        assert_eq!(fit(&groups, 0, 1040.0), [3, 1, 1]);
+        assert_eq!(fit(&groups, 0, 1400.0), [3, 3, 2]);
+        // The name of a symbol was typed: its group leads.
+        assert_eq!(fit(&groups, 1, 820.0), [1, 3, 0]);
     }
 
     #[test]
@@ -368,31 +446,35 @@ mod tests {
         let notes: Vec<HitTarget> = (0..4).map(|n| hit(&format!("n{n}"), "text")).collect();
         let symbols = vec![hit("paths", ""), hit("path_of", "")];
         let groups = vec![("Notes", notes), ("Symbols", symbols)];
-        let shown = fit(&groups, 820.0);
-        // The first round gives each group a row: 16 + 100 + 84 = 200. Then
-        // the notes' second (252), the symbols' second (288), the notes'
-        // third (340) does not fit.
-        assert_eq!(shown, [2, 2]);
+        let shown = fit(&groups, 0, 820.0);
+        // The notes lead: three of them (220), and the symbols' first row
+        // (304) still fits after them. Nothing more does.
+        assert_eq!(shown, [3, 1]);
         // In a lower window a group that cannot show a row shows no heading.
-        assert_eq!(fit(&groups, 600.0), [1, 2]);
-        assert_eq!(fit(&groups, 400.0), [1, 0]);
+        assert_eq!(fit(&groups, 0, 600.0), [1, 2]);
+        assert_eq!(fit(&groups, 0, 400.0), [1, 0]);
     }
 
     #[test]
     fn a_window_too_low_still_shows_the_first_row() {
         let groups = vec![("Notes", Vec::new()), ("Files", vec![hit("a", "")])];
-        assert_eq!(fit(&groups, 0.0), [0, 1]);
-        assert_eq!(fit(&[], 800.0), Vec::<usize>::new());
+        assert_eq!(fit(&groups, 0, 0.0), [0, 1]);
+        assert_eq!(fit(&[], 0, 800.0), Vec::<usize>::new());
     }
 
     #[test]
     fn the_keys_stop_at_the_last_row_the_list_shows() {
         let mut suggestions = shown();
-        suggestions.set_shown(Some(2));
+        suggestions.set_shown(Some(vec![1, 0, 1]));
         suggestions.down();
         suggestions.down();
         suggestions.down();
         assert_eq!(suggestions.highlighted(), Some(1));
+        // The second row is the file: the symbol between them has none.
+        assert_eq!(
+            suggestions.chosen().map(|hit| hit.action.clone()),
+            Some(Action::File("src/okx.py".into()))
+        );
         suggestions.set_shown(None);
         suggestions.down();
         assert_eq!(suggestions.highlighted(), Some(2));

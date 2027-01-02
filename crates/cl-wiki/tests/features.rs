@@ -131,6 +131,7 @@ fn list(root: &Path) -> Submission {
                     ],
                 }),
                 close: vec!["Command Line".into()],
+                was: None,
             },
             Feature {
                 name: "Command Line".into(),

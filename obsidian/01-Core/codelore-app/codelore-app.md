@@ -119,8 +119,8 @@ And 37 more items.
 - [[Graph Module (codelore-app)]] — uses `Camera`, `GraphData`, `LABEL_HEIGHT`, `LABEL_PAD`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Win32 Module]] — uses `Area`, `Hwnd`, `hide`, `hwnd`
-- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Sidebar List Module]] — uses `BACKSTAGE_GAP`, `COUNT_GAP`, `FOOT`, `FocusedRow`
+- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
 
 ## Used by
@@ -136,7 +136,7 @@ And 37 more items.
 
 ## Tested by
 
-399 tests inline in the crate's source files, and 166 in test files beside them.
+400 tests inline in the crate's source files, and 166 in test files beside them.
 
 ```sh
 cargo test -p codelore-app

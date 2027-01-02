@@ -67,7 +67,7 @@ fn a_python_package_gets_a_full_vault() {
 
     let flow = read(&vault, "00-Architecture/shop Startup Flow.md");
     assert!(flow.contains("```mermaid\nsequenceDiagram"));
-    assert!(flow.contains("from the `__main__.py` entry point of `shop`"));
+    assert!(flow.contains("What happens when `__main__.py` of `shop` starts, step by step"));
     assert!(flow.contains("- [[OrderBook]]") && flow.contains("- [[Pricing Module]]"));
 
     let requests = read(&vault, "03-Integrations/requests.md");

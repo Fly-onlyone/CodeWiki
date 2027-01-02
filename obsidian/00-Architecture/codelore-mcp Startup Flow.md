@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codelore-mcp Startup Flow
 
-> Call sequence from the `main` entry point of `codelore-mcp` across 9 parts of the codebase.
+> What happens when `codelore-mcp` starts, step by step, through 9 parts of the code.
 
 ## Source
 

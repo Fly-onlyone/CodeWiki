@@ -204,11 +204,12 @@ impl<'a> Node<'a> {
     /// What it holds, as the sidebar draws it. `id` is its own.
     fn content(self, id: &str, filter: &str) -> Content<'a> {
         let mut rows = self.rows;
-        // The notes a filter matched by name lead those its folder brought.
+        // The map leads, then the notes a filter matched by name, then those
+        // their folder brought.
         rows.sort_by_cached_key(|row| {
             (
-                !filter.is_empty() && row.matched.is_none(),
                 !row.note.is_map(),
+                !filter.is_empty() && row.matched.is_none(),
                 !row.note.leads,
                 row.note.title.to_lowercase(),
             )
@@ -338,8 +339,8 @@ pub fn nested<'a>(
 /// With a `filter` (trimmed, not empty) only the notes it matches are
 /// left, ignoring case: those whose label holds it, and those whose path
 /// below the zone has a word that starts with it (`find::word_start`, as
-/// Home's search matches a folder). In a folder the notes matched by name
-/// come before those its folder brought, all of them before its folders, and
+/// Home's search matches a folder). In a folder its map comes first, then
+/// the notes matched by name, then those its folder brought, all of them before its folders, and
 /// a zone or a folder with no note left is left out.
 ///
 /// The notes behind the scenes are in one folder at the end, in the zone
@@ -724,6 +725,27 @@ mod tests {
         assert_eq!(zones.len(), 1);
         assert_eq!(zones[0].name, "02-Flows");
         assert!(layout(&notes, "zzz").is_empty(), "No notes match");
+    }
+
+    #[test]
+    fn a_filter_leaves_the_map_of_a_folder_first() {
+        let notes = [
+            note("01-Core/graph/_index.md", "_index"),
+            note("01-Core/graph/Edge.md", "Edge"),
+            note("01-Core/graph/Graph Module.md", "Graph Module"),
+        ];
+        let paths: Vec<&str> = filtered(&notes, "graph").iter().map(|(p, _)| *p).collect();
+        assert_eq!(
+            paths,
+            [
+                "01-Core/graph/_index.md",
+                "01-Core/graph/Graph Module.md",
+                "01-Core/graph/Edge.md"
+            ]
+        );
+        // Enter still opens what the name matched.
+        let zones = layout(&notes, "graph");
+        assert_eq!(first_match(&zones), Some("01-Core/graph/Graph Module.md"));
     }
 
     #[test]

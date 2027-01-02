@@ -12,7 +12,7 @@ tags: [moc, core, scripts]
 
 ## Folders
 
-- [[01-Core/codewiki-files/scripts/icon/_index|icon]] — 1 notes
+- [[01-Core/codewiki-files/scripts/icon/_index|icon]] — 1 note
 - [[01-Core/codewiki-files/scripts/vm/_index|vm]] — 2 notes
 
 ## See also

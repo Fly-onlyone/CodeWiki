@@ -12,7 +12,7 @@ tags: [moc, core, vm]
 
 ## Folders
 
-- [[01-Core/codewiki-files/scripts/vm/guest/_index|guest]] — 1 notes
+- [[01-Core/codewiki-files/scripts/vm/guest/_index|guest]] — 1 note
 
 ## See also
 

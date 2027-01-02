@@ -8,7 +8,7 @@ tags: [moc, core, scripts]
 
 ## Folders
 
-- [[01-Core/codewiki/scripts/icon/_index|icon]] — 1 notes
+- [[01-Core/codewiki/scripts/icon/_index|icon]] — 1 note
 
 ## See also
 

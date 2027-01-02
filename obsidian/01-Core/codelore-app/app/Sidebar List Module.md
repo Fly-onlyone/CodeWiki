@@ -32,7 +32,7 @@ Only the rows in view are drawn (`long_list`). A folder's row and the rows under
 - `struct Frame<'a>` — what the rows of one frame are drawn from.
 - `fn elements(rows: LongList<AnyElement>) -> Div` — the rows as elements, each gap as an empty box.
 - `pub(crate) struct FocusedRow` — the row of the list that the keyboard is on.
-- `whole_name` — `row` with a tooltip that shows its `label` whole when the row cuts it off; `trailing` is the room taken at the row's far end.
+- `whole_name` — `row` with a tooltip that shows its `label` whole when the row cuts it off; `taken` is the room its indent and its far end take. While a `menu` is open there is none: it would lie over the menu of that row.
 - `fn text_width(text: &str, size: f32, window: &mut Window, cx: &App) -> f32` — how wide the app's font sets `text` at `size`, in the weight of a selected row, the widest it can be.
 
 And 4 more private items with no comment.

@@ -171,7 +171,8 @@ impl RenderCtx<'_> {
             .flatten()
             .filter_map(|n| {
                 let count = self.dirs.below.get(n.dir.as_str()).copied().unwrap_or(0);
-                Some(format!("- {} — {count} notes", self.link(&n.id)?))
+                let notes = if count == 1 { "note" } else { "notes" };
+                Some(format!("- {} — {count} {notes}", self.link(&n.id)?))
             })
             .collect();
         if !folders.is_empty() {
@@ -286,6 +287,9 @@ impl RenderCtx<'_> {
                     "\n## 📦 Core\n\n"
                 },
             );
+            // What is behind the scenes is in the overview of the zone. Where
+            // all of it is, the repository is about nothing else.
+            let (mut shown, mut hidden) = (String::new(), String::new());
             let parts = crates
                 .iter()
                 .map(|c| (format!("crate:{}", c.name), &c.slug, &c.package))
@@ -300,7 +304,12 @@ impl RenderCtx<'_> {
                 let dir = format!("{ZONE_CORE}/{slug}");
                 if self.registry.by_id(&format!("index:{dir}")).is_some() {
                     let summary = &self.summaries[&id];
-                    out.push_str(&format!(
+                    let lines = if self.behind.contains(&id) {
+                        &mut hidden
+                    } else {
+                        &mut shown
+                    };
+                    lines.push_str(&format!(
                         "- [[{dir}/_index|{}/]] — {}\n",
                         title_safe(package),
                         lower_first(summary)
@@ -308,6 +317,16 @@ impl RenderCtx<'_> {
                     if !reached.contains(&ZONE_CORE) {
                         reached.push(ZONE_CORE);
                     }
+                }
+            }
+            if shown.is_empty() {
+                out.push_str(&hidden);
+            } else {
+                out.push_str(&shown);
+                if !hidden.is_empty()
+                    && let Some(link) = zone_link(ZONE_CORE, "All of the code")
+                {
+                    out.push_str(&format!("\n→ {link}, with the tests and the tools\n"));
                 }
             }
         }

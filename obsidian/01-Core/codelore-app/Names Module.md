@@ -26,7 +26,7 @@ The vault's folders and the words of its maps are those of whoever builds a wiki
 
 - `const ZONES: [(&str, &str, &str); 5]` — A zone's folder, the name its maps give it, and the name on screen.
 - `const MAP_HEADINGS: [(&str, &str); 6]` — the headings of the wiki map over each zone, and the headings on screen.
-- `const OVERVIEW_TITLE: &str` — how the title of a folder's overview ends.
+- `const OVERVIEW_TITLE: &str` — how the title of a folder's overview ends in the file. On screen it is the name alone, as in the sidebar.
 - `pub const BACKSTAGE: &str` — the list of code that is no part of the product.
 - `pub fn zone_label(zone: &str) -> String` — what the zone in the folder `zone` is called. A zone of the owner's has the name its folder gives it: `06-Runbooks` is Runbooks.
 - `pub fn overview_label(folder: &str) -> String` — what the overview of the folder `folder` is called where the folder is not shown around it.

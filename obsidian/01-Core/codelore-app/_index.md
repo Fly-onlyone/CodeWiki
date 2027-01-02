@@ -81,9 +81,9 @@ tags: [moc, core, codelore-app]
 - [[01-Core/codelore-app/app/_index|app]] — 14 notes
 - [[01-Core/codelore-app/doc_view/_index|doc_view]] — 2 notes
 - [[01-Core/codelore-app/live/_index|live]] — 3 notes
-- [[01-Core/codelore-app/resources/_index|resources]] — 1 notes
+- [[01-Core/codelore-app/resources/_index|resources]] — 1 note
 - [[01-Core/codelore-app/settings_pages/_index|settings_pages]] — 2 notes
-- [[01-Core/codelore-app/settings_view/_index|settings_view]] — 1 notes
+- [[01-Core/codelore-app/settings_view/_index|settings_view]] — 1 note
 
 ## See also
 

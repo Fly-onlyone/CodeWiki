@@ -15,7 +15,7 @@ tags: [moc, core, units]
 
 ## Folders
 
-- [[01-Core/cl-wiki/units/discover/_index|discover]] — 1 notes
+- [[01-Core/cl-wiki/units/discover/_index|discover]] — 1 note
 
 ## See also
 

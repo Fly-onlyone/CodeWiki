@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codelore-app Startup Flow
 
-> Call sequence from the `main` entry point of `codelore-app` across 12 parts of the codebase.
+> What happens when `codelore-app` starts, step by step, through 12 parts of the code.
 
 ## Source
 

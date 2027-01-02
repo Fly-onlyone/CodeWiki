@@ -66,7 +66,7 @@ pub struct RenderCtx<'a> {
     /// The features the home note goes on naming while their list cannot be
     /// read, as it has them.
     pub(crate) kept_features: Option<String>,
-    /// Ids of the flows behind the scenes, which the home note leaves out.
+    /// Ids of the notes behind the scenes, which the home note leaves out.
     pub(crate) behind: std::collections::HashSet<String>,
     /// Ids of the notes this run will write or keep.
     planned: std::collections::HashSet<String>,

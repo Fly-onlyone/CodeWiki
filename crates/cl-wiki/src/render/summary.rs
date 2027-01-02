@@ -30,10 +30,13 @@ impl RenderCtx<'_> {
                     .iter()
                     .flat_map(|m| [m.from.as_str(), m.to.as_str()])
                     .collect();
+                let program = match self.entry_label(entry) {
+                    // The one a program of its package's name starts at.
+                    main if main == "main" => path_span(package),
+                    entry => format!("`{entry}` of {}", path_span(package)),
+                };
                 format!(
-                    "Call sequence from the `{}` entry point of {} across {} parts of the codebase.",
-                    self.entry_label(entry),
-                    path_span(package),
+                    "What happens when {program} starts, step by step, through {} parts of the code.",
                     parts.len()
                 )
             }

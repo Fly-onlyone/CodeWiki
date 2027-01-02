@@ -21,7 +21,7 @@ tags: [moc, core, codelore]
 ## Folders
 
 - [[01-Core/codelore/commands/_index|commands]] — 9 notes
-- [[01-Core/codelore/hook/_index|hook]] — 1 notes
+- [[01-Core/codelore/hook/_index|hook]] — 1 note
 
 ## See also
 

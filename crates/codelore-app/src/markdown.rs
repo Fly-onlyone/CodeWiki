@@ -121,8 +121,9 @@ pub fn prepare_note_with(
 
     let mut out = String::with_capacity(text.len() + 64);
     let mut in_fence = false;
-    let mut tags_placed = tags.is_empty();
     let mapped = tags.split(',').any(|tag| tag.trim() == "moc");
+    // The tags of a map are words of Obsidian, and its title says the rest.
+    let mut tags_placed = tags.is_empty() || mapped;
     // The pictures that have their block already.
     let mut placed: Vec<usize> = Vec::new();
     // Source of the Mermaid block being collected, with its opening fence.
@@ -379,7 +380,8 @@ mod tests {
     fn a_map_speaks_the_words_of_the_sidebar_and_a_note_keeps_its_own() {
         let map = "---\ntags: [moc, core]\n---\n\n# Core — Map of Content\n\n## 🧩 Patterns\n\n- [[01-Core/_index|Core]]\n";
         let out = prepare_note(map);
-        assert!(out.contains("# Code — Map of Content\n"), "{out}");
+        assert!(out.contains("# Code\n"), "{out}");
+        assert!(!out.contains("`moc`"), "{out}");
         assert!(out.contains("## 🧩 How To Add One More\n"), "{out}");
         assert!(
             out.contains("[Code](codelore://note/01-Core%2F_index)"),

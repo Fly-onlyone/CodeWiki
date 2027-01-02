@@ -12,8 +12,8 @@ tags: [moc, core, codewiki]
 
 ## Folders
 
-- [[01-Core/codewiki/_github/_index|_github]] — 1 notes
-- [[01-Core/codewiki/scripts/_index|scripts]] — 1 notes
+- [[01-Core/codewiki/_github/_index|_github]] — 1 note
+- [[01-Core/codewiki/scripts/_index|scripts]] — 1 note
 
 ## See also
 

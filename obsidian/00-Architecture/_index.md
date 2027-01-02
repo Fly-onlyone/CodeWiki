@@ -8,9 +8,9 @@ tags: [moc, architecture]
 
 ## Notes
 
-- [[codelore-app Startup Flow]] — call sequence from the `main` entry point of `codelore-app` across 12 parts of the codebase.
-- [[codelore Startup Flow]] — call sequence from the `main` entry point of `codelore` across 11 parts of the codebase.
-- [[codelore-mcp Startup Flow]] — call sequence from the `main` entry point of `codelore-mcp` across 9 parts of the codebase.
+- [[codelore-app Startup Flow]] — what happens when `codelore-app` starts, step by step, through 12 parts of the code.
+- [[codelore Startup Flow]] — what happens when `codelore` starts, step by step, through 11 parts of the code.
+- [[codelore-mcp Startup Flow]] — what happens when `codelore-mcp` starts, step by step, through 9 parts of the code.
 - [[Crate Dependency Flow]] — how the 19 packages of the repository depend on each other, from entry points down to shared foundations.
 
 ## See also

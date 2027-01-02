@@ -8,7 +8,7 @@ tags: [moc, core, _github]
 
 ## Folders
 
-- [[01-Core/codewiki/_github/scripts/_index|scripts]] — 1 notes
+- [[01-Core/codewiki/_github/scripts/_index|scripts]] — 1 note
 
 ## See also
 

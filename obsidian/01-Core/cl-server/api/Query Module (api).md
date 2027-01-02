@@ -38,7 +38,7 @@ Each handler opens the repository, runs the matching index or `cl_wiki::query` c
 - `pub(super) async fn graph(State(state): State<AppState>, Path(id): Path<String>) -> Api<GraphData>` — internal function, returns `Api<GraphData>`; called by `routes`.
 - `pub(super) struct SearchQuery` — internal struct; used by `search`.
 - `pub(super) fn default_search_limit() -> usize` — internal function, returns `usize`; called by `CoverageBody`, `LimitQuery`, `SearchQuery`.
-- `search` — internal function, returns `Api<Vec<cl_index::Hit>>`; called by `routes`.
+- `search` — internal function, returns `Api<Vec<cl_wiki::query::Found>>`; called by `routes`.
 - `pub(super) struct AskBody` — internal struct; used by `ask`.
 - `ask` — internal function, returns `Api<cl_wiki::query::Answer>`; called by `routes`.
 
@@ -46,14 +46,14 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Query Module]] — uses `Answer`, `Context`, `SymbolDetail`, `answer`
+- [[Query Module]] — uses `Answer`, `Context`, `Found`, `SymbolDetail`
 - [[Api Module]] — uses `Api`, `blocking`
 - [[Semantic Module]] — uses `search`, `search_with`
 - [[Repo (api)]] — uses `index`, `open`
 - [[Model Module]] — uses `FileRecord`
 - [[Analyze Module]] — uses `DEPENDENCY_KINDS`
 - [[Symbol]] — uses `Symbol`
-- [[Hit]] — uses `Hit`
+- [[AppState]] — uses `AppState`
 
 ## Used by
 

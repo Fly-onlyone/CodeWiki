@@ -76,7 +76,7 @@ Submodules: [[Home Module]].
 
 ## Tested by
 
-50 tests in `crates/codelore-app/src/live/tests/home.rs` and `crates/codelore-app/src/live/tests/mod.rs`.
+51 tests in `crates/codelore-app/src/live/tests/home.rs` and `crates/codelore-app/src/live/tests/mod.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 

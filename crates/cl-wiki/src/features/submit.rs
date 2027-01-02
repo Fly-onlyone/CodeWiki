@@ -140,6 +140,13 @@ pub enum Outcome {
         features: Vec<(String, usize)>,
         /// The notes about the code that no feature holds.
         not_placed: Vec<String>,
+        /// How many notes are behind the scenes, named or by the rule.
+        #[serde(default)]
+        behind: usize,
+        /// The base of the list as it is now, to send it again with what is
+        /// not placed.
+        #[serde(default)]
+        base: String,
     },
     /// Nothing was written. Change what each line names and send again.
     Issues { issues: Vec<String> },
@@ -598,6 +605,8 @@ pub fn submit(root: &Path, submission: &Submission) -> Result<Outcome> {
             .enumerate()
             .map(|(at, feature)| (feature.name.clone(), placement.count(at)))
             .collect(),
+        behind: placement.behind(),
+        base: super::brief::base(Some(&list)),
         not_placed: placement.not_placed,
     })
 }

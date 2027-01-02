@@ -152,8 +152,19 @@ fn actions(text: &str) -> Vec<String> {
     found
 }
 
+/// `text` up to the tests a Rust file ends with, whose routes and menus are
+/// made up.
+fn without_tests(text: &str) -> &str {
+    let at = text.match_indices("#[cfg(test)]").find(|(at, mark)| {
+        let next = text[at + mark.len()..].trim_start().lines().next();
+        next.is_some_and(|line| line.starts_with("mod ") && line.trim_end().ends_with('{'))
+    });
+    at.map_or(text, |(at, _)| &text[..at])
+}
+
 /// What the text of one file offers, in its order.
 fn offered(text: &str) -> Vec<String> {
+    let text = without_tests(text);
     let mut found: Vec<(usize, String)> = Vec::new();
     for call in NAMED {
         for (at, _) in text.match_indices(call) {
@@ -256,6 +267,12 @@ mod tests {
             ("@app.route('/orders')", vec!["/orders"]),
             // A map's `get` and a path in a variable are no routes.
             ("app.get(\"trust proxy\"); app.get(path, show);", vec![]),
+            // The tests of a file offer nothing, and a `mod` beside it ends
+            // nothing.
+            (
+                "#[cfg(test)]\nmod tests;\napp.get(\"/a\", a);\n#[cfg(test)]\nmod more {\n    app.get(\"/b\", b);\n}\n",
+                vec!["/a"],
+            ),
         ] {
             let mut found = offered(text);
             found.dedup();

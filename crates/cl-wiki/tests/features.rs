@@ -146,8 +146,11 @@ fn list(root: &Path) -> Submission {
 }
 
 fn saved(root: &Path) {
-    let outcome = features::submit(root, &list(root)).unwrap();
-    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+    match features::submit(root, &list(root)).unwrap() {
+        // The answer names the base of the list as it is now.
+        Outcome::Saved { base: now, .. } => assert_eq!(now, base(root)),
+        other => panic!("{other:?}"),
+    }
 }
 
 fn refused(root: &Path, change: impl Fn(&mut Submission)) -> String {

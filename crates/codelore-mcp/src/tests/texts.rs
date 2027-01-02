@@ -536,7 +536,7 @@ fn the_instructions_name_the_skill_of_the_plugin_that_started_the_server() {
 #[test]
 fn the_brief_for_the_features_gives_an_agent_the_packages_and_the_list() {
     let none = features_brief_text(&json!({
-        "base": "none", "edited": false, "notes": 41,
+        "base": "none", "edited": false, "notes": 41, "by_rule": 7,
         "packages": [
             { "folder": "01-Core/vcs", "says": "The commit window.", "notes": 40,
               "folders": [["01-Core/vcs/log", 9]] },
@@ -548,7 +548,7 @@ fn the_brief_for_the_features_gives_an_agent_the_packages_and_the_list() {
     }));
     assert!(
         none.starts_with(
-            "base: none  (send this value back in submit_features)\n41 notes about the code to place.\n"
+            "base: none  (send this value back in submit_features)\n41 notes about the code to place.\n7 more are about tests, "
         ),
         "{none}"
     );
@@ -597,12 +597,16 @@ fn the_brief_for_the_features_gives_an_agent_the_packages_and_the_list() {
 fn what_became_of_the_features_says_what_to_do_next() {
     let saved = features_outcome_text(&json!({
         "outcome": "saved", "features": [["Git", 12], ["Terminal", 3]],
-        "not_placed": ["01-Core/web/Page.md"]
+        "not_placed": ["01-Core/web/Page.md"], "behind": 4, "base": "b2"
     }));
     assert_eq!(
         saved,
-        "Saved 2 features, each with its notes: Git (12), Terminal (3).\nNot placed yet: 01-Core/web/Page.md.\nCall sync_wiki now: it writes one note for each feature.\n"
+        "Saved 2 features, each with its notes: Git (12), Terminal (3). Behind the scenes: 4.\nNot placed yet: 01-Core/web/Page.md. To place them, send the whole list again with base b2.\nCall sync_wiki when the list is done: it writes one note for each feature.\n"
     );
+    let whole = features_outcome_text(&json!({
+        "outcome": "saved", "features": [["Git", 12]], "not_placed": [], "behind": 0, "base": "b3"
+    }));
+    assert!(whole.contains("\nNot placed yet: nothing.\n"), "{whole}");
     let refused = features_outcome_text(&json!({
         "outcome": "issues", "issues": ["`git_ui` is the name of a package"]
     }));

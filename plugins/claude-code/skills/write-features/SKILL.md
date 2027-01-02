@@ -36,11 +36,11 @@ When the session briefing orders the list, follow it: it launches the `codelore:
 3. Write the list by the next parts of this skill. When the brief holds a present list, "Updating a list" comes first.
 4. Call `submit_features` with the brief's `base`, the `project` (what the software is called, and one sentence on what it is), all `features`, what is `behind`, and `model` set to `claude-code`.
 5. Act on the answer:
-   - `Saved`: go on to step 6.
+   - `Saved`: go on to step 6. When it names notes that you can place after all, send the whole list once more with the `base` it gives.
    - `Not saved. Fix each of these`: fix what each line names and send the whole list again with the same `base`. Notes that are in no feature are counted only when nothing else is wrong, so a second round of faults is normal. After five attempts, stop and tell the user what is still refused.
    - `Call get_feature_brief again`: the list changed meanwhile. Get the brief again. When its list now holds the notes you were to place, stop; otherwise write from it.
    - `Not written ... Proposal`: a person edited the list. Yours waits for their yes on the Review page. Skip step 6.
-   - `CodeLore is busy`: nothing was changed. Make the same call again.
+   - `CodeLore is busy`: nothing was changed. A sync is running, which can take minutes: wait one, then make the same call again.
 6. Call `sync_wiki` once.
 7. Say in the chat which features the list has, or which you changed, and which notes are not placed and why.
 
@@ -51,7 +51,7 @@ When the session briefing orders the list, follow it: it launches the `codelore:
 - Menu entries, commands and routes in the brief are hints. Ten commands that serve one purpose are one feature.
 - 5 to 20 features, fewer only in a wiki with fewer than 15 notes about code. Merge two small ones that a user thinks of together.
 - The feature a user meets first stands on top, and the order goes on as they would meet the others.
-- What serves every feature and is none goes to `behind`, in the same form as a part: shared libraries, storage, the build, tools of the maintainers. Tests, benchmarks and examples go there by themselves.
+- What serves every feature and is none goes to `behind`: shared libraries, storage, the build, tools of the maintainers. Each entry has the form of a part: `{"name": "Building And Packing", "says": "Makes the program and its installer.", "members": ["01-Core/xtask"]}`. Tests, benchmarks and examples go there by themselves, also out of a folder that a feature names.
 
 ## Names and sentences
 

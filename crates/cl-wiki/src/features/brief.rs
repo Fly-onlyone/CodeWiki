@@ -53,6 +53,10 @@ pub struct Brief {
     pub present: Option<Features>,
     /// How many notes about the code there are to place.
     pub notes: usize,
+    /// How many more go behind the scenes by the rule, and are not to be
+    /// placed: tests, benchmarks, examples, tools.
+    #[serde(default)]
+    pub by_rule: usize,
     /// Notes that no feature of the present list holds: each, or the folders
     /// they are in when there are many.
     pub not_placed: Vec<String>,
@@ -138,6 +142,7 @@ pub fn brief(root: &Path, index: &Index, within: Option<&str>) -> Result<Brief> 
         Some(_) => placement.not_placed.clone(),
     };
     let files = index.files()?;
+    let by_rule = placement.by_rule();
     Ok(Brief {
         base: base(present.as_ref()),
         edited: present.as_ref().is_some_and(Features::edited),
@@ -146,7 +151,8 @@ pub fn brief(root: &Path, index: &Index, within: Option<&str>) -> Result<Brief> 
             list.features.iter_mut().for_each(|f| f.was = None);
             list
         }),
-        notes: placement.of.len() + placement.not_placed.len(),
+        notes: placement.of.len() + placement.not_placed.len() - by_rule,
+        by_rule,
         not_placed,
         packages,
         offers: offers(root, files.iter().map(|f| f.path.as_str()), &meta, &vault),

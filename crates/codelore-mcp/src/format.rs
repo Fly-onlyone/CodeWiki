@@ -514,6 +514,11 @@ pub(crate) fn features_brief_text(brief: &Value) -> String {
         field(brief, "base"),
         brief["notes"]
     );
+    if let Some(by_rule @ 1..) = brief["by_rule"].as_u64() {
+        body.push_str(&format!(
+            "{by_rule} more are about tests, benchmarks, examples and tools. They go behind the scenes by themselves, also out of a folder that a feature names.\n"
+        ));
+    }
     if brief["edited"] == true {
         body.push_str(
             "\nA person wrote the present list or changed it. What you submit does not replace it: it is queued for them to review. Keep what they wrote unless it is wrong.\n",
@@ -610,15 +615,20 @@ pub(crate) fn features_outcome_text(outcome: &Value) -> String {
                 .map(|f| format!("{} ({})", f[0].as_str().unwrap_or(""), f[1]))
                 .collect();
             let missing = strings(outcome, "not_placed");
+            let next = if missing.is_empty() {
+                "Not placed yet: nothing.".to_string()
+            } else {
+                format!(
+                    "Not placed yet: {}. To place them, send the whole list again with base {}.",
+                    missing.join(", "),
+                    field(outcome, "base")
+                )
+            };
             format!(
-                "Saved {} features, each with its notes: {}.\nNot placed yet: {}.\nCall sync_wiki now: it writes one note for each feature.\n",
+                "Saved {} features, each with its notes: {}. Behind the scenes: {}.\n{next}\nCall sync_wiki when the list is done: it writes one note for each feature.\n",
                 features.len(),
                 features.join(", "),
-                if missing.is_empty() {
-                    "nothing".to_string()
-                } else {
-                    missing.join(", ")
-                }
+                outcome["behind"].as_u64().unwrap_or(0),
             )
         }
         "issues" => {

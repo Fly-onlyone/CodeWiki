@@ -312,7 +312,7 @@ pub(crate) struct SubmitFeaturesParams {
     pub(crate) project: ProjectText,
     /// Every feature, the one a user meets first at the top.
     pub(crate) features: Vec<FeatureText>,
-    /// What is no feature: shared parts, the build, tools of the maintainers. Tests, benchmarks and examples are put there without being named.
+    /// What is no feature: shared parts, the build, tools of the maintainers, each written as a part with `name`, `says` and `members`. Tests, benchmarks and examples are put there without being named.
     #[serde(default)]
     pub(crate) behind: Option<Vec<PartText>>,
     /// Your name as an agent, for example `claude-code`. Kept with the list.

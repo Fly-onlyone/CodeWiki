@@ -148,6 +148,22 @@ impl Placement {
             .filter(|spot| matches!(spot, Spot::Feature(of, _) if *of == at))
             .count()
     }
+
+    /// How many notes are behind the scenes.
+    pub(crate) fn behind(&self) -> usize {
+        self.of
+            .values()
+            .filter(|spot| matches!(spot, Spot::Behind(_)))
+            .count()
+    }
+
+    /// How many of those the rule put there, and no part of the list.
+    pub(crate) fn by_rule(&self) -> usize {
+        self.of
+            .values()
+            .filter(|spot| **spot == Spot::Behind(None))
+            .count()
+    }
 }
 
 /// What the file of a note about a feature ends with. Obsidian opens the

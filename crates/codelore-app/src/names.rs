@@ -28,7 +28,8 @@ const MAP_HEADINGS: [(&str, &str); 6] = [
     ("## 🛠️ Operations", "## 🛠️ Build And Release"),
 ];
 
-/// How the title of a folder's overview ends.
+/// How the title of a folder's overview ends in the file. On screen it is the
+/// name alone, as in the sidebar.
 const OVERVIEW_TITLE: &str = " — Map of Content";
 
 /// The list of code that is no part of the product.
@@ -92,10 +93,13 @@ pub fn map_heading(line: &str) -> Option<String> {
     let (zone, inner) = path
         .split_once(" / ")
         .map_or((path, None), |(zone, inner)| (zone, Some(inner)));
-    let (_, _, label) = ZONES.iter().find(|(_, name, _)| *name == zone)?;
+    let label = ZONES
+        .iter()
+        .find(|(_, name, _)| *name == zone)
+        .map_or(zone, |(_, _, label)| label);
     Some(match inner {
-        Some(inner) => format!("# {label} / {inner}{OVERVIEW_TITLE}"),
-        None => format!("# {label}{OVERVIEW_TITLE}"),
+        Some(inner) => format!("# {label} / {inner}"),
+        None => format!("# {label}"),
     })
 }
 
@@ -138,17 +142,22 @@ mod tests {
     fn the_maps_have_the_same_headings() {
         assert_eq!(
             map_heading("# Core — Map of Content").as_deref(),
-            Some("# Code — Map of Content")
+            Some("# Code")
         );
         assert_eq!(
             map_heading("# Core / agent / tools — Map of Content").as_deref(),
-            Some("# Code / agent / tools — Map of Content")
+            Some("# Code / agent / tools")
         );
         assert_eq!(
             map_heading("## 🛠️ Operations").as_deref(),
             Some("## 🛠️ Build And Release")
         );
-        for other in ["# Core", "## Core", "# Runbooks — Map of Content", "Core"] {
+        // A folder of the owner's has its own name.
+        assert_eq!(
+            map_heading("# Runbooks — Map of Content").as_deref(),
+            Some("# Runbooks")
+        );
+        for other in ["# Core", "## Core", "Core"] {
             assert_eq!(map_heading(other), None, "{other}");
         }
     }

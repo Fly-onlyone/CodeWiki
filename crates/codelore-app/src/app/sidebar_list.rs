@@ -47,6 +47,8 @@ struct Frame<'a> {
     menu_on: &'a str,
     /// The folder whose menu is open, and whether it is behind the scenes.
     menu_folder: Option<&'a (String, bool)>,
+    /// Whether a menu is open, of a row or of a tab.
+    menu: bool,
     /// Whether the filter holds text.
     filtering: bool,
     /// How much of each folder's rows shows, from 0 (closed) to 1 (open);
@@ -113,6 +115,7 @@ impl AppView {
                 Some(MenuTarget::Note(path)) => path.as_str(),
                 _ => "",
             },
+            menu: self.context_menu.is_some(),
             filtering,
             focused: self.sidebar_focus.id.take(),
             shown: HashMap::new(),
@@ -271,7 +274,8 @@ impl AppView {
                     this.note_secondary(pressed.clone(), button, at, window, cx)
                 });
             });
-        let row = whole_name(id, row.label(), level, 0.0, button, window, cx);
+        let taken = INDENT * level as f32;
+        let row = whole_name(id, row.label(), taken, frame.menu, button, window, cx);
         div().track_focus(&holder).child(row).into_any_element()
     }
 
@@ -337,7 +341,8 @@ impl AppView {
         };
         let count = text_width(&count, 12.0, window, cx);
         let trailing = ICON_GAP + count + COUNT_GAP + ICON;
-        let row = whole_name(id, &folder.name, level, trailing, button, window, cx);
+        let taken = INDENT * level as f32 + trailing;
+        let row = whole_name(id, &folder.name, taken, frame.menu, button, window, cx);
         div().track_focus(&holder).child(row).into_any_element()
     }
 
@@ -378,17 +383,18 @@ pub(crate) struct FocusedRow {
 }
 
 /// `row` with a tooltip that shows its `label` whole when the row cuts it
-/// off; `trailing` is the room taken at the row's far end.
+/// off; `taken` is the room its indent and its far end take. While a `menu`
+/// is open there is none: it would lie over the menu of that row.
 fn whole_name(
     id: SharedString,
     label: &str,
-    level: usize,
-    trailing: f32,
+    taken: f32,
+    menu: bool,
     row: ListItemButton,
     window: &mut Window,
     cx: &App,
 ) -> AnyElement {
-    let room = SIDEBAR_WIDTH - 1.0 - ROW_SIDES - INDENT * level as f32 - ICON - ICON_GAP - trailing;
+    let room = SIDEBAR_WIDTH - 1.0 - ROW_SIDES - ICON - ICON_GAP - taken;
     if text_width(label, FONT, window, cx) <= room {
         return row.into_any_element();
     }
@@ -397,7 +403,9 @@ fn whole_name(
             ElementId::Name(id).into(),
             "whole".into(),
         ))
-        .tooltip(feedback::tooltip(label.to_string()))
+        .when(!menu, |row| {
+            row.tooltip(feedback::tooltip(label.to_string()))
+        })
         .child(row)
         .into_any_element()
 }

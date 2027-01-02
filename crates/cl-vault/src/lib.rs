@@ -2,6 +2,7 @@
 //! lifecycle and proposals.
 
 pub mod explanation;
+pub mod features;
 pub mod lifecycle;
 pub mod lint;
 pub mod manifest;
@@ -11,6 +12,7 @@ pub mod proposal;
 pub mod registry;
 
 pub use explanation::{Woven, extract, rename_links, unlink_dead, weave};
+pub use features::{Feature, Features, Part, Step, Steps};
 pub use lifecycle::{Action, NoteState};
 pub use lint::{Issue, Mode, Severity, link_resolution_rate, lint};
 pub use manifest::{Explained, Gone, Manifest, NoteEntry, Origin, SourceRef, VaultMeta, body_hash};

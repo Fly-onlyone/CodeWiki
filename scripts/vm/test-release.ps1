@@ -209,7 +209,7 @@ $NoGpuCases = @(
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "FB2", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
-    "EF1", "EF2", "EF3", "LW1",
+    "EF1", "EF2", "EF3", "LW1", "ST1", "ST2", "ST3",
     "BK1"
 )
 # What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
@@ -231,6 +231,9 @@ $CaseNeeds = @{
     "LK3" = @("C1", "C5", "D2", "E1", "E3")
     "FB2" = @("C1", "C5", "D2", "E1", "E3")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
+    "ST1" = @("C1", "C5", "D2", "E1", "E3")
+    "ST2" = @("C1", "C5", "D2", "E1", "E3")
+    "ST3" = @("C1", "C5", "D2", "E1", "E3")
     "WF1" = @("C1", "C5")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
@@ -250,7 +253,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1", "LW1" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1", "LW1", "ST3" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -262,6 +265,7 @@ $PreviousNeeds = @{
     "WF1" = @("C1", "C5")
     "EF1" = @("C1", "C5")
     "LW1" = @("C1", "C5")
+    "ST3" = @("C1", "C5", "D2", "E1", "E3")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -2585,8 +2589,8 @@ function Get-AppPoint {
 # of the release's window (2026-11-25).
 $layout = @{
     neutral     = @(600, 17)    # the middle of the title bar: hovers nothing
-    sidebarRow  = @(124, 248)   # Core > Overview, a sidebar row that is not open
-    sidebarRow2 = @(124, 560)   # Operations > Build and Test, with the window at 992x688
+    sidebarRow  = @(124, 248)   # Code > Overview, a sidebar row that is not open
+    sidebarRow2 = @(124, 524)   # Build And Release > Build and Test, with the window at 992x688 (36 less since 0.12.0: cl-core/secret is inside cl-core, which is closed)
     homeIcon    = @(333, 61)    # the toolbar's Home icon button
     recentIcon  = @(397, 61)    # the toolbar's Open recent icon button, after Back
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)
@@ -2901,7 +2905,7 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cl-core' of _HOME 
     $shot = Shot "link-folder-map"
     Stop-GuestApp
     Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cl-core folder's map opens; no 'not found' banner" -Status $(if ($opened) { "note" } else { "fail" }) -Shots @($shot) -Output $opened `
-        -Observed "$(if (-not $opened) { 'the click drew no page: the app''s log shows no navigation; ' })window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
+        -Observed "$(if (-not $opened) { 'the click drew no page: the app''s log shows no navigation; ' })window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'cl-core overview', the title of the folder's map, 'Code / cl-core — Map of Content'), and no red 'not found: note' banner"
 }
 
 # GPUI Kit 1.1 makes each link of a note a tab stop that Enter follows. The link goes with its note, and
@@ -3011,8 +3015,8 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         $nx, $ny = Get-LayoutPoint -Info $info -Name "neutral"
         Move-Pointer -X $nx -Y $ny; Wait-ScreenSettled -TimeoutSec 2
         $taken += Shot "tabs-sidebar-menu-closed"
-        # A Ctrl+click on Operations > Build and Test, then a middle-click on
-        # Core > Overview: two new tabs, the last one shown. (The link
+        # A Ctrl+click on Build And Release > Build and Test, then a middle-click on
+        # Code > Overview: two new tabs, the last one shown. (The link
         # 'cl-core' of _HOME is LK1's.)
         $lx, $ly = Get-LayoutPoint -Info $info -Name "sidebarRow2"
         Send-Click -X $lx -Y $ly -Hold "ctrl"; Wait-ScreenSettled -TimeoutSec 3
@@ -3064,7 +3068,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         Set-GuestTabPref "tabs"; Set-GuestTabPref "new_tab"
     }
     Add-Result -Id "TT1" -Title "Tab tools" -Expect "both menus open at the pointer; no row keeps a mark after its menu closes; three tabs, then one; no strip with tabs off; a tab per note with new tabs on" -Status note -Shots $taken `
-        -Observed "window placed at 992x688 on _HOME. Right-clicked Core > Overview, Escape, pointer to the title bar; Ctrl+clicked Operations > Build and Test, middle-clicked Core > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Core > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Overview, Build and Test; (8) Settings > Appearance, scrolled to its Tabs card, whole in the picture: 'Tabs' on and 'Open notes in a new tab' on, as new_tab.txt still says here"
+        -Observed "window placed at 992x688 on _HOME. Right-clicked Code > Overview, Escape, pointer to the title bar; Ctrl+clicked Build And Release > Build and Test, middle-clicked Code > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Code > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Code overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Code overview, Build and Test; (8) Settings > Appearance, scrolled to its Tabs card, whole in the picture: 'Tabs' on and 'Open notes in a new tab' on, as new_tab.txt still says here"
 }
 
 # ---------------------------------------------------------------- AC1, how many notes a session explains (0.5.0)
@@ -6108,6 +6112,104 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
         Restore-GuestPanes $panesBefore
+    }
+}
+
+# ---------------------------------------------------------------- ST, the tree of 0.12.0
+# Folders nest, tests and tools are in "Behind The Scenes", and a set of open folders saved by an
+# older version, where every folder stood at the top, still shows. The guest's repository cl-core has
+# the folder 01-Core/cl-core/secret.
+$layout.codeFolder = @(124, 284)    # Code > cl-core, the first folder
+Test-Case "ST1" "Folders nest, and open folders of an older version still show" "a set saved by 0.11 with only the inner folder open shows both folders open; a click on the outer one closes both; the app saves the set in the new form" {
+    $taken = @()
+    $repoId = "$((Invoke-GuestBackendScript -Script "Get-RepoId 'cl-core'").Output)".Trim()
+    $saved = "sidebar_folders-$repoId.txt"
+    try {
+        Stop-GuestApp
+        Set-GuestSetting $saved "01-Core/cl-core/secret" prefs
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $region = Get-SidebarRegion $info
+        $open = Shot "tree-old-set"; $taken += $open
+        $x, $y = Get-LayoutPoint -Info $info -Name "codeFolder"
+        Send-RestedClick -X $x -Y $y
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $closed = Shot "tree-closed"; $taken += $closed
+        $change = Get-ImageChange (Join-Path $shots $open) (Join-Path $shots $closed) -Region $region
+        $text = (Invoke-GuestScript -Script "Get-Content -Raw (Join-Path `$env:APPDATA 'CodeLore\$saved')").Output
+        $new = "$text" -match '(?m)^nested\s*$'
+        $inner = "$text" -match '(?m)^01-Core/cl-core/secret\s*$'
+        $outer = "$text" -match '(?m)^01-Core/cl-core\s*$'
+        $ok = $change -ge 0.05 -and $new -and $inner -and -not $outer
+        Add-Result -Id "ST1" -Title "Folders nest, and open folders of an older version still show" -Expect "both folders open at the start; the click closes them; the file begins with 'nested', holds the inner folder and not the outer one" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "the click changed $(Format-Share $change) of the sidebar; the file is now '$(("$text".Trim()) -replace '\s+', ' ')'; read the screenshots: (1) tree-old-set: under Code the folder cl-core is open, in it first Overview, then the folder secret, indented and open, then the notes of cl-core; each folder's row ends with a number and an arrow that points up; (2) tree-closed: cl-core is closed with its arrow down, and no row of it shows"
+    } finally {
+        Stop-GuestApp
+        Reset-GuestSidebarFolders
+    }
+}
+
+Test-Case "ST2" "Behind The Scenes" "a folder a person placed there is listed in Behind The Scenes and not under Code, and the wiki holds the choice" {
+    $taken = @()
+    $choice = Join-Path $guestRepo "obsidian\.codelore\backstage.txt"
+    try {
+        Stop-GuestApp
+        $placed = Invoke-GuestBackendScript -Script @'
+$id = Get-RepoId 'cl-core'
+Invoke-Backend PUT "/v1/repos/$id/backstage" @{ folder = '01-Core/cl-core'; behind = $true }
+'@
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "backstage-closed"
+        $there = Invoke-GuestScript -Script "if (Test-Path '$choice') { Get-Content -Raw '$choice' }"
+        $kept = "$($there.Output)" -match '^behind 01-Core/cl-core'
+        Add-Result -Id "ST2" -Title "Behind The Scenes" -Expect "the folder is the wiki's choice on file and is listed in the last row" `
+            -Status $(if ($kept) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "the backend answered '$("$($placed.Output)".Trim())'; the wiki's file says '$("$($there.Output)".Trim())'; read the screenshot: Code holds no folder but its Overview, and the last row of the sidebar is Behind The Scenes with a wrench, a number and an arrow that points down, with no heading over it"
+    } finally {
+        Stop-GuestApp
+        Invoke-GuestScript -Script "Remove-Item '$choice' -ErrorAction SilentlyContinue" | Out-Null
+    }
+}
+
+# The list under the search field was cut to one note in a window of normal height, and a click on
+# its second row opened a hit that was not that row's (every release up to 0.11.3).
+Test-Case "ST3" "The search list shows several notes, and a row opens its own hit" "typing a question lists three notes and a symbol; Down four times and Enter opens the symbol, not the fourth note" {
+    $taken = @()
+    try {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 1536 -Height 820
+        if (-not $info) { throw "the app has no window" }
+        $x, $y = Get-LayoutPoint -Info $info -Name "searchField"
+        Send-RestedClick -X $x -Y $y
+        Send-Text "where is the data folder"
+        Hold-For 1.5 -Reason "the list is looked up at a pause in typing"
+        $taken += Shot "search-several-notes"
+        $mark = Get-AppLogMark
+        1..4 | ForEach-Object { Send-Keys "down" }
+        $taken += Shot "search-fourth-row"
+        Send-Keys "enter"
+        $line = Wait-AppPage -Navigated -Since $mark -TimeoutSec 8 -PassThru
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "search-fourth-row-opened"
+        $ok = $line -and "$line" -notmatch 'page drawn: note'
+        Add-Result -Id "ST3" -Title "The search list shows several notes, and a row opens its own hit" -Expect "the fourth row, a symbol, opens the symbol's page" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "the app's log after Enter: '$line'; read the screenshots: (1) under Notes three rows, each with a line of text, then Symbols with a row; (2) the symbol's row is marked; (3) the page of that symbol"
+    } finally {
+        Stop-GuestApp
     }
 }
 

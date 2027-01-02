@@ -264,7 +264,7 @@ mod tests {
                 "name": "Git",
                 "icon": "branch",
                 "says": "Commits and branches.",
-                "note": "Features/Git.md",
+                "note": "Features/Git (feature).md",
                 "notes": ["01-Core/git/Repository.md"],
                 "parts": [{
                     "name": "The Commit Window",
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(view.fault, None);
         let git = view.feature("Git").unwrap();
         assert_eq!(git.icon, "branch");
-        assert_eq!(git.note.as_deref(), Some("Features/Git.md"));
+        assert_eq!(git.note.as_deref(), Some("Features/Git (feature).md"));
         assert_eq!(git.parts[0].notes.len(), 1);
         assert_eq!(git.steps_title, "How A Commit Happens");
         assert_eq!(git.steps[1].note, None);

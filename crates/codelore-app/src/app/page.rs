@@ -41,6 +41,9 @@ impl AppView {
             .when_some(self.agent_view_notice(cx), |this, notice| {
                 this.child(bar(notice))
             })
+            .when_some(self.no_features_notice(cx), |this, notice| {
+                this.child(bar(notice))
+            })
             // The find card floats over the page's top right, below the bars.
             .child(
                 v_flex()

@@ -36,6 +36,7 @@ fn view() -> View {
             Feature {
                 name: "Git".into(),
                 icon: "branch".into(),
+                note: Some("Features/Git (feature).md".into()),
                 notes: paths(&["01-Core/git/Blame.md", "01-Core/git/Store.md"]),
                 parts: vec![
                     a_part(
@@ -81,7 +82,7 @@ fn vault() -> Vec<Note<'static>> {
         "03-Integrations/serde.md",
         "05-Operations/Build And Test.md",
         "06-Runbooks/Restore.md",
-        "Features/Git.md",
+        "Features/Git (feature).md",
     ]
     .into_iter()
     .map(note)
@@ -161,7 +162,7 @@ fn each_note_stands_in_one_place_under_what_it_is_for() {
     shown.sort_unstable();
     let mut all: Vec<&str> = notes
         .iter()
-        .filter(|note| !note.is_map() && !note.path.starts_with("Features/"))
+        .filter(|note| !note.is_map() && note.path != "Features/Git (feature).md")
         .map(|note| note.path)
         .collect();
     all.sort_unstable();
@@ -335,4 +336,15 @@ fn the_folders_are_none_of_the_vaults_and_are_kept_like_them() {
     assert!(!tree.is_open("01-Core/git_ui"));
     assert!(tree.expand_all(ids.iter().copied()));
     assert_eq!(Tree::from_text(&tree.to_text()), tree);
+}
+
+#[test]
+fn a_note_a_person_wrote_beside_those_of_the_features_is_listed() {
+    let mut notes = vault();
+    notes.push(note("Features/My Plans.md"));
+    let view = view();
+    let zones = layout(&notes, &view, "");
+    let titles: Vec<&str> = drawn(&zones).iter().map(|row| row.note.title).collect();
+    assert!(titles.contains(&"My Plans"), "{titles:?}");
+    assert!(!titles.contains(&"Git (feature)"), "{titles:?}");
 }

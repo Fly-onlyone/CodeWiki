@@ -25,6 +25,16 @@ const OPERATIONS: &str = "05-Operations/";
 /// What a user says to a coding agent to get a list of features.
 const ASK: &str = "Write the feature list of this project with CodeLore.";
 
+/// How to get a list of features, in one line.
+pub fn how_to_list() -> String {
+    format!("To see here what the software does, ask your coding agent: {ASK}")
+}
+
+/// Why the list of features cannot be used.
+pub fn fault_line(fault: &str) -> String {
+    format!("The list of features cannot be used. {fault}")
+}
+
 fn count_of(notes: usize) -> String {
     match notes {
         1 => "1 note".into(),
@@ -51,7 +61,7 @@ pub fn first_page(view: &View, project: &str, notes: &[Note]) -> Doc {
     if let Some(fault) = &view.fault {
         doc.push(Block::Alert {
             tone: Tone::Warning,
-            text: format!("The list of features cannot be used. {fault}"),
+            text: fault_line(fault),
             button: None,
         });
     }

@@ -100,6 +100,17 @@ pub fn map_heading(line: &str) -> Option<String> {
     })
 }
 
+/// What the sidebar calls the note at `path`, whose label is `label`: the
+/// file of a note about a feature is called `Git (feature).md`, so that no
+/// link to a note about the code leads to it, and stands under the heading
+/// that says so.
+pub fn feature_label<'a>(path: &str, label: &'a str) -> &'a str {
+    match label.strip_suffix(" (feature)") {
+        Some(name) if path.starts_with("Features/") => name,
+        _ => label,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,5 +169,13 @@ mod tests {
         for other in ["# Core", "## Core", "# Runbooks — Map of Content", "Core"] {
             assert_eq!(map_heading(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_note_about_a_feature_is_called_as_the_feature_is() {
+        let label = |path| feature_label(path, "Git (feature)");
+        assert_eq!(label("Features/Git (feature).md"), "Git");
+        assert_eq!(label("01-Core/a/Git (feature).md"), "Git (feature)");
+        assert_eq!(feature_label("Features/Plans.md", "Plans"), "Plans");
     }
 }

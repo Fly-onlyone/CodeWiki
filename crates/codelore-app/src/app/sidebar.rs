@@ -8,7 +8,7 @@ impl AppView {
             .map(|note| sidebar_tree::Note {
                 path: &note.path,
                 title: &note.title,
-                label: note_label(&note.title).to_string(),
+                label: names::feature_label(&note.path, note_label(&note.title)).to_string(),
                 backstage: note.backstage,
                 leads: note.leads,
             })

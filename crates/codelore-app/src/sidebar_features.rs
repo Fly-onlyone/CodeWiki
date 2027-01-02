@@ -12,7 +12,7 @@
 //! is called, so that they are kept beside those of the tree by folder.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use crate::features::{Feature, Package, Part, View};
@@ -27,8 +27,6 @@ const PACKAGES: &str = "Packages";
 const BEHIND: &str = "feature//behind";
 /// The zone of the notes about the code.
 const CODE: &str = "01-Core";
-/// The folder of the notes about the features themselves.
-const ABOUT_FEATURES: &str = "Features/";
 
 /// The most notes a feature or a part shows in one list, and how many of
 /// them it shows when it has more: the others are in a folder of their own.
@@ -44,8 +42,15 @@ pub fn feature_id(name: &str) -> String {
 struct Left<'a>(BTreeMap<&'a str, &'a Note<'a>>);
 
 impl<'a> Left<'a> {
-    fn of(notes: &'a [Note<'a>]) -> Self {
-        let shown = |note: &&Note| !note.is_map() && !note.path.starts_with(ABOUT_FEATURES);
+    /// The notes about the features of `view` are left out: a feature's page
+    /// says what they say. Another note in their folder is a person's.
+    fn of(notes: &'a [Note<'a>], view: &View) -> Self {
+        let about: HashSet<&str> = view
+            .features
+            .iter()
+            .filter_map(|feature| feature.note.as_deref())
+            .collect();
+        let shown = |note: &&Note| !note.is_map() && !about.contains(note.path);
         Self(
             notes
                 .iter()
@@ -301,7 +306,7 @@ fn behind<'a>(view: &'a View, mut left: Left<'a>, filter: &str) -> Option<Zone<'
 /// a part counts as a folder's.
 pub fn layout<'a>(notes: &'a [Note<'a>], view: &'a View, filter: &str) -> Vec<Zone<'a>> {
     let filter = filter.trim();
-    let mut left = Left::of(notes);
+    let mut left = Left::of(notes, view);
     let (name, folders) = if view.listed {
         let mut features = Vec::new();
         for of_it in &view.features {

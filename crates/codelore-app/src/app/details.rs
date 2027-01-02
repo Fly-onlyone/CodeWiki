@@ -1,5 +1,20 @@
 use crate::*;
 
+/// A line above the page that stays in place while the page scrolls.
+fn notice_bar(icon: icons::Glyph, tint: Hsla, line: impl IntoElement, cx: &App) -> Div {
+    h_flex()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .items_center()
+        .border_b_1()
+        .border_color(cx.theme().border)
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(Icon::new(icon).small().text_color(tint))
+        .child(div().flex_1().min_w_0().child(line))
+}
+
 impl AppView {
     /// The line above a note in the agent view. It stays in place while
     /// the note scrolls: what is on the page is not the whole note.
@@ -12,24 +27,27 @@ impl AppView {
         else {
             return None;
         };
-        Some(
-            h_flex()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .items_center()
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(Icon::new(icons::AGENT).small().text_color(cx.theme().info))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(live::agent_view_line(left_out)),
-                ),
-        )
+        let line = live::agent_view_line(left_out);
+        Some(notice_bar(icons::AGENT, cx.theme().info, line, cx))
+    }
+
+    /// The line above the wiki map of a repository without a list of
+    /// features: how to get one, or why the one it has cannot be used. The
+    /// first page by feature says the same, but a repository without a list
+    /// opens on the map.
+    pub(crate) fn no_features_notice(&self, cx: &App) -> Option<Div> {
+        let view = self.features.as_ref().filter(|view| !view.listed)?;
+        let Page::Note { path, .. } = &self.page else {
+            return None;
+        };
+        if path.strip_suffix(".md") != Some(WIKI_MAP) {
+            return None;
+        }
+        let (icon, tint, line) = match &view.fault {
+            Some(fault) => (icons::REVIEW, cx.theme().warning, live::fault_line(fault)),
+            None => (icons::OVERVIEW, cx.theme().info, live::how_to_list()),
+        };
+        Some(notice_bar(icon, tint, line, cx))
     }
 
     pub(crate) fn details(&self, cx: &mut Context<Self>) -> Div {

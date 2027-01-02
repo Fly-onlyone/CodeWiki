@@ -58,7 +58,7 @@ fn every_other_tool_is_still_refused_in_a_kept_session() {
         .map(|tool| tool.name.into_owned())
         .filter(|name| name != "open_project")
         .collect();
-    assert_eq!(tools.len(), 30, "{tools:?}");
+    assert_eq!(tools.len(), 32, "{tools:?}");
     for named in [
         json!({}),
         json!({ "repo": open }),

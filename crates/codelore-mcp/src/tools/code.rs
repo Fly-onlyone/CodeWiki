@@ -7,6 +7,7 @@ use rmcp::{ErrorData as McpError, tool, tool_router};
 use serde_json::{Value, json};
 
 use crate::bridge::{Bridge, pretty, text};
+use crate::format::features_line;
 use crate::params::{
     AnswerParams, ChangeParams, ContextParams, FileParams, PathParams, RepoParam, SearchParams,
     SymbolParams,
@@ -31,8 +32,9 @@ impl Bridge {
         } else {
             home.to_string()
         };
+        let features = features_line(&overview);
         text(format!(
-            "{body}\n\n---\nIndexed: {} files, {} symbols, {} notes. Pending proposals: {}. Stale: {}.",
+            "{body}\n\n---\n{features}Indexed: {} files, {} symbols, {} notes. Pending proposals: {}. Stale: {}.",
             status["files"],
             status["symbols"],
             status["notes"],

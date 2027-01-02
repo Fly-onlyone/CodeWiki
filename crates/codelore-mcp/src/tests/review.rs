@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn the_bridge_has_the_two_review_tools_and_31_in_all() {
+fn the_bridge_has_the_two_review_tools_and_33_in_all() {
     let names: Vec<String> = Bridge::tool_router()
         .list_all()
         .iter()
@@ -12,7 +12,7 @@ fn the_bridge_has_the_two_review_tools_and_31_in_all() {
     for tool in ["get_proposals", "decide_proposal"] {
         assert!(names.iter().any(|name| name == tool), "{tool}");
     }
-    assert_eq!(names.len(), 31, "{names:?}");
+    assert_eq!(names.len(), 33, "{names:?}");
 }
 
 #[test]

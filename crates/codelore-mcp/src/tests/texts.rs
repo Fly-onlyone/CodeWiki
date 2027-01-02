@@ -532,3 +532,100 @@ fn the_instructions_name_the_skill_of_the_plugin_that_started_the_server() {
     // Nothing else of the text differs.
     assert_eq!(new.replace("using-codelore", "using-codewiki"), old);
 }
+
+#[test]
+fn the_brief_for_the_features_gives_an_agent_the_packages_and_the_list() {
+    let none = features_brief_text(&json!({
+        "base": "none", "edited": false, "notes": 41,
+        "packages": [
+            { "folder": "01-Core/vcs", "says": "The commit window.", "notes": 40,
+              "folders": [["01-Core/vcs/log", 9]] },
+            { "folder": "01-Core/cli", "says": "A command.", "notes": 1 }
+        ],
+        "offers": [{ "folder": "01-Core/vcs", "names": ["Commit", "Push"], "more": 3 }],
+        "flows": ["00-Architecture/cli Startup Flow.md"],
+        "icons": ["branch", "terminal"], "not_placed": []
+    }));
+    assert!(
+        none.starts_with(
+            "base: none  (send this value back in submit_features)\n41 notes about the code to place.\n"
+        ),
+        "{none}"
+    );
+    for line in [
+        "- 01-Core/vcs (40): The commit window.\n  folders: 01-Core/vcs/log (9)\n- 01-Core/cli (1): A command.\n",
+        "- 01-Core/vcs: Commit, Push and 3 more\n",
+        "How programs start: 00-Architecture/cli Startup Flow.md\n",
+        "There is no list yet.\n",
+        "Icons: branch, terminal\n",
+    ] {
+        assert!(none.contains(line), "{line}\n----\n{none}");
+    }
+    let edited = features_brief_text(&json!({
+        "base": "a1", "edited": true, "notes": 1, "packages": [], "offers": [],
+        "flows": [], "icons": [], "not_placed": ["01-Core/web/Page.md"],
+        "present": { "schema": 1, "written": "x", "features": [{ "name": "Git" }] }
+    }));
+    assert!(
+        edited.contains("it is queued for them to review"),
+        "{edited}"
+    );
+    assert!(
+        edited.contains("Not placed yet: 01-Core/web/Page.md\n"),
+        "{edited}"
+    );
+    assert!(edited.contains("\"name\":\"Git\""), "{edited}");
+    assert!(
+        !edited.contains("written"),
+        "what it is not to send: {edited}"
+    );
+
+    let notes = folder_notes_text(
+        "01-Core/vcs",
+        &json!({
+            "notes": 301, "more": 1,
+            "folder_notes": [{ "path": "01-Core/vcs/Panel.md", "says": "The window." }]
+        }),
+    );
+    assert_eq!(
+        notes,
+        "301 notes in 01-Core/vcs:\n- 01-Core/vcs/Panel.md: The window.\nand 1 more; name a folder inside it to see them\n"
+    );
+}
+
+#[test]
+fn what_became_of_the_features_says_what_to_do_next() {
+    let saved = features_outcome_text(&json!({
+        "outcome": "saved", "features": [["Git", 12], ["Terminal", 3]],
+        "not_placed": ["01-Core/web/Page.md"]
+    }));
+    assert_eq!(
+        saved,
+        "Saved 2 features, each with its notes: Git (12), Terminal (3).\nNot placed yet: 01-Core/web/Page.md.\nCall sync_wiki now: it writes one note for each feature.\n"
+    );
+    let refused = features_outcome_text(&json!({
+        "outcome": "issues", "issues": ["`git_ui` is the name of a package"]
+    }));
+    assert!(refused.contains("call submit_features again"), "{refused}");
+    assert!(refused.ends_with("- `git_ui` is the name of a package\n"));
+    let changed = features_outcome_text(&json!({ "outcome": "changed", "message": "it changed" }));
+    assert_eq!(
+        changed,
+        "Not saved: it changed. Call get_feature_brief again.\n"
+    );
+    let waits = features_outcome_text(&json!({
+        "outcome": "proposed", "message": "it waits", "proposal": "features-agent-1"
+    }));
+    assert_eq!(waits, "Not written: it waits. Proposal features-agent-1.\n");
+}
+
+#[test]
+fn the_overview_names_the_features_in_one_line() {
+    assert_eq!(features_line(&json!({ "features": [] })), "");
+    assert_eq!(
+        features_line(&json!({
+            "features": [{ "name": "Git", "says": "Commits.", "notes": 12 }], "not_placed": 2
+        })),
+        "Features: Git (12 notes). 2 notes are in no feature yet.\n"
+    );
+}

@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use crate::{AppState, embed_job, pending, workspace};
 
 mod analysis;
+mod features;
 mod notes;
 mod query;
 mod repos;
@@ -31,7 +32,7 @@ mod settings;
 #[cfg(test)]
 mod tests;
 
-use self::{analysis::*, notes::*, query::*, repos::*, review::*, settings::*};
+use self::{analysis::*, features::*, notes::*, query::*, repos::*, review::*, settings::*};
 
 struct ApiError(Error);
 
@@ -188,6 +189,11 @@ pub fn routes(state: AppState) -> Router {
         .route("/repos/{id}/notes", get(list_notes))
         .route("/repos/{id}/note", get(read_note).put(write_note))
         .route("/repos/{id}/backstage", put(place_folder))
+        .route(
+            "/repos/{id}/features",
+            get(list_features).put(write_features),
+        )
+        .route("/repos/{id}/features/brief", get(features_brief))
         .route("/repos/{id}/explanations", get(list_explanations))
         .route(
             "/repos/{id}/explanation",

@@ -688,3 +688,57 @@ async fn a_folder_moves_behind_the_scenes_and_the_list_of_notes_says_so() {
     let (code, _) = h.call("PUT", &place, Some(TOKEN), Some(body)).await;
     assert_eq!(code, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn an_agent_writes_the_features_and_the_app_reads_them() {
+    let h = Harness::new();
+    let (id, _) = h.register(h.repo.path()).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+    let features = format!("/v1/repos/{id}/features");
+    let view = h.get(&features).await;
+    assert_eq!(view["listed"], false);
+    assert_eq!(
+        view["packages"][0]["note"], "01-Core/demo/demo.md",
+        "{view}"
+    );
+
+    let brief = h.get(&format!("{features}/brief")).await;
+    assert_eq!(brief["base"], "none");
+    assert_eq!(brief["packages"][0]["folder"], "01-Core/demo", "{brief}");
+    let folder = h
+        .get(&format!("{features}/brief?folder=01-Core/demo"))
+        .await;
+    assert!(
+        folder["folder_notes"]
+            .as_array()
+            .is_some_and(|n| !n.is_empty())
+    );
+
+    let rev = h.get("/v1/status").await["notes_rev"].clone();
+    let list = |name: &str| {
+        json!({
+            "base": "none",
+            "model": "claude-code",
+            "project": { "name": "A Demo", "says": "Shows how it goes." },
+            "features": [{
+                "name": name,
+                "says": "Does one thing.",
+                "members": ["01-Core/demo"],
+            }],
+        })
+    };
+    let refused = h.put(&features, list("demo")).await;
+    assert_eq!(refused["outcome"], "issues", "{refused}");
+    assert_eq!(h.get("/v1/status").await["notes_rev"], rev);
+    let saved = h.put(&features, list("One Thing")).await;
+    assert_eq!(saved["outcome"], "saved", "{saved}");
+    assert_ne!(h.get("/v1/status").await["notes_rev"], rev);
+
+    let view = h.get(&features).await;
+    assert_eq!(view["listed"], true);
+    assert_eq!(view["name"], "A Demo");
+    assert_eq!(view["features"][0]["name"], "One Thing");
+    // The overview of an agent has it before the next sync.
+    let overview = h.get(&format!("/v1/repos/{id}/overview")).await;
+    assert_eq!(overview["features"][0]["name"], "One Thing", "{overview}");
+}

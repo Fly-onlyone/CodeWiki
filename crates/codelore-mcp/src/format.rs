@@ -473,6 +473,180 @@ pub(crate) fn outcome_text(outcome: &Value) -> String {
     }
 }
 
+/// The features of the repository in one line, each with how many notes it
+/// holds, for the overview; empty when it has no list.
+pub(crate) fn features_line(overview: &Value) -> String {
+    let features: Vec<String> = rows(overview, "features")
+        .into_iter()
+        .map(|f| format!("{} ({} notes)", field(f, "name"), f["notes"]))
+        .collect();
+    if features.is_empty() {
+        return String::new();
+    }
+    let missing = match overview["not_placed"].as_u64() {
+        None | Some(0) => String::new(),
+        Some(1) => " 1 note is in no feature yet.".to_string(),
+        Some(n) => format!(" {n} notes are in no feature yet."),
+    };
+    format!("Features: {}.{missing}\n", features.join(", "))
+}
+
+/// `names` as one list, with how many more there are.
+fn listed(names: &[&str], more: u64) -> String {
+    let mut text = names.join(", ");
+    if more > 0 {
+        text.push_str(&format!(" and {more} more"));
+    }
+    text
+}
+
+fn strings<'a>(value: &'a Value, key: &str) -> Vec<&'a str> {
+    rows(value, key)
+        .into_iter()
+        .filter_map(Value::as_str)
+        .collect()
+}
+
+/// The brief for the list of features, for an agent to read.
+pub(crate) fn features_brief_text(brief: &Value) -> String {
+    let mut body = format!(
+        "base: {}  (send this value back in submit_features)\n{} notes about the code to place.\n",
+        field(brief, "base"),
+        brief["notes"]
+    );
+    if brief["edited"] == true {
+        body.push_str(
+            "\nA person wrote the present list or changed it. What you submit does not replace it: it is queued for them to review. Keep what they wrote unless it is wrong.\n",
+        );
+    }
+    body.push_str("\nPackages, each with its folder, its notes and what it is for:\n");
+    for package in rows(brief, "packages") {
+        body.push_str(&format!(
+            "- {} ({}): {}\n",
+            field(package, "folder"),
+            package["notes"],
+            field(package, "says")
+        ));
+        let folders: Vec<String> = rows(package, "folders")
+            .into_iter()
+            .map(|f| format!("{} ({})", f[0].as_str().unwrap_or(""), f[1]))
+            .collect();
+        if !folders.is_empty() {
+            body.push_str(&format!("  folders: {}\n", folders.join(", ")));
+        }
+    }
+    let offers = rows(brief, "offers");
+    if !offers.is_empty() {
+        body.push_str("\nMenu entries, commands and routes found in the code:\n");
+        for offer in offers {
+            body.push_str(&format!(
+                "- {}: {}\n",
+                field(offer, "folder"),
+                listed(
+                    &strings(offer, "names"),
+                    offer["more"].as_u64().unwrap_or(0)
+                )
+            ));
+        }
+    }
+    let flows = strings(brief, "flows");
+    if !flows.is_empty() {
+        body.push_str(&format!("\nHow programs start: {}\n", flows.join(", ")));
+    }
+    if brief["present"].is_object() {
+        let missing = strings(brief, "not_placed");
+        body.push_str(&format!(
+            "\nNot placed yet: {}\n",
+            if missing.is_empty() {
+                "nothing".to_string()
+            } else {
+                missing.join(", ")
+            }
+        ));
+        let list = serde_json::json!({
+            "project": brief["present"]["project"],
+            "features": brief["present"]["features"],
+            "behind": brief["present"]["behind"],
+        });
+        body.push_str(&format!("\nThe present list:\n{list}\n"));
+    } else {
+        body.push_str("\nThere is no list yet.\n");
+    }
+    body.push_str(&format!(
+        "\nIcons: {}\n",
+        strings(brief, "icons").join(", ")
+    ));
+    body.push_str(
+        "\nA list has 5 to 20 features, fewer only in a very small wiki. Name what a user does or sees, in plain words: no name of a package, no word of the code. One sentence each. Every note belongs to one feature, or to `behind` when it is a shared part or a tool. A member is a folder (`01-Core/name`), a note (`01-Core/name/Note.md`) or the start of a path (`01-Core/name/Git*`), and the longest one wins. Call this tool again with `folder` for the notes of a large package, and for the paths of the notes your steps name.\n",
+    );
+    body
+}
+
+/// The notes of one folder, for an agent that divides it between features.
+pub(crate) fn folder_notes_text(folder: &str, brief: &Value) -> String {
+    let mut body = format!("{} notes in {folder}:\n", brief["notes"]);
+    for note in rows(brief, "folder_notes") {
+        body.push_str(&format!(
+            "- {}: {}\n",
+            field(note, "path"),
+            field(note, "says")
+        ));
+    }
+    match brief["more"].as_u64() {
+        None | Some(0) => {}
+        Some(more) => body.push_str(&format!(
+            "and {more} more; name a folder inside it to see them\n"
+        )),
+    }
+    body
+}
+
+/// What became of a list of features, for an agent to act on.
+pub(crate) fn features_outcome_text(outcome: &Value) -> String {
+    match field(outcome, "outcome") {
+        "saved" => {
+            let features: Vec<String> = rows(outcome, "features")
+                .into_iter()
+                .map(|f| format!("{} ({})", f[0].as_str().unwrap_or(""), f[1]))
+                .collect();
+            let missing = strings(outcome, "not_placed");
+            format!(
+                "Saved {} features, each with its notes: {}.\nNot placed yet: {}.\nCall sync_wiki now: it writes one note for each feature.\n",
+                features.len(),
+                features.join(", "),
+                if missing.is_empty() {
+                    "nothing".to_string()
+                } else {
+                    missing.join(", ")
+                }
+            )
+        }
+        "issues" => {
+            let mut body =
+                "Not saved. Fix each of these, then call submit_features again with the same base:\n"
+                    .to_string();
+            for issue in strings(outcome, "issues") {
+                body.push_str(&format!("- {issue}\n"));
+            }
+            body
+        }
+        "proposed" if outcome["approved"] == true => format!(
+            "Saved, applied at once: approve everything is on. Proposal {} is approved. Call sync_wiki now: it writes one note for each feature.\n",
+            field(outcome, "proposal")
+        ),
+        "proposed" => format!(
+            "Not written: {}. Proposal {}.\n",
+            field(outcome, "message"),
+            field(outcome, "proposal")
+        ),
+        "changed" => format!(
+            "Not saved: {}. Call get_feature_brief again.\n",
+            field(outcome, "message")
+        ),
+        other => format!("Unknown answer '{other}': {outcome}\n"),
+    }
+}
+
 /// The text of a note as the backend answered, with a last line that names
 /// what was left out and how to get it.
 pub(crate) fn note_text(content: &Value) -> String {

@@ -2,6 +2,7 @@
 //! block of [`crate::bridge::Bridge`]; `crate::server` adds them together.
 
 mod code;
+mod features;
 mod notes;
 mod projects;
 mod quality;

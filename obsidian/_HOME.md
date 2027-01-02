@@ -10,10 +10,10 @@ Notes about the code, each linked to those it has to do with. **Start with how i
 
 ## 🧭 Start here — Architecture flows
 
-- [[codelore-app Startup Flow]] — call sequence from the `main` entry point of `codelore-app` across 12 parts of the codebase.
+- [[codelore-app Startup Flow]] — what happens when `codelore-app` starts, step by step, through 12 parts of the code.
 - [[Crate Dependency Flow]] — how the 19 packages of the repository depend on each other, from entry points down to shared foundations.
-- [[codelore Startup Flow]] — call sequence from the `main` entry point of `codelore` across 11 parts of the codebase.
-- [[codelore-mcp Startup Flow]] — call sequence from the `main` entry point of `codelore-mcp` across 9 parts of the codebase.
+- [[codelore Startup Flow]] — what happens when `codelore` starts, step by step, through 11 parts of the code.
+- [[codelore-mcp Startup Flow]] — what happens when `codelore-mcp` starts, step by step, through 9 parts of the code.
 
 → [[00-Architecture/_index|All architecture concepts]]
 
@@ -37,8 +37,8 @@ Notes about the code, each linked to those it has to do with. **Start with how i
 - [[01-Core/codelore/_index|codelore/]] — CodeLore command line and backend server.
 - [[01-Core/legacy-names/_index|legacy-names/]] — programs under CodeLore's old CodeWiki names, which start the CodeLore program of the same role.
 - [[01-Core/openui-lang/_index|openui-lang/]] — parser and static evaluator for OpenUI Lang.
-- [[01-Core/codewiki/_index|CodeWiki/]] — Python package `CodeWiki` with 2 modules.
-- [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 40 source files, mapped at file level.
+
+→ [[01-Core/_index|All of the code]], with the tests and the tools
 
 ## 🔌 External Integrations
 

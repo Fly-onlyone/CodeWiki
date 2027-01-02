@@ -69,9 +69,9 @@ tags: [moc, core, cl-wiki]
 ## Folders
 
 - [[01-Core/cl-wiki/briefing/_index|briefing]] — 3 notes
-- [[01-Core/cl-wiki/explanations/_index|explanations]] — 1 notes
+- [[01-Core/cl-wiki/explanations/_index|explanations]] — 1 note
 - [[01-Core/cl-wiki/generate/_index|generate]] — 4 notes
-- [[01-Core/cl-wiki/plan/_index|plan]] — 1 notes
+- [[01-Core/cl-wiki/plan/_index|plan]] — 1 note
 - [[01-Core/cl-wiki/render/_index|render]] — 5 notes
 - [[01-Core/cl-wiki/testmap/_index|testmap]] — 9 notes
 - [[01-Core/cl-wiki/units/_index|units]] — 5 notes

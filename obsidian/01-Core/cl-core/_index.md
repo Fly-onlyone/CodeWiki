@@ -41,7 +41,7 @@ tags: [moc, core, cl-core]
 
 ## Folders
 
-- [[01-Core/cl-core/secret/_index|secret]] — 1 notes
+- [[01-Core/cl-core/secret/_index|secret]] — 1 note
 
 ## See also
 

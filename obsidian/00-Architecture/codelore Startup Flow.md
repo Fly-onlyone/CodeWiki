@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codelore Startup Flow
 
-> Call sequence from the `main` entry point of `codelore` across 11 parts of the codebase.
+> What happens when `codelore` starts, step by step, through 11 parts of the code.
 
 ## Source
 

@@ -668,7 +668,7 @@ fn the_home_note_reaches_every_folder_of_hand_written_notes() {
         "{home}"
     );
     // The folders rules write are linked where they always were, once.
-    assert!(home.contains("**Start with the architecture flows**"));
+    assert!(home.contains("**Start with how it fits together**"));
     assert!(!home.contains("- 01-Core/"), "{home}");
     assert!(run(r).written.is_empty());
 }
@@ -702,7 +702,7 @@ fn a_wiki_synced_in_a_linked_worktree_keeps_the_name_of_its_repository() {
 
     run(&side);
     let home = read(&side.join("obsidian"), "_HOME.md");
-    assert!(home.contains("# acme — Knowledge Vault"), "{home}");
+    assert!(home.contains("# acme Wiki"), "{home}");
     assert!(!home.contains("fix-the-thing"), "{home}");
     // The wiki written in the main checkout is the same, name for name.
     run(&root);
@@ -727,10 +727,7 @@ fn a_repository_without_code_gets_a_home_note_that_names_no_crates() {
     let report = run(&root);
     assert_eq!(report.link_rate, 1.0, "{report:?}");
     let home = read(&vault, "_HOME.md");
-    assert!(
-        home.contains("A graph-linked tour of the repository.\n"),
-        "{home}"
-    );
+    assert!(home.contains("Notes about the repository.\n"), "{home}");
     assert!(
         !home.contains("crates") && !home.contains("packages"),
         "{home}"

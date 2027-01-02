@@ -63,6 +63,8 @@ pub struct RenderCtx<'a> {
     /// note links each one that none of its other sections reaches, so
     /// that a note of its owner is never cut off from the map.
     pub hand_zones: BTreeMap<String, HandZone>,
+    /// Ids of the flows behind the scenes, which the home note leaves out.
+    pub(crate) behind: std::collections::HashSet<String>,
     /// Ids of the notes this run will write or keep.
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
@@ -135,6 +137,7 @@ impl<'a> RenderCtx<'a> {
             repo_name,
             summaries: HashMap::new(),
             hand_zones: BTreeMap::new(),
+            behind: Default::default(),
             planned: plan.notes.iter().map(|n| n.id.clone()).collect(),
             depends_on,
             used_by,

@@ -215,7 +215,7 @@ impl RenderCtx<'_> {
     fn summary_home(&self) -> String {
         let repo = self.repo;
         let listed = repo.facts.files.len();
-        let tail = "This vault maps its architecture, modules and conventions.";
+        let tail = "The notes say what each part is for and how the parts fit together.";
         if repo.units.list.is_empty() {
             if !self.plan.files.is_empty() {
                 return self.plan.files.home_summary(self.repo_name, tail);

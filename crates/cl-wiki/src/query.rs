@@ -244,7 +244,7 @@ fn info(entry: &NoteEntry, vault: &Path) -> NoteInfo {
 
 /// The flow the overview of the architecture lists first: a sync puts the
 /// one that starts the app there (`units::main_program`).
-fn leading_flow(vault: &Path) -> Option<String> {
+pub(crate) fn leading_flow(vault: &Path) -> Option<String> {
     let overview = vault.join(ZONE_ARCHITECTURE).join("_index.md");
     let text = std::fs::read_to_string(overview).ok()?;
     let first = text.lines().find_map(|line| line.strip_prefix("- [["))?;

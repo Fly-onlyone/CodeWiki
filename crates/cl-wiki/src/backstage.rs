@@ -9,6 +9,9 @@
 //! note about tests of a unit says nothing either way and goes where its
 //! folder goes, and so does the flow of a program.
 //!
+//! A tool of the maintainers often lies among the packages of the product. Of
+//! the programs, and of them alone, the name is read too ([`is_tool`]).
+//!
 //! No rule gets every folder right: `eval_cli` looks like a product. A
 //! person moves a folder in the app, and the choice is a line of
 //! `.codelore/backstage.txt`, which is committed with the wiki, so that it
@@ -84,6 +87,47 @@ const ENDINGS: [&str; 13] = [
     "fixtures",
 ];
 
+/// What the name of a program ends with, before a `cli`, when the people who
+/// build the product run it and not those who use it: `theme_importer`,
+/// `eval_cli`.
+const TOOLS: [&str; 14] = [
+    "eval",
+    "evals",
+    "bench",
+    "benchmark",
+    "benchmarks",
+    "importer",
+    "preprocessor",
+    "generator",
+    "codegen",
+    "metrics",
+    "fuzz",
+    "fuzzer",
+    "linter",
+    "xtask",
+];
+
+/// Whether the program `name` is a tool of the maintainers: by the end of its
+/// name, or as the command line of one other package that is no program, as
+/// `extension_cli` beside `extension`. `app` is the program a newcomer means;
+/// what begins as it does (`shop-cli` beside `shop-app`) is the product's.
+fn is_tool(name: &str, app: &str, units: &[&str], programs: &[&str]) -> bool {
+    let words: Vec<&str> = name.split(['_', '-', '.']).collect();
+    let (last, before) = match words.as_slice() {
+        [before @ .., last] => (*last, before),
+        [] => return false,
+    };
+    if last != "cli" {
+        return TOOLS.contains(&last);
+    }
+    if before.last().is_some_and(|word| TOOLS.contains(word)) {
+        return true;
+    }
+    let of = &name[..name.len() - last.len()];
+    let of = of.trim_end_matches(['_', '-', '.']);
+    !of.is_empty() && !app.starts_with(of) && units.contains(&of) && !programs.contains(&of)
+}
+
 /// Whether the file at the repository path `path` is a test, a benchmark, an
 /// example, a fixture or a tool of the maintainers, by its path.
 pub fn is_backstage_path(path: &str) -> bool {
@@ -142,38 +186,88 @@ pub struct Backstage {
     units: Vec<(String, String)>,
 }
 
+/// What the rule reads of a note: of one in a vault, or of one a sync plans.
+pub(crate) struct Seen<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) path: &'a str,
+    pub(crate) kind: NoteKind,
+    /// The files it describes, without the tests that reach them.
+    pub(crate) files: Vec<&'a str>,
+}
+
+/// How the id of the flow of a program starts; the unit's name follows.
+const FLOW: &str = "flow:startup:";
+
 impl Backstage {
     pub fn of(meta: &VaultMeta, vault: &Path) -> Self {
-        // Folder of the vault -> whether all of it that says anything is
-        // behind the scenes.
-        let mut all: BTreeMap<&str, bool> = BTreeMap::new();
-        let mut units = Vec::new();
-        for entry in meta.notes.values() {
-            let folder = folder_of(&entry.path);
-            if !within(folder, ZONE_CORE) || folder == ZONE_CORE {
-                continue;
-            }
+        let app = crate::query::leading_flow(vault);
+        let notes = meta.notes.values().map(|entry| Seen {
+            id: &entry.id,
+            path: &entry.path,
+            kind: entry.kind,
             // Tests that reach the code are among the files of its note.
-            let mut files = entry
+            files: entry
                 .sources
                 .iter()
                 .map(|source| source.path.as_str())
                 .filter(|path| !entry.test_sources.iter().any(|test| test == path))
-                .peekable();
-            if entry.id.starts_with("crate:")
-                && let Some(manifest) = files.peek()
-            {
-                units.push((folder_of(manifest).to_string(), folder.to_string()));
+                .collect(),
+        });
+        Self::seen(notes, app.as_deref(), vault)
+    }
+
+    /// The same of the notes a sync plans, where `app` is the path of the flow
+    /// that starts the app.
+    pub(crate) fn seen<'a>(
+        notes: impl Iterator<Item = Seen<'a>>,
+        app: Option<&str>,
+        vault: &Path,
+    ) -> Self {
+        // Folder of the vault -> whether all of it that says anything is
+        // behind the scenes.
+        let mut all: BTreeMap<&str, bool> = BTreeMap::new();
+        let mut units = Vec::new();
+        // The name of each unit with the folder of its notes, and the names
+        // of those that are programs.
+        let mut named: Vec<(&str, &str)> = Vec::new();
+        let mut programs: Vec<&str> = Vec::new();
+        let mut app_name = None;
+        for note in notes {
+            if let Some(name) = note.id.strip_prefix(FLOW) {
+                programs.push(name);
+                if app == Some(note.path) {
+                    app_name = Some(name);
+                }
             }
-            if matches!(entry.kind, NoteKind::Index | NoteKind::Suite) || files.peek().is_none() {
+            let folder = folder_of(note.path);
+            if !within(folder, ZONE_CORE) || folder == ZONE_CORE {
                 continue;
             }
-            let behind = files.all(is_backstage_path);
+            if let Some(name) = note.id.strip_prefix("crate:")
+                && let Some(manifest) = note.files.first()
+            {
+                units.push((folder_of(manifest).to_string(), folder.to_string()));
+                named.push((name, folder));
+            }
+            if matches!(note.kind, NoteKind::Index | NoteKind::Suite) || note.files.is_empty() {
+                continue;
+            }
+            let behind = note.files.iter().all(|file| is_backstage_path(file));
             // Its folder, and each folder around that one.
             let mut outer = folder;
             while outer != ZONE_CORE && !outer.is_empty() {
                 *all.entry(outer).or_insert(true) &= behind;
                 outer = folder_of(outer);
+            }
+        }
+        // Without an app nothing tells the product's own programs apart.
+        if let Some(app) = app_name {
+            let names: Vec<&str> = named.iter().map(|(name, _)| *name).collect();
+            for (name, folder) in &named {
+                let program = *name != app && programs.contains(name);
+                if program && is_tool(name, app, &names, &programs) {
+                    all.insert(*folder, true);
+                }
             }
         }
         Self {
@@ -202,19 +296,26 @@ impl Backstage {
     }
 
     pub fn holds(&self, entry: &NoteEntry) -> bool {
-        let folder = folder_of(&entry.path);
+        let start = entry.sources.first().map(|source| source.path.as_str());
+        self.hides(&entry.id, &entry.path, entry.kind, start)
+    }
+
+    /// [`Backstage::holds`] for the note `id` at the vault path `path`, whose
+    /// first file is `start`.
+    pub(crate) fn hides(&self, id: &str, path: &str, kind: NoteKind, start: Option<&str>) -> bool {
+        let folder = folder_of(path);
         if within(folder, ZONE_CORE) {
             return folder != ZONE_CORE && self.folder(folder);
         }
-        if entry.kind != NoteKind::Flow || folder != ZONE_ARCHITECTURE {
+        if kind != NoteKind::Flow || folder != ZONE_ARCHITECTURE {
             return false;
         }
         // The flow of a program goes with the program.
-        let Some(start) = entry.sources.first().map(|source| source.path.as_str()) else {
+        let Some(start) = start else {
             return false;
         };
         // The flow of the packages starts at the first manifest.
-        if entry.id == "flow:crates" {
+        if id == "flow:crates" {
             return false;
         }
         self.units
@@ -471,6 +572,93 @@ mod tests {
             .filter(|entry| backstage.holds(entry))
             .map(|entry| entry.path.rsplit('/').next().unwrap().to_string())
             .collect()
+    }
+
+    #[test]
+    fn a_program_of_the_maintainers_is_known_by_its_name() {
+        let units = [
+            "edit_prediction",
+            "extension",
+            "extension_cli",
+            "edit_prediction_cli",
+            "collab",
+            "install_cli",
+            "shop",
+        ];
+        let programs = [
+            "zed",
+            "cli",
+            "collab",
+            "extension_cli",
+            "edit_prediction_cli",
+        ];
+        let tool = |name| is_tool(name, "zed", &units, &programs);
+        for name in [
+            "docs_preprocessor",
+            "theme_importer",
+            "edit_prediction_metrics",
+            "eval_cli",
+            "extension_cli",
+            "edit_prediction_cli",
+            "schema-generator",
+        ] {
+            assert!(tool(name), "{name}");
+        }
+        for name in [
+            "cli",
+            "collab",
+            "remote_server",
+            "feather_tray",
+            "metrics-server",
+            "codelore-mcp",
+            // The command line of a program, and of nothing here.
+            "collab_cli",
+            "billing-cli",
+        ] {
+            assert!(!tool(name), "{name}");
+        }
+        // The app of this product begins as its command line does.
+        assert!(tool("shop-cli"));
+        assert!(!is_tool("shop-cli", "shop-app", &units, &programs));
+    }
+
+    #[test]
+    fn a_tool_goes_with_its_flow_and_a_library_called_like_one_stays() {
+        let dir = vault();
+        let mut meta = VaultMeta::load(dir.path()).unwrap();
+        use NoteKind::{Concept, Flow};
+        for (unit, program) in [("app", true), ("theme_importer", true), ("metrics", false)] {
+            let note = format!("01-Core/{unit}/{unit}.md");
+            let manifest = format!("crates/{unit}/Cargo.toml");
+            let crate_ = entry(&format!("crate:{unit}"), &note, Concept, &[&manifest]);
+            meta.notes.insert(crate_.id.clone(), crate_);
+            if program {
+                let flow = format!("00-Architecture/{unit} Startup Flow.md");
+                let main = format!("crates/{unit}/src/main.rs");
+                let flow = entry(&format!("flow:startup:{unit}"), &flow, Flow, &[&main]);
+                meta.notes.insert(flow.id.clone(), flow);
+            }
+        }
+        meta.save(dir.path()).unwrap();
+        // Nobody knows yet which program is the app: no name is read.
+        assert!(
+            !behind(dir.path())
+                .iter()
+                .any(|n| n.contains("theme_importer"))
+        );
+        std::fs::create_dir_all(dir.path().join(ZONE_ARCHITECTURE)).unwrap();
+        std::fs::write(
+            dir.path().join("00-Architecture/_index.md"),
+            "- [[app Startup Flow]] — starts it\n",
+        )
+        .unwrap();
+        let behind = behind(dir.path());
+        for note in ["theme_importer.md", "theme_importer Startup Flow.md"] {
+            assert!(behind.contains(&note.to_string()), "{note}: {behind:?}");
+        }
+        for note in ["app.md", "app Startup Flow.md", "metrics.md"] {
+            assert!(!behind.contains(&note.to_string()), "{note}");
+        }
     }
 
     #[test]

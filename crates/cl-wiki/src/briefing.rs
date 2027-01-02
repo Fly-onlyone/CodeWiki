@@ -320,6 +320,25 @@ fn can_be_listed(meta: &VaultMeta, vault: &Path) -> bool {
         .is_empty()
 }
 
+/// How many percent more of the notes have to be in no feature before a list
+/// is ordered again that its owner turned down.
+const GROWN: usize = 10;
+
+/// Whether the owner turned down a new list of features and about as many
+/// notes are in none as then. Each session would write the same list again.
+fn turned_down(decided: &[proposal::Proposal], placed: Option<(usize, usize)>) -> bool {
+    let then = decided
+        .iter()
+        .filter(|p| p.note_id == FEATURES_PROPOSAL)
+        .filter(|p| p.status == proposal::ProposalStatus::Rejected)
+        .filter_map(|p| p.not_placed)
+        .max();
+    match (then, placed) {
+        (Some(then), Some((missing, all))) => crate::features::percent(missing, all) < then + GROWN,
+        _ => false,
+    }
+}
+
 /// A briefing, and what it ordered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Briefing {
@@ -450,10 +469,9 @@ fn brief_for(
             }
         }
     }
-    let waiting_proposals: Vec<proposal::Proposal> = proposal::list(&vault)?
+    let (waiting_proposals, decided): (Vec<proposal::Proposal>, Vec<_>) = proposal::list(&vault)?
         .into_iter()
-        .filter(|p| p.status == proposal::ProposalStatus::Pending)
-        .collect();
+        .partition(|p| p.status == proposal::ProposalStatus::Pending);
     let pending = waiting_proposals.len();
     // A reviewer already looked at a held proposal and left it for the user:
     // a review is ordered only for the others.
@@ -493,6 +511,7 @@ fn brief_for(
         && !legacy
         && !list_waits
         && let Ok(placed) = crate::features::unplaced(root)
+        && !turned_down(&decided, placed)
         && (placed.is_some() || can_be_listed(&meta, &vault))
         && let Some(line) = features_line(explain, placed)
     {

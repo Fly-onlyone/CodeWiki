@@ -126,6 +126,11 @@ pub struct Proposal {
     /// decision to a person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
+    /// For a proposal about the list of features: how many percent of the
+    /// notes about the code were in no feature when it was made. A list that
+    /// its owner turned down is not asked for again until that has grown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_placed: Option<usize>,
 }
 
 /// A reviewer's note on a pending proposal: it did not decide it, and says
@@ -269,6 +274,7 @@ fn create_as(
         retire: Vec::new(),
         stayed: Vec::new(),
         decided_by: None,
+        not_placed: None,
         held,
         kind,
         explained: offer.as_ref().map(|o| o.explained.clone()),
@@ -383,6 +389,7 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
         retire: notes,
         stayed: Vec::new(),
         decided_by: None,
+        not_placed: None,
         held: None,
     };
     write_json(vault, &proposal)?;
@@ -529,6 +536,14 @@ fn slug(note_id: &str) -> String {
             }
         })
         .collect()
+}
+
+/// Record on the proposal `id` about the list of features how many percent of
+/// the notes were in none ([`Proposal::not_placed`]).
+pub fn record_not_placed(vault: &Path, id: &str, percent: usize) -> Result<()> {
+    let mut proposal = get(vault, id)?;
+    proposal.not_placed = Some(percent);
+    write_json(vault, &proposal)
 }
 
 /// Ids come from API callers; never let one name a path outside the folder.

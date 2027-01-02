@@ -11,8 +11,8 @@ use cl_vault::{ProposalStatus, VaultMeta, proposal};
 use cl_wiki::features::{self, Outcome, Submission};
 use cl_wiki::{Report, analyze, explanations, generate, service};
 
-const TRADING: &str = "Features/Trading.md";
-const COMMANDS: &str = "Features/Command Line.md";
+const TRADING: &str = "Features/Trading (feature).md";
+const COMMANDS: &str = "Features/Command Line (feature).md";
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
@@ -193,12 +193,14 @@ fn a_list_gives_each_feature_a_note_and_moves_no_other() {
         "## How An Order Gets In\n\n1. You name a price. [[Price]]\n2. The order waits with the others. [[OrderBook]]: The best one comes first.\n",
         "## Its parts\n\n- **Prices**: What an order costs. In [[01-Core/engine/_index|engine]].\n",
         "## Where in the code\n\n- [[01-Core/engine/_index|engine]]\n",
-        "## Close to it\n\n- [[Features/Command Line|Command Line]]\n",
+        "## Close to it\n\n- [[Features/Command Line (feature)|Command Line]]\n",
     ] {
         assert!(note.contains(line), "{line}\n----\n{note}");
     }
     let home = read(root, "_HOME.md");
-    assert!(home.contains("What it does\n\n- [[Features/Trading|Trading]] — takes an order"));
+    assert!(
+        home.contains("What it does\n\n- [[Features/Trading (feature)|Trading]] — takes an order")
+    );
 
     // The next sync has nothing to do.
     let report = sync(root);
@@ -294,6 +296,10 @@ fn a_list_with_faults_is_not_saved_and_each_fault_is_named() {
         ),
         ("`project` is missing", Box::new(|s| s.project = None)),
         (
+            "the project: its name has 90 characters",
+            Box::new(|s| s.project.as_mut().unwrap().name = "Exchanges ".repeat(9) + "!"),
+        ),
+        (
             "`Trading` has no sentence",
             Box::new(|s| s.features[0].says = " ".into()),
         ),
@@ -346,8 +352,140 @@ fn a_list_that_a_person_edited_changes_only_with_their_yes() {
 
     explanations::approve(root, &id).unwrap();
     let view = features::view(root).unwrap();
-    assert!(!view.edited);
     assert_eq!(view.features[1].says, "Places an order without a window.");
+    // The list stays the person's, as a note does: the next one asks again.
+    assert!(view.edited);
+    let mut next = list(root);
+    next.features[1].says = "Orders from a script.".into();
+    let outcome = features::submit(root, &next).unwrap();
+    assert!(matches!(outcome, Outcome::Proposed { .. }), "{outcome:?}");
+}
+
+/// Change the note at `path` as its owner does in Obsidian.
+fn write_in(root: &Path, path: &str) {
+    let text = read(root, path) + "\nMy own line.\n";
+    fs::write(root.join("obsidian").join(path), text).unwrap();
+}
+
+#[test]
+fn a_file_that_a_person_wrote_is_never_written_over() {
+    let dir = repo();
+    let root = dir.path();
+    // Two of the same name: the second is left out of the wiki's records.
+    write(root, "obsidian/06-Mine/Trading (feature).md", "# Plans\n");
+    write(
+        root,
+        &format!("obsidian/{TRADING}"),
+        "# Trading\n\nWhat I know of it.\n",
+    );
+    saved(root);
+    for _ in 0..2 {
+        sync(root);
+        assert!(read(root, TRADING).ends_with("What I know of it.\n"));
+    }
+    assert!(read(root, "06-Mine/Trading (feature).md").contains("Plans"));
+}
+
+#[test]
+fn a_name_means_the_note_about_the_code_before_the_feature() {
+    let dir = repo();
+    let root = dir.path();
+    let named = |root: &Path| {
+        let mut sent = list(root);
+        sent.features[0].name = "Price".into();
+        sent.features[1].close.clear();
+        sent.features[0].steps.as_mut().unwrap().list[0].note = "Price".into();
+        sent
+    };
+    for _ in 0..2 {
+        let outcome = features::submit(root, &named(root)).unwrap();
+        assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+        sync(root);
+        let view = features::view(root).unwrap();
+        let step = view.features[0].steps[0].note.as_deref();
+        assert_eq!(step, Some("01-Core/engine/Price.md"));
+    }
+    let read = |name: &str| cl_wiki::query::read_note(root, name).unwrap().info.path;
+    assert_eq!(read("Price"), "01-Core/engine/Price.md");
+    // A name that no other note has is the feature's.
+    assert_eq!(read("command line"), COMMANDS);
+    // Obsidian goes by the file's name, and no two files share one.
+    let mut files = std::collections::BTreeSet::new();
+    for path in notes(root).into_keys() {
+        let file = path.rsplit('/').next().unwrap().to_lowercase();
+        let map = file == "_index.md" || file == "_home.md";
+        assert!(map || files.insert(file), "{path}");
+    }
+}
+
+#[test]
+fn a_new_name_takes_along_what_a_person_wrote() {
+    let dir = repo();
+    let root = dir.path();
+    saved(root);
+    sync(root);
+    write_in(root, TRADING);
+    let mut sent = list(root);
+    sent.features[0].name = "Markets".into();
+    let outcome = features::submit(root, &sent).unwrap();
+    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+    sync(root);
+    let now = "Features/Markets (feature).md";
+    assert!(read(root, now).contains("My own line."));
+    assert!(!root.join("obsidian").join(TRADING).exists());
+    assert_eq!(
+        features::view(root).unwrap().features[0].note.as_deref(),
+        Some(now)
+    );
+
+    // Only the letters change: the file follows.
+    let mut sent = list(root);
+    sent.features[0].name = "MARKETS".into();
+    features::submit(root, &sent).unwrap();
+    sync(root);
+    let note = features::view(root).unwrap().features[0].note.clone();
+    assert_eq!(note.as_deref(), Some("Features/MARKETS (feature).md"));
+    assert!(read(root, "Features/MARKETS (feature).md").contains("My own line."));
+}
+
+#[test]
+fn an_edited_note_whose_feature_went_stays_and_is_said() {
+    let dir = repo();
+    let root = dir.path();
+    saved(root);
+    sync(root);
+    write_in(root, COMMANDS);
+    // One feature for everything: none of the two is clearly the old one.
+    let mut sent = list(root);
+    sent.features.truncate(1);
+    sent.features[0].close.clear();
+    sent.features[0].members.push("01-Core/cli".into());
+    let outcome = features::submit(root, &sent).unwrap();
+    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+    let report = sync(root);
+    assert!(read(root, COMMANDS).contains("My own line."));
+    let kept: Vec<&str> = report.kept_gone.iter().map(|k| k.path.as_str()).collect();
+    assert_eq!(kept, [COMMANDS]);
+}
+
+#[test]
+fn a_name_that_no_file_can_have_stops_no_sync() {
+    let dir = repo();
+    let root = dir.path();
+    saved(root);
+    let file = features_file(&root.join("obsidian"));
+    let long = "Trading ".repeat(60);
+    let text = fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"name\": \"Trading\"", &format!("\"name\": \"{long}\""))
+        .replace("\"name\": \"Command Line\"", "\"name\": \"Con\"");
+    fs::write(&file, text).unwrap();
+    sync(root);
+    assert!(read(root, "Features/Con (feature).md").contains("# Con\n"));
+    let view = features::view(root).unwrap();
+    let note = view.features[0].note.clone().unwrap();
+    assert!(note.chars().count() < 100, "{note}");
+    assert!(read(root, &note).contains("keeps the best price"));
 }
 
 #[test]
@@ -392,6 +530,9 @@ fn a_list_that_cannot_be_read_stops_no_sync() {
     assert!(report.removed.is_empty(), "{report:?}");
     assert!(report.features_fault.unwrap().contains("features.json"));
     assert!(root.join("obsidian").join(TRADING).exists());
+    let home = read(root, "_HOME.md");
+    assert!(home.contains("What it does\n\n- [[Features/Trading (feature)|Trading]]"));
+    assert!(sync(root).written.is_empty());
     let view = features::view(root).unwrap();
     assert!(!view.listed && view.fault.is_some() && !view.packages.is_empty());
 

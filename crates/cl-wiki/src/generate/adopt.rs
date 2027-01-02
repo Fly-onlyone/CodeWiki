@@ -165,7 +165,9 @@ pub(super) fn planned_path(note: &Planned) -> String {
     let file = format!("{}.md", cl_vault::sanitize_name(&note.title));
     let file = match note.kind {
         // A map that has a name of its own.
-        NoteKind::Index if matches!(note.subject, Subject::Feature(_)) => file,
+        NoteKind::Index if matches!(note.subject, Subject::Feature(_)) => {
+            format!("{}.md", crate::features::file_name(&note.title))
+        }
         NoteKind::Home => "_HOME.md".to_string(),
         NoteKind::Index => "_index.md".to_string(),
         _ => file,

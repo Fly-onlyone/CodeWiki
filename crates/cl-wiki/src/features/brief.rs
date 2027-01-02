@@ -141,7 +141,11 @@ pub fn brief(root: &Path, index: &Index, within: Option<&str>) -> Result<Brief> 
     Ok(Brief {
         base: base(present.as_ref()),
         edited: present.as_ref().is_some_and(Features::edited),
-        present,
+        present: present.map(|mut list| {
+            // CodeLore's own note, which an agent does not send.
+            list.features.iter_mut().for_each(|f| f.was = None);
+            list
+        }),
         notes: placement.of.len() + placement.not_placed.len(),
         not_placed,
         packages,

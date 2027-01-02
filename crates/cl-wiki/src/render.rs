@@ -63,6 +63,9 @@ pub struct RenderCtx<'a> {
     /// note links each one that none of its other sections reaches, so
     /// that a note of its owner is never cut off from the map.
     pub hand_zones: BTreeMap<String, HandZone>,
+    /// The features the home note goes on naming while their list cannot be
+    /// read, as it has them.
+    pub(crate) kept_features: Option<String>,
     /// Ids of the notes this run will write or keep.
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
@@ -135,6 +138,7 @@ impl<'a> RenderCtx<'a> {
             repo_name,
             summaries: HashMap::new(),
             hand_zones: BTreeMap::new(),
+            kept_features: None,
             planned: plan.notes.iter().map(|n| n.id.clone()).collect(),
             depends_on,
             used_by,

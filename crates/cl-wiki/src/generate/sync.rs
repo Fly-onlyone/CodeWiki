@@ -591,7 +591,11 @@ impl Run<'_> {
                         || (waiting.kind == proposal::ProposalKind::Sync
                             && !planned_ids.contains(entry.id.as_str()))
                 }
-                None => left.iter().any(|note| note.path == waiting.note_path),
+                // The note about a feature that got a new name is another one.
+                None => {
+                    crate::features::is_feature(&waiting.note_id)
+                        || left.iter().any(|note| note.path == waiting.note_path)
+                }
             };
             if outdated {
                 proposal::supersede(&self.vault, &waiting.id)?;

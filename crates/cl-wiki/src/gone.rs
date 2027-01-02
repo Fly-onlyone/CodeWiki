@@ -163,7 +163,9 @@ pub(crate) fn of_generated(entry: &NoteEntry, git: &Git) -> Verdict {
         Verdict::Keep(Gone::Uncommitted)
     } else if !git.holds(entry) {
         Verdict::Keep(Gone::Unsaved)
-    } else if entry.explained.is_some() {
+    } else if entry.explained.is_some() || crate::features::is_feature(&entry.id) {
+        // What a person wrote about a feature is about no code that git could
+        // show again: its owner decides, as about an explanation.
         Verdict::Keep(Gone::Pending)
     } else {
         Verdict::Remove

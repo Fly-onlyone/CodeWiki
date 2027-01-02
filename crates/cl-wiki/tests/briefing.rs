@@ -933,7 +933,14 @@ fn a_list_that_leaves_notes_out_orders_an_update_unless_a_new_one_waits() {
     .unwrap();
     let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
     assert_eq!(features_line(&text), None, "{text}");
+    // They turn it down: no session writes the same list again, until clearly
+    // more notes are in none than then.
+    let now = 100 * missing / all;
+    proposal::record_not_placed(&vault, &made.id, now).unwrap();
     proposal::reject(&vault, &made.id).unwrap();
+    let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    assert_eq!(features_line(&text), None, "{text}");
+    proposal::record_not_placed(&vault, &made.id, now - 10).unwrap();
     let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
     assert!(features_line(&text).is_some(), "{text}");
 }

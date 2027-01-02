@@ -11,7 +11,7 @@ use cl_vault::{Explained, VaultMeta, sanitize_name};
 use serde::{Deserialize, Serialize};
 
 use super::brief::base;
-use super::{Placement, folder, names, packages, placeable, stem};
+use super::{Placement, Spot, folder, id_of, names, packages, placeable, stem};
 use crate::explanations::agent_name;
 use crate::git::head_commit;
 use crate::zones::ZONE_CORE;
@@ -443,8 +443,14 @@ fn faults(list: &Features, meta: &VaultMeta, vault: &Path) -> Vec<String> {
                 .to_string(),
         ),
         Some(project) => {
-            if project.name.trim().is_empty() {
+            let name = project.name.trim();
+            if name.is_empty() {
                 review.issues.push("the project has no name".to_string());
+            } else if name.chars().count() > MAX_NAME || name.contains('\n') {
+                review.issues.push(format!(
+                    "the project: its name has {} characters; one line of at most {MAX_NAME}",
+                    name.chars().count()
+                ));
             }
             review.sentence(&project.says, "the project");
         }
@@ -534,9 +540,15 @@ pub fn submit(root: &Path, submission: &Submission) -> Result<Outcome> {
         }
         return Ok(Outcome::Issues { issues });
     }
+    if let Some(present) = &present {
+        name_the_renamed(present, &mut list, &meta, &vault);
+    }
     list.mark_written();
 
     if let Some(present) = present.filter(|present| present.edited() && !same(present, &list)) {
+        // As with a note: once approved the text is there, and the hand on it
+        // stays its owner's.
+        list.written = present.written.clone();
         let path = cl_vault::features::features_file(&vault);
         let name = path
             .strip_prefix(&vault)
@@ -564,6 +576,13 @@ pub fn submit(root: &Path, submission: &Submission) -> Result<Outcome> {
                 pictures: String::new(),
             },
         )?;
+        let placed = Placement::of(&present, &meta, &vault);
+        let missing = placed.not_placed.len();
+        proposal::record_not_placed(
+            &vault,
+            &made.id,
+            percent(missing, placed.of.len() + missing),
+        )?;
         return Ok(Outcome::Proposed {
             proposal: made.id,
             message: "a person wrote the list of features or changed it, so the new one waits for their yes on the Review page of the CodeLore app".to_string(),
@@ -583,9 +602,59 @@ pub fn submit(root: &Path, submission: &Submission) -> Result<Outcome> {
     })
 }
 
-/// Whether the two say the same.
+/// `part` of `all` in percent.
+pub(crate) fn percent(part: usize, all: usize) -> usize {
+    (100 * part).checked_div(all).unwrap_or(0)
+}
+
+/// Say of each feature of `list` whose name is new what it was called in
+/// `before`, where that is clear: the two hold mostly the same notes, and the
+/// old name is gone.
+fn name_the_renamed(before: &Features, list: &mut Features, meta: &VaultMeta, vault: &Path) {
+    let (old, new) = (
+        Placement::of(before, meta, vault),
+        Placement::of(list, meta, vault),
+    );
+    let feature = |placement: &Placement, note: &str| match placement.of.get(note) {
+        Some(Spot::Feature(at, _)) => Some(*at),
+        _ => None,
+    };
+    let mut shared: HashMap<(usize, usize), usize> = HashMap::new();
+    for note in old.of.keys() {
+        if let (Some(from), Some(to)) = (feature(&old, note), feature(&new, note)) {
+            *shared.entry((from, to)).or_default() += 1;
+        }
+    }
+    let new_ids: HashSet<String> = list.features.iter().map(|f| id_of(&f.name)).collect();
+    for (at, feature) in list.features.iter_mut().enumerate() {
+        feature.was = None;
+        let id = id_of(&feature.name);
+        if let Some(same) = before.features.iter().find(|f| id_of(&f.name) == id) {
+            // No sync ran since the last time it was renamed.
+            feature.was = same.was.clone().filter(|_| !meta.notes.contains_key(&id));
+            continue;
+        }
+        let from = before.features.iter().enumerate().find(|(from, f)| {
+            let same = shared.get(&(*from, at)).copied().unwrap_or(0);
+            !new_ids.contains(&id_of(&f.name))
+                && 2 * same > old.count(*from)
+                && 2 * same > new.count(at)
+        });
+        feature.was = from.map(|(_, f)| match &f.was {
+            Some(was) if !meta.notes.contains_key(&id_of(&f.name)) => was.clone(),
+            _ => f.name.clone(),
+        });
+    }
+}
+
+/// Whether the two say the same, whatever a feature was called before.
 fn same(a: &Features, b: &Features) -> bool {
-    a.hash() == b.hash()
+    let plain = |list: &Features| {
+        let mut list = list.clone();
+        list.features.iter_mut().for_each(|f| f.was = None);
+        list.hash()
+    };
+    plain(a) == plain(b)
 }
 
 fn count(features: usize) -> String {

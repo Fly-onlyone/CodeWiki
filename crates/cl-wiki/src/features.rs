@@ -23,8 +23,11 @@ mod offers;
 mod submit;
 
 pub use brief::{Brief, BriefNote, BriefPackage, brief};
-pub(crate) use note::{clean, for_run, is_feature, planned, render, report};
+pub(crate) use note::{
+    HOME_HEADING, carry, clean, for_run, home_section, is_feature, planned, render, report,
+};
 pub use offers::Offer;
+pub(crate) use submit::percent;
 pub use submit::{ICONS, Outcome, Submission, submit};
 
 /// The name of what is no feature, as the app shows it.
@@ -147,9 +150,34 @@ impl Placement {
     }
 }
 
+/// What the file of a note about a feature ends with. Obsidian opens the
+/// shortest path for a link that is a bare name, so a feature whose file had
+/// the name of a note about the code would take that note's links.
+const SUFFIX: &str = " (feature)";
+/// The longest name of a feature in a file name, in characters: Windows
+/// refuses a long path, and a list edited by hand may hold anything.
+const MAX_FILE_NAME: usize = 60;
+
+/// The name of the feature `name` as its note and its file have it.
+pub(crate) fn title(name: &str) -> String {
+    let title = sanitize_name(&note::clean(name));
+    let cut: String = title.chars().take(MAX_FILE_NAME).collect();
+    cut.trim().to_string()
+}
+
+/// The file of the note with the title `title`, without `.md`.
+pub(crate) fn file_name(title: &str) -> String {
+    format!("{title}{SUFFIX}")
+}
+
 /// The vault path of the note about the feature `name`.
 pub fn note_path(name: &str) -> String {
-    format!("{FEATURES_FOLDER}/{}.md", sanitize_name(name))
+    format!("{FEATURES_FOLDER}/{}.md", file_name(&title(name)))
+}
+
+/// The id of that note.
+pub(crate) fn id_of(name: &str) -> String {
+    format!("{}{}", note::ID, title(name).to_lowercase())
 }
 
 /// A part of a feature, with its notes.
@@ -366,7 +394,10 @@ pub fn view(root: &Path) -> Result<View> {
                 name: feature.name.clone(),
                 icon: feature.icon.clone(),
                 says: feature.says.clone(),
-                note: Some(note_path(&feature.name)).filter(|path| known(path)),
+                note: meta
+                    .notes
+                    .get(&id_of(&feature.name))
+                    .map(|e| e.path.clone()),
                 notes: placement.at(Spot::Feature(at, None)),
                 parts: parts(&feature.parts, &|part| Spot::Feature(at, Some(part))),
                 steps_title: steps.map(|s| s.title.clone()).unwrap_or_default(),

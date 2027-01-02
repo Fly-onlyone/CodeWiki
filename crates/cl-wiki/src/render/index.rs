@@ -247,10 +247,10 @@ impl RenderCtx<'_> {
             })
             .collect();
         if !features.is_empty() {
-            out.push_str(&format!(
-                "\n## ✨ What it does\n\n{}\n",
-                features.join("\n")
-            ));
+            let heading = crate::features::HOME_HEADING;
+            out.push_str(&format!("\n{heading}\n\n{}\n", features.join("\n")));
+        } else if let Some(kept) = &self.kept_features {
+            out.push_str(&format!("\n{kept}\n"));
         }
 
         let flows = in_zone(ZONE_ARCHITECTURE);

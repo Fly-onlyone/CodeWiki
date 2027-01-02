@@ -253,7 +253,7 @@ impl Report {
         for (why, text) in [
             (
                 Gone::Pending,
-                "were explained by an agent and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app",
+                "hold written work and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app",
             ),
             (
                 Gone::Uncommitted,
@@ -423,14 +423,17 @@ pub fn generate_with(
         retire: Vec::new(),
         keep_features: false,
     };
-    let renames = run.carry(&mut meta, &notes, &types)?;
+    let mut renames = run.carry(&mut meta, &notes, &types)?;
     let (features, features_moved, fault) = features::for_run(&run.vault, &renames, &meta);
     if let Some(list) = &features {
         notes.extend(features::planned(list));
+        renames.extend(features::carry(&run.vault, list, &notes, &mut meta));
     }
+    let mut kept_features = None;
     if let Some(fault) = fault {
         log::warn!("the features stay as they were: {fault}");
         run.keep_features = true;
+        kept_features = features::home_section(&run.vault);
         run.report.features_fault = Some(fault.to_string());
     }
     run.describe_packages(&mut repo, &notes, packages)?;
@@ -448,6 +451,7 @@ pub fn generate_with(
     };
     let mut ctx = RenderCtx::new(&repo, &plan, &registry, &repo_name);
     ctx.hand_zones = hand_zones;
+    ctx.kept_features = kept_features;
     let settling = lap();
     let drafts = run.render_drafts(&ctx, &paths, &registry)?;
     let rendering = lap();

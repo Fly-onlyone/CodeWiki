@@ -90,6 +90,10 @@ pub struct Feature {
     /// Names of the features to look at next.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub close: Vec<String>,
+    /// What the feature was called before an agent gave it this name. What a
+    /// person wrote in its note goes with it at the next sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,16 +194,23 @@ impl Features {
         self.written = Some(self.hash());
     }
 
-    /// Every rule that names notes, of the features, their parts and of what
-    /// is behind the scenes.
-    pub fn members_mut(&mut self) -> impl Iterator<Item = &mut String> {
+    /// The rules that name notes, in a list for each feature, each part and
+    /// each part behind the scenes.
+    pub fn members_mut(&mut self) -> impl Iterator<Item = &mut Vec<String>> {
         let features = self.features.iter_mut().flat_map(|feature| {
-            feature
-                .members
-                .iter_mut()
-                .chain(feature.parts.iter_mut().flat_map(|p| p.members.iter_mut()))
+            std::iter::once(&mut feature.members)
+                .chain(feature.parts.iter_mut().map(|part| &mut part.members))
         });
-        features.chain(self.behind.iter_mut().flat_map(|p| p.members.iter_mut()))
+        features.chain(self.behind.iter_mut().map(|part| &mut part.members))
+    }
+
+    /// Those rules, to read.
+    pub fn members(&self) -> impl Iterator<Item = &String> {
+        let features = self.features.iter().flat_map(|feature| {
+            let parts = feature.parts.iter().flat_map(|part| &part.members);
+            feature.members.iter().chain(parts)
+        });
+        features.chain(self.behind.iter().flat_map(|part| &part.members))
     }
 }
 

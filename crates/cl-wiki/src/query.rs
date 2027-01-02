@@ -306,7 +306,9 @@ fn check_vault_path(path: &str) -> Result<()> {
 }
 
 /// The note with the vault path or the name `path_or_name`. A vault path may
-/// leave out `.md`, as a link does (`[[01-Core/engine/_index|engine/]]`).
+/// leave out `.md`, as a link does (`[[01-Core/engine/_index|engine/]]`). A
+/// name is a feature's only when no other note has it: the links of the wiki
+/// name notes about the code.
 pub(crate) fn find_entry<'a>(meta: &'a VaultMeta, path_or_name: &str) -> Result<&'a NoteEntry> {
     let entry = meta
         .by_path(path_or_name)
@@ -316,6 +318,7 @@ pub(crate) fn find_entry<'a>(meta: &'a VaultMeta, path_or_name: &str) -> Result<
             meta.notes
                 .values()
                 .find(|e| title_of(e).to_lowercase() == wanted)
+                .or_else(|| meta.notes.get(&crate::features::id_of(&wanted)))
         })
         .ok_or_else(|| Error::not_found(format!("note '{path_or_name}'")))?;
     check_vault_path(&entry.path)?;

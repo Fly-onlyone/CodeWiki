@@ -177,6 +177,20 @@ impl Run<'_> {
     ) -> Result<()> {
         let input = self.input_of(pass, note)?;
         let Some(entry) = meta.notes.get_mut(&note.id) else {
+            // A file nobody recorded, as one that was left out because another
+            // note has its name, is not CodeLore's to write over. It becomes
+            // the note as it is, and its owner's.
+            if let Some(text) = &input.disk
+                && body_hash(text) != body_hash(input.draft)
+            {
+                let mut entry = input.fresh_entry(input.draft);
+                entry.origin = Origin::Adopted;
+                entry.body_hash = body_hash(text);
+                self.report.skipped.retain(|path| path != input.path);
+                self.report.adopted.push(input.path.clone());
+                meta.notes.insert(note.id.clone(), entry);
+                return Ok(());
+            }
             write_note(&input.full, input.draft)?;
             self.report.written.push(input.path.clone());
             self.report.unexplained += usize::from(note.kind.explainable());

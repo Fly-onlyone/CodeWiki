@@ -30,6 +30,7 @@ Then the `Run` methods: `carry` calls the three move steps of [[Moves Module]] a
 - `pub(super) fn pinned_ids(meta: &VaultMeta, types: &TypesIn) -> HashSet<String>` — A note an agent explained keeps its place while its subject exists. A type that is in its file under another qualified name (its library's root file is another one now) still exists: its new id is pinned as well.
 - `pub(super) fn freeze_names(meta: &mut VaultMeta, notes: &[Planned])` — freeze names. Existing notes keep their paths; a planned note that collides with an adopted note by path or name takes over its entry. By name it does so only where the adopted note's folder has a map: what a planned note says links the map of its folder, and a link that leads nowhere fails the whole run. Elsewhere both stay, and the registry gives the planned note a name that is free.
 - `pub(super) fn hand_zones(meta: &VaultMeta, notes: &[Planned]) -> BTreeMap<String, HandZone>` — the folders of the notes written by hand, for the home note. A note that waits to be retired is on its way out and is not counted.
+- `behind` — the ids of the planned flows that are behind the scenes, by the rule and by what a person chose.
 - `reserve_paths` — the registry of every note of the vault with the names the planned notes reserve, and the vault path of each planned note by id. The titles follow the reserved file names so `# Title` matches the link.
 - `pub(super) fn planned_ids(plan: &Plan) -> HashSet<&str>` — the ids of the planned notes.
 - `pub(super) fn drop_unexplained_pictures(vault: &Path, meta: &mut VaultMeta) -> Result<()>` — A picture explains what a note says, and rules cannot tell what a thing is for: they draw none. Only an agent that explained a note gives it pictures, in `<Note>.openui` beside it. A picture file of a note no agent explained is one that rules drew before; it goes.
@@ -41,9 +42,9 @@ Then the `Run` methods: `carry` calls the three move steps of [[Moves Module]] a
 - [[Proposal Module]] — uses `Retired`, `create_retire`, `list`, `supersede`
 - [[Moves Module]] — uses `carry_moves`, `follow_units`, `movable`, `requalify_names`
 - [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `registry`, `save`
+- [[Backstage Module]] — uses `Seen`, `hides`, `seen`
 - [[Registry]] — uses `Registry`, `new`, `reserve`
 - [[Lint Module]] — uses `link_resolution_rate`, `lint`
-- [[Adopt Module]] — uses `planned_path`, `read_optional`
 
 ## Used by
 

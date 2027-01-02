@@ -96,7 +96,7 @@ Defined at the crate root:
 
 ## Tested by
 
-134 tests inline in the crate's source files, and 120 in test files beside them.
+136 tests inline in the crate's source files, and 120 in test files beside them.
 
 - [[Tests of cl-wiki]]
 - [[Tests of cl-wiki (explanations.rs)]]

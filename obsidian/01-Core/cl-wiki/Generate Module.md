@@ -56,7 +56,7 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 
 ## Depends on
 
-- [[Sync Module]] — uses `Run`, `apply_renames`, `carry`, `choose_leaving`
+- [[Sync Module]] — uses `Run`, `apply_renames`, `behind`, `carry`
 - [[Explanation Module]] — uses `Woven`, `extract`, `rename_links`, `unlink_dead`
 - [[cl-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
 - [[Note Module]] — uses `TESTS_SECTION`, `split`

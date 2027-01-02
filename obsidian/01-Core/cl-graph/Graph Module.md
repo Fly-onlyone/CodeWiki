@@ -26,9 +26,10 @@ A graph is built with `from_weighted` or `from_edges`. The second one keeps only
 
 1 test inline in `crates/cl-graph/src/graph.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`, `crates/cl-wiki/tests/refactor.rs`
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
 - [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/submit.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/links.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- and 1 more
 
 ```sh
 cargo test -p cl-graph --lib graph::
@@ -38,7 +39,6 @@ cargo test -p cl-wiki --test decisions
 cargo test -p cl-wiki --test explanations
 cargo test -p cl-wiki --test health
 cargo test -p cl-wiki --test pipeline
-cargo test -p cl-wiki --test refactor
 ```
 
 ## What the tests protect

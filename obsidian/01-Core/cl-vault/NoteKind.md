@@ -44,8 +44,8 @@ Members:
 - [[Query Module]] — from `NoteInfo`, `agent_view`, `info`
 - [[cl-wiki]] — from `sync_note`, `update_behind`
 - [[Explanation Module]] — from `extract`, `weave`
+- [[Backstage Module]] — from `Seen`, `hides`
 - [[Adopt Module]] — from `adopt_existing`, `adopted_kind`
-- [[Generate Module]] — from `weave_kept`
 
 ## Tested by
 

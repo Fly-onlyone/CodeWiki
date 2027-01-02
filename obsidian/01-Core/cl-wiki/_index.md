@@ -57,7 +57,7 @@ tags: [moc, core, cl-wiki]
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
 - [[Tests of cl-wiki]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 18 files, 83 tests.
-- [[Tests of cl-wiki (explanations.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/explanations.rs` and the files it holds as modules: 6 files, 40 tests.
+- [[Tests of cl-wiki (explanations.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/explanations.rs` and the files it holds as modules: 6 files, 42 tests.
 - [[Tests of cl-wiki (pipeline.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/pipeline.rs` and the files it holds as modules: 12 files, 156 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.

@@ -18,8 +18,10 @@ The sentence is derived: it is put in again whenever rules or an agent write the
 
 ## How it works
 
-1. `Run::apply_action` and `Run::propose_change` in [[cl-wiki]], and 2 more, call `lead`. `lead` calls `place`, then `explanation`, then `says_only_the_kind`. `explanation` calls `split` in [[Note Module]], then `opening`. `says_only_the_kind` calls `shape`.
+1. `Run::propose_change` in [[cl-wiki]] and `submit` in [[Submit Module]], and 1 more, call `lead`. `lead` calls `place`, then `explanation`, then `says_only_the_kind`. `explanation` calls `split` in [[Note Module]], then `opening`. `says_only_the_kind` calls `shape`.
 2. `Run::propose_change` in [[cl-wiki]] and `submit` in [[Submit Module]] call `taken`. `taken` calls `place`, then `explanation`.
+3. `Run::apply_action` in [[cl-wiki]] calls `settle`. `settle` calls `place`, then `lead`.
+4. `Run::propose_change` in [[cl-wiki]] calls `keep`. `keep` calls `place`, then `says_only_the_kind`.
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -34,6 +36,8 @@ Calls are listed in the order of the source; a condition or a loop around a call
 - `fn explanation(text: &str, written: &[String]) -> Option<String>` — the explanation of what the note is for, when an agent wrote it: `written` are the sections that are an agent's.
 - `pub(crate) fn taken(text: &str, written: &[String]) -> bool` — whether the sentence under the title of `text` was taken from its explanation.
 - `pub(crate) fn lead(text: &str, written: &[String], always: bool) -> String` — the note `text` with the first sentence of its explanation under its title, where a rule could say only the kind of the thing there, or where `always` says so: the sentence there came from the explanation before. Nothing else changes, not even a line's end.
+- `pub(crate) fn settle(text: &str, draft: &str, written: &[String]) -> String` — the note `text`, which nobody edited, with the sentence it should have: the one of `draft`, what rules write now, or its explanation's where that says only the kind. An explanation that no longer opens with a sentence, or whose link was renamed, leaves none of the old one.
+- `pub(crate) fn keep(proposed: &str, current: &str) -> String` — what is proposed to the owner of the note `current`, whose sentence is theirs: it stays where rules could say only the kind of the thing.
 
 And 1 more private item with no comment.
 

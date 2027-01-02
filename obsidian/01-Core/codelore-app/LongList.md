@@ -39,8 +39,11 @@ And 1 more private item with no comment.
 
 3 tests inline in `crates/codelore-app/src/long_list.rs`.
 
+- `crates/codelore-app/src/app/tests.rs`
+
 ```sh
 cargo test -p codelore-app long_list::
+cargo test -p codelore-app app::tests::
 ```
 
 ## See also

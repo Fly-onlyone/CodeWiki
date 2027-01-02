@@ -20,7 +20,7 @@ No rule gets every folder right: `eval_cli` looks like a product. A person moves
 
 ## How it works
 
-1. `main_program` in [[Units Module]] calls `is_backstage_path`. `is_backstage_path` calls `is_test_file` in [[Detect Module]].
+1. `main_program` in [[Units Module]] calls `is_backstage_path`. `is_backstage_path` calls `is_test_file` in [[Detect Module]], then `without_package`.
 2. `list_notes` in [[Query Module]] calls `Backstage::of`. `Backstage::of` calls `folder_of`, then `within`, then `chosen`. `chosen` calls `file`.
 3. `place_folder` in [[Notes Module (api)]] calls `place`. `place` calls `VaultMeta::load` in [[VaultMeta]], then `within`, then `folder_of`, then `Error::not_found` in [[Error]], then `Backstage::of`, then `file`, and 1 more. `file` calls `VaultMeta::dir` in [[VaultMeta]].
 
@@ -34,6 +34,7 @@ Calls are listed in the order of the source; a condition or a loop around a call
 - `const AT_THE_TOP: [&str; 12]` — folders that hold tools of the maintainers at the top of a repository. Deeper down the same name is a part of the product: an agent's `tools`.
 - `const ENDINGS: [&str; 13]` — how the name of a package ends, after `_`, `-` or `.`, when all of it is such code: `editor_benchmarks`, `Core.Tests`, `grid-example`.
 - `pub fn is_backstage_path(path: &str) -> bool` — whether the file at the repository path `path` is a test, a benchmark, an example, a fixture or a tool of the maintainers, by its path.
+- `fn without_package<'a, 'f>(folders: &'f [&'a str]) -> &'f [&'a str]` — `folders` up to the package that Java and Kotlin spell out in folders: a project starts as `com.example`, and its code is no example.
 - `fn folder_of(path: &str) -> &str` — the folder a vault path is in.
 - `fn within(folder: &str, outer: &str) -> bool` — whether `folder` is `outer` or lies in it.
 - `pub struct Backstage` — which notes of a vault are behind the scenes.

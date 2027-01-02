@@ -19,7 +19,7 @@ cargo test --workspace
 
 ```text
 Files with tests: 251
-Tests: 2088
+Tests: 2090
 Source files no test reaches: 22
 .github/scripts/upstream_check.py
 crates/cl-parse/src/c/references.rs
@@ -62,7 +62,7 @@ and 2 more
 - [[Tests of cl-server]] — 7 tests
 - [[Tests of cl-server (api.rs)]] — 60 tests
 - [[Tests of cl-wiki]] — 83 tests
-- [[Tests of cl-wiki (explanations.rs)]] — 40 tests
+- [[Tests of cl-wiki (explanations.rs)]] — 42 tests
 - [[Tests of cl-wiki (pipeline.rs)]] — 156 tests
 - [[Tests of codelore]] — 43 tests
 - [[Tests of codelore (hook.rs)]] — 66 tests

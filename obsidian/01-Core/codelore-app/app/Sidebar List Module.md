@@ -31,6 +31,7 @@ Only the rows in view are drawn (`long_list`). A folder's row and the rows under
 - `fn heading(zone: &Zone) -> f32` — how high the heading over `zone` is.
 - `struct Frame<'a>` — what the rows of one frame are drawn from.
 - `fn elements(rows: LongList<AnyElement>) -> Div` — the rows as elements, each gap as an empty box.
+- `pub(crate) struct FocusedRow` — the row of the list that the keyboard is on.
 - `whole_name` — `row` with a tooltip that shows its `label` whole when the row cuts it off; `trailing` is the room taken at the row's far end.
 - `fn text_width(text: &str, size: f32, window: &mut Window, cx: &App) -> f32` — how wide the app's font sets `text` at `size`, in the weight of a selected row, the widest it can be.
 
@@ -44,7 +45,7 @@ And 4 more private items with no comment.
 
 ## Used by
 
-- [[codelore-app]] — from `content_rows`, `folder_row`, `measure`, `note_row`
+- [[codelore-app]] — from `AppView`, `content_rows`, `folder_row`, `follow_focus`
 
 ## Tested by
 

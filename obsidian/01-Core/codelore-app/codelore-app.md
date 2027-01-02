@@ -120,8 +120,8 @@ And 37 more items.
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Win32 Module]] — uses `Area`, `Hwnd`, `hide`, `hwnd`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
+- [[Sidebar List Module]] — uses `BACKSTAGE_GAP`, `COUNT_GAP`, `FOOT`, `FocusedRow`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
-- [[Live Module]] — uses `HitTarget`, `agent_view_line`, `explanation_lines`, `file_page`
 
 ## Used by
 

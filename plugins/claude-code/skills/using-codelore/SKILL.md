@@ -15,14 +15,15 @@ Every tool except `list_repos`, `get_workspace` and `close_project` takes an opt
 
 | Moment | Call |
 |---|---|
-| Start of work in a repository you do not know | `get_overview`: the home note, the architecture map and whether the index is current. `get_architecture` gives the flow notes in full. |
+| Start of work in a repository you do not know | `get_overview`: the home note, what the software does by feature, the architecture map and whether the index is current. `get_architecture` gives the flow notes in full. |
 | Looking for something | `search_codebase` for notes, symbols and files; `get_answer` for the notes that best answer a question in words; `read_note` for one note. It leaves out `How it works`, the walk-through of calls, which you read in the code; pass `full: true` when you want it too. |
-| Before you edit a file or symbol | `get_context` on it. For a symbol, `get_symbol` gives its definition, members, dependencies and users. |
+| Before you edit a file or symbol | `get_context` on it: its notes, and the feature it belongs to. For a symbol, `get_symbol` gives its definition, members, dependencies and users. |
 | The code looks deliberate and you want to change it | `get_why`: decision records that cite it, recorded rationale and recent commits. `list_decisions` lists the records. |
 | Before you change a file others depend on | `get_risk` for one file, `get_blast_radius` for what a change in behaviour reaches, `get_dependency_path` for how two symbols connect. |
 | After a change, before you finish | `get_change_risk` on the uncommitted changes, then `get_impacted_tests` for the tests to run. |
 | Structure | `get_architecture`, `get_dependency_path`, `get_contracts` (the HTTP endpoints a repository provides and calls), `get_workspace`. |
 | Code health questions | `get_hotspots`, `get_health`, `get_dead_code`, `get_coverage`, `get_security_findings`, `get_refactoring_plan`. |
+| Asked what the software does, as a list of features | `get_feature_brief` gives what is needed to write or update the list, `submit_features` sends it. Use them through the `write-features` skill. |
 | Several repositories | `list_repos`, `get_workspace`. `open_project` adds a folder to CodeLore's project list, `close_project` removes one; neither touches the folder. |
 
 ## Writing and refreshing the wiki
@@ -31,6 +32,7 @@ Every tool except `list_repos`, `get_workspace` and `close_project` takes an opt
 - **Wiki behind the code.** The briefing says "The wiki is stale", or `get_overview` reports it. Call `sync_wiki` after substantial code changes, and before you rely on notes about code that just changed.
 - `sync_wiki` never overwrites a note a person edited. It turns the change it wanted to make into a proposal that waits for review in the CodeLore app, or through `codelore proposals`, `codelore approve <id>` and `codelore reject <id>`. Do not approve proposals yourself unless the user asks; the exception is auto review, when the session briefing has the `codelore:proposal-reviewer` agent do it.
 - To write the explanations of the notes that wait, use the `write-notes` skill (`/codelore:write-notes`).
+- To write or update the list of what the software does, by feature, use the `write-features` skill (`/codelore:write-features`). `get_overview` says which features there are and how many notes are in none.
 
 ## Rules
 

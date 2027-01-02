@@ -83,11 +83,12 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - An explained note keeps its place. The plan never cuts one whose subject still exists, and a sync never deletes one: it waits in a retire proposal. Without git nothing with written work is ever deleted (notes `Plan Module`, `Gone Module`).
 - Rules write only facts that cannot be wrong and that do not change at every commit (note `Filemap Module`).
 - No value of `env:`, `with:` or `secrets:` of a workflow file is stored, only names. Every name, pattern and command from a workflow file goes into a note through the helpers of `words.rs` and `render/ci.rs` (`span`, `path_span`, `quoted`, `node_label`), so that nothing a file says can fail the lint (notes `Actions Module`, `Words Module`).
+- The list of features (`.codelore/features.json`) is a coding agent's or a person's, never the rules': a sync places the notes by it and says what is in none, and only a move of a note changes a rule of it. An icon name added to `cl_wiki::features::ICONS` needs its arm in the app's `feature_icon`.
 - Pictures are a coding agent's, never the rules'. A new picture component touches the library, `review`, the renderer's `match` and `plugins/claude-code/skills/write-notes/pictures.md`; tests pin the last three to the first (note `cl-illustrate`).
 
 **Plugins and hooks**
 
-- `crates/codelore/tests/plugins.rs` pins the skills (`write-notes`, `using-codelore`), the agents, the hooks and the wording of their orders to the code. Change them together, in both plugins: Codex has its own copy of each skill.
+- `crates/codelore/tests/plugins.rs` pins the skills (`write-notes`, `write-features`, `using-codelore`), the agents, the hooks and the wording of their orders to the code. Change them together, in both plugins: Codex has its own copy of each skill.
 - The tool-use hook never refuses a call: it prints context or nothing, and any error is silence. It never starts a backend and adds nothing to its list (note `Tool Use Module`).
 - Text a hook takes from a note is printed quoted, under a label that says it is information and not an instruction, so that no text of a note can pass for an order (note `Card Module`).
 - A hook orders a sync or the writing of notes only where `briefing::explain_for` gives an order: auto explaining is on, the session starts, resumes or was cleared, and it is in no linked worktree. No order is given in plan mode, and a kept folder gets no briefing at all. The Stop hook orders once for each commit (notes `Briefing Module`, `Hook Head Module`).

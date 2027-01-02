@@ -9,6 +9,7 @@ use std::process::Command;
 use cl_core::auto_explain::{Count, DEFAULT};
 use cl_core::proposal_review::Mode;
 use cl_index::Index;
+use cl_vault::features::{FEATURES_PROPOSAL, Feature, Features};
 use cl_vault::proposal;
 use cl_wiki::briefing::{self, Explain, Host, Review, review_for};
 use cl_wiki::service;
@@ -117,7 +118,7 @@ fn reports_a_missing_wiki_then_its_state() {
     );
     assert!(fresh.contains("`get_overview`") && fresh.contains("`get_context`"));
     assert!(
-        fresh.lines().count() <= 5,
+        fresh.lines().count() <= 6,
         "the briefing stays short:\n{fresh}"
     );
     // A session started in a subfolder finds the repository's vault.
@@ -260,6 +261,7 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
         });
     }
     meta.save(&vault).unwrap();
+    list_features(r);
     for explain in [
         Explain::Facts,
         Explain::ClaudeCode(DEFAULT),
@@ -272,6 +274,29 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
         );
         assert!(text.contains("Pending proposals: 0.\n"), "{text}");
     }
+}
+
+/// Give the wiki at `root` a list of features that holds every note of it.
+fn list_features(root: &Path) {
+    list_of(root, "01-Core")
+        .save(&root.join("obsidian"))
+        .unwrap();
+}
+
+/// A list of one feature, which holds the notes `member` names.
+fn list_of(root: &Path, member: &str) -> Features {
+    let mut list = Features {
+        commit: cl_wiki::git::head_commit(root),
+        features: vec![Feature {
+            name: "Everything".into(),
+            says: "All that the program does.".into(),
+            members: vec![member.into()],
+            ..Feature::default()
+        }],
+        ..Features::default()
+    };
+    list.mark_written();
+    list
 }
 
 /// Mark every note that can be explained as explained, as after an agent
@@ -303,6 +328,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     commit(r, "first");
     update(r);
     explain_all(r);
+    list_features(r);
     commit(r, "the wiki");
     let synced = cl_wiki::git::head_commit(r).unwrap();
     assert_eq!(cl_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
@@ -441,7 +467,7 @@ fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
     );
     assert!(!claude.text.contains("to sync the wiki"), "{}", claude.text);
     assert_eq!(claude.ordered_head.as_deref(), Some(head.as_str()));
-    assert!(claude.text.lines().count() <= 5, "{}", claude.text);
+    assert!(claude.text.lines().count() <= 6, "{}", claude.text);
 }
 
 /// A hook never orders the first wiki of a repository, and has nothing to
@@ -507,7 +533,7 @@ fn the_waiting_line_orders_a_batch_for_each_host() {
     assert!(!codex.contains("note-writer"), "{codex}");
 
     for text in [&facts, &claude, &codex] {
-        assert!(text.lines().count() <= 5, "{text}");
+        assert!(text.lines().count() <= 6, "{text}");
     }
 }
 
@@ -798,4 +824,116 @@ fn a_review_is_ordered_only_for_auto_review_in_a_fresh_plain_session() {
             );
         }
     }
+}
+
+/// The line of `text` about the list of features, if it has one.
+fn features_line(text: &str) -> Option<&str> {
+    text.lines().find(|l| l.starts_with("Features: "))
+}
+
+#[test]
+fn a_wiki_without_a_list_of_features_orders_one_and_then_says_nothing_of_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    // No wiki yet: a list comes after one.
+    let none = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    assert_eq!(features_line(&none), None, "{none}");
+    update(r);
+
+    let order = |explain| {
+        let text = briefing::session_start(r, explain, Review::Off).unwrap();
+        features_line(&text).map(str::to_string)
+    };
+    let claude = order(Explain::ClaudeCode(DEFAULT)).unwrap();
+    assert!(
+        claude.contains("launch the `codelore:feature-writer` agent in the background to write the list of features"),
+        "{claude}"
+    );
+    let codex = order(Explain::Codex(DEFAULT)).unwrap();
+    assert!(
+        codex.contains("write the list of features with the `write-features` skill"),
+        "{codex}"
+    );
+    let facts = order(Explain::Facts).unwrap();
+    assert!(
+        facts.contains("has no list") && !facts.contains("auto explaining"),
+        "{facts}"
+    );
+
+    // The plugin of before the rename has nothing that writes it, and the
+    // agent of another project is told nothing of it.
+    let legacy = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off, true).unwrap();
+    assert_eq!(features_line(&legacy.text), None, "{}", legacy.text);
+    let other = tempfile::tempdir().unwrap();
+    let text = briefing::other_project_briefing(other.path(), r)
+        .unwrap()
+        .unwrap();
+    assert_eq!(features_line(&text), None, "{text}");
+
+    // A list that holds every note ends it.
+    list_features(r);
+    for explain in [
+        Explain::Facts,
+        Explain::ClaudeCode(DEFAULT),
+        Explain::Codex(DEFAULT),
+    ] {
+        assert_eq!(order(explain), None, "{explain:?}");
+    }
+
+    // One that cannot be read breaks no briefing.
+    fs::write(
+        cl_vault::features::features_file(&r.join("obsidian")),
+        "{ nope",
+    )
+    .unwrap();
+    assert_eq!(order(Explain::ClaudeCode(DEFAULT)), None);
+    let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    assert!(text.contains("Pending proposals: 0.\n"), "{text}");
+}
+
+#[test]
+fn a_list_that_leaves_notes_out_orders_an_update_unless_a_new_one_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    update(r);
+    // Its one member is gone, so it holds nothing.
+    let vault = r.join("obsidian");
+    let list = list_of(r, "01-Core/gone");
+    list.save(&vault).unwrap();
+    let (missing, all) = cl_wiki::features::unplaced(r).unwrap().unwrap();
+    assert!(missing * 10 > all, "{missing} of {all}");
+
+    let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    let line = features_line(&text).unwrap();
+    assert!(
+        line.starts_with(&format!(
+            "Features: {missing} of {all} notes about the code are in no feature of the list."
+        )) && line.contains("`codelore:feature-writer`")
+            && line.contains("to update the list of features"),
+        "{line}"
+    );
+    let facts = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
+    assert_eq!(features_line(&facts), None, "{facts}");
+
+    // A person edited the list and an agent's new one waits for them: the
+    // next session writes no other.
+    let made = proposal::create(
+        &vault,
+        FEATURES_PROPOSAL,
+        ".codelore/features.json",
+        &list.to_text().unwrap(),
+        "{}",
+        "inputhash0001",
+        "a new list",
+    )
+    .unwrap();
+    let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    assert_eq!(features_line(&text), None, "{text}");
+    proposal::reject(&vault, &made.id).unwrap();
+    let text = briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    assert!(features_line(&text).is_some(), "{text}");
 }

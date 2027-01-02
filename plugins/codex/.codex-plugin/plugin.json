@@ -15,7 +15,7 @@
   "interface": {
     "displayName": "CodeLore",
     "shortDescription": "Codebase wiki for your agent",
-    "longDescription": "Gives Codex the repository's CodeLore: a wiki that writes itself and stays current, and a structural index of the code. 31 MCP tools read it and write its explanations, a briefing at the start of each session says whether it is up to date, and four skills cover when to call which tool, how to write the notes that wait, how to review the proposals that wait, and how to edit a note by hand.",
+    "longDescription": "Gives Codex the repository's CodeLore: a wiki that writes itself and stays current, and a structural index of the code. 33 MCP tools read it and write its explanations, a briefing at the start of each session says whether it is up to date, and five skills cover when to call which tool, how to write the notes that wait, how to list what the software does by feature, how to review the proposals that wait, and how to edit a note by hand.",
     "developerName": "CodeLore contributors",
     "category": "Coding",
     "capabilities": [],

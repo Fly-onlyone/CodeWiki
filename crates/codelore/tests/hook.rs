@@ -312,6 +312,11 @@ fn a_fresh_claude_code_session_is_ordered_to_launch_the_agent() {
         let text = stdout(&output);
         assert!(text.contains("`codelore:note-writer`"), "{source}: {text}");
         assert!(!text.contains(FACTS), "{text}");
+        // The wiki has no list of features either.
+        assert!(
+            text.contains("`codelore:feature-writer`"),
+            "{source}: {text}"
+        );
     }
 }
 
@@ -344,7 +349,11 @@ fn a_fresh_codex_session_is_ordered_to_use_the_skill() {
     assert!(output.status.success());
     let text = stdout(&output);
     assert!(text.contains("with the `write-notes` skill"), "{text}");
-    assert!(!text.contains("note-writer"), "{text}");
+    assert!(text.contains("with the `write-features` skill"), "{text}");
+    assert!(
+        !text.contains("note-writer") && !text.contains("feature-writer"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -413,6 +422,7 @@ fn other_sessions_get_the_facts() {
         assert!(output.status.success(), "{stdin}");
         let text = stdout(&output);
         assert!(text.contains(FACTS), "{stdin}: {text}");
+        assert!(!text.contains("feature-writer"), "{stdin}: {text}");
     }
 }
 
@@ -430,6 +440,13 @@ fn the_switch_off_gives_the_facts() {
     let text = stdout(&output);
     assert!(
         text.contains(FACTS) && !text.contains("note-writer"),
+        "{text}"
+    );
+    // That there is no list of features is a fact then, in one line.
+    assert!(
+        text.contains("has no list of what the software does")
+            && !text.contains("feature-writer")
+            && !text.contains("auto explaining"),
         "{text}"
     );
 }
@@ -487,7 +504,7 @@ fn a_linked_worktree_gets_the_facts() {
     );
     let text = stdout(&output);
     assert!(
-        text.contains(FACTS) && !text.contains("note-writer"),
+        text.contains(FACTS) && !text.contains("note-writer") && !text.contains("feature-writer"),
         "{text}"
     );
 }

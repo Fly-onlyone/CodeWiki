@@ -20,6 +20,7 @@ The wiki is an Obsidian vault of Markdown notes at `<repo>/obsidian/`. It lives 
   - [The tray](#the-tray)
 - [Use](#use)
   - [How a note is written](#how-a-note-is-written)
+  - [The list of features](#the-list-of-features)
   - [Search](#search)
   - [Saved settings](#saved-settings)
   - [Error reports](#error-reports)
@@ -36,6 +37,7 @@ The wiki is an Obsidian vault of Markdown notes at `<repo>/obsidian/`. It lives 
 ## What it does
 
 - **Writes the wiki.** Parses the repository, builds a dependency graph, and writes notes for packages, modules, key types, startup flows, external integrations, patterns, operations, the tests and the GitHub Actions workflows, with Mermaid diagrams. Your coding agent then explains each note and adds pictures to it. With auto explaining on (Settings → Repositories), Claude Code with the plugin explains waiting notes in the background when a session starts, 20 by default, or as many as you choose, up to all of them; "To explain (N)" in the toolbar lists the notes that still wait.
+- **Says what the software does.** Your coding agent writes a list of 5 to 20 features in plain words, for somebody who has never seen the code, and says which notes belong to each. The app opens with it, and a sync writes one note for each feature. See [The list of features](#the-list-of-features).
 - **Works for any language.** A repository in a language CodeLore has no parser for still gets a wiki: its folders and files, mapped at file level, until a parser for that language exists.
 - **Keeps it current.** After new commits it rewrites only the notes whose source changed.
 - **Protects your edits.** A note you edited is never overwritten. Proposed changes wait in a review queue until you approve or reject them. When the code a note describes is deleted, a note with written work goes only where git can bring it back, and notes you wrote yourself only after you approve. The Review page shows the queue beside the open proposal; you can select several (click, Ctrl, Shift or the checkboxes) and approve or reject them in one step.
@@ -195,6 +197,17 @@ Without git, nothing that holds written work is ever deleted.
 
 **Git worktrees.** A linked git worktree, such as the ones a coding agent makes for a task, gets its answers from CodeLore like any folder. It is not listed as a project on Home, so Home's search does not find it: the row of its repository says how many worktrees it has. While you have a worktree open, Home lists it, with the repository it belongs to. When a worktree's folder is removed, CodeLore forgets it and deletes its index. A worktree inside the repository's own folder, as under `.claude/worktrees/`, is not read as a second copy of the code when the repository is synced.
 
+### The list of features
+
+The notes follow the code: a package, a module, a type. The list of features follows the person who uses the software. It has 5 to 20 features, each with a name in plain words, one sentence, an icon, the notes that belong to it, its parts, 2 to 8 steps through the code for the most common thing a user does with it, and the features close to it. What is no feature, such as shared parts, the build and the tests, stands behind the scenes.
+
+Your coding agent writes it, because no rule can tell from code what people use it for. In Claude Code run `/codelore:write-features`; in Codex ask for the list of features. The agent reads the packages with what each is for and the menu entries, commands and routes that CodeLore found in the code, and sends the whole list. CodeLore refuses it, with every fault named, when a name or a sentence holds a word of the code, when a member or a step names a note that does not exist, or when more than a tenth of the notes about code are in no feature. For a large repository of 2,500 notes that is about 20,000 tokens read and 5,000 written.
+
+- **No note moves.** The next sync writes one note for each feature in `obsidian/Features/` and names the features in the home note. Every other note keeps its place.
+- **It keeps up by itself.** A feature names folders of the wiki, so a new note finds its feature. What no feature holds is said after a sync and by `get_overview`.
+- **Auto explaining writes it too.** A repository that has a wiki and no list gets one at the next fresh session, by the agent `codelore:feature-writer` in the background, or by Codex after your first request. Once more than a tenth of the notes about code are in no feature, the list is updated in the same way. With auto explaining off, the briefing only says that there is no list.
+- **You can edit it.** The list is `obsidian/.codelore/features.json`, and it is committed with the wiki. Once you changed it, an agent's new list waits for you in the review queue.
+
 ### Search
 
 Search combines full-text matching with vectors. `CODELORE_EMBED` selects where vectors come from: `local` (default: it matches word forms and needs no model), `lmstudio`, `ollama`, `llamacpp`, `lemonade`, `mistralrs`, `openai` or `none`. CodeLore runs no model of its own, does not install a server and does not download a model: you run the server, and CodeLore asks it for vectors. These embed text for search only: nothing writes notes with them. `CODELORE_EMBED=builtin`, and a saved choice of the built-in model from an earlier version, are no longer valid; see the end of this section.
@@ -242,9 +255,9 @@ A developer can point a build at their own Sentry project with `SENTRY_DSN`; the
 
 ### Claude Code plugin
 
-The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the index, so that Claude reads what CodeLore knows about the code before it explores the code by hand, and writes the explanations of the notes. It adds three things.
+The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the index, so that Claude reads what CodeLore knows about the code before it explores the code by hand, and writes the explanations of the notes and the list of features. It adds these.
 
-**An MCP server.** The plugin runs `codelore-mcp`, which starts a local backend on first use, or uses the one at `CODELORE_URL`. It gives Claude 31 tools:
+**An MCP server.** The plugin runs `codelore-mcp`, which starts a local backend on first use, or uses the one at `CODELORE_URL`. It gives Claude 33 tools:
 
 | Purpose | Tools |
 |---|---|
@@ -255,6 +268,7 @@ The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the in
 | Upkeep | `sync_wiki` |
 | Project list | `open_project`, `close_project` |
 | Writing notes | `list_waiting_notes`, `get_note_brief`, `submit_note` |
+| Writing the list of features | `get_feature_brief`, `submit_features` |
 | Reviewing proposals | `get_proposals`, `decide_proposal` |
 
 `sync_wiki` follows the same rule as `codelore update`: a note a person edited is never overwritten, and the change waits in the review queue.
@@ -273,17 +287,20 @@ The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the in
 
 For each note Claude reads its source files, writes the sections that are its own and sends them with `submit_note`. Writing notes uses your Claude usage allowance: a note is a few file reads and one or two tool calls, and a first pass over a large repository is several hundred notes. Write a folder at a time.
 
-**A session-start briefing.** When a session starts or resumes, and after `/clear` or compaction, a hook runs `codelore hook session-start`. Claude Code adds what it prints to Claude's context; it does not show in the chat. The briefing is four or five lines:
+**The skill `write-features`**, which is also the command `/codelore:write-features`. With it Claude writes [the list of features](#the-list-of-features), or places the notes that are in none. Name what to change after the command, and the rest of the list stays.
+
+**A session-start briefing.** When a session starts or resumes, and after `/clear` or compaction, a hook runs `codelore hook session-start`. Claude Code adds what it prints to Claude's context; it does not show in the chat. The briefing is four to six lines:
 
 1. how many notes the wiki has, and its home note, `obsidian/_HOME.md`;
 2. whether the wiki is up to date with `HEAD`. It is stale only when files a sync reads changed since the commit the wiki was written from, so committing the wiki itself, a file named in `.codeloreignore` or an editor's folder does not make it stale. Without git, the line says the wiki cannot be compared. When auto explaining is on, the session is fresh and no note waits yet, a stale line ends with the order to sync;
 3. how many proposals wait for review;
 4. how many notes wait for an explanation, when any does. The line states a count. It tells Claude to write notes when you ask, or for files it changed, and, when auto explaining is on and the session is fresh, to start the note-writer;
-5. that `get_overview` and `get_context` answer from the wiki, and that Claude should call them before it explores the code by hand.
+5. that the repository has no list of features, when it has none, and how to get one. When auto explaining is on and the session is fresh, the line orders the feature-writer instead, also when the list leaves out more than a tenth of the notes about code;
+6. that `get_overview` and `get_context` answer from the wiki, and that Claude should call them before it explores the code by hand.
 
 In a repository with no wiki yet, the briefing is two lines: there is no wiki, and `sync_wiki` writes one.
 
-The hook reads the wiki's manifest and proposals, and asks git for `HEAD`. It does not start the backend, does not update the wiki and writes nothing in the repository. It looks in the project folder and the folders above it, so a session started in a subfolder still finds the wiki. On any error it prints nothing and exits with status 0, so it cannot fail a session.
+The hook reads the wiki's manifest, proposals and list of features, and asks git for `HEAD`. It does not start the backend, does not update the wiki and writes nothing in the repository. It looks in the project folder and the folders above it, so a session started in a subfolder still finds the wiki. On any error it prints nothing and exits with status 0, so it cannot fail a session.
 
 **A check at the end of each turn.** A second hook runs `codelore hook stop` when Claude finishes a turn. With auto explaining on, it looks whether a commit made since left the wiki behind the code. If so, it holds Claude to one more step: call `sync_wiki` once, and start note-writers only if the sync says that notes wait. The sync is what finds the notes behind the code and removes the notes of code that is gone. One commit is asked for once, whatever comes of it; the commit is kept in the data folder (`hook-head`), never in the repository. Nothing is asked for changes that are not committed, for a commit of the wiki alone or of files CodeLore never reads, in plan mode, in a linked git worktree, or in a folder kept from coding agents. In every such case, and on any error, the hook prints nothing.
 
@@ -335,9 +352,11 @@ claude plugin marketplace remove codewiki
 
 ### Codex plugin
 
-The plugin in `plugins/codex/` gives Codex the same MCP server and session-start briefing as the Claude Code plugin, and three skills.
+The plugin in `plugins/codex/` gives Codex the same MCP server and session-start briefing as the Claude Code plugin, and five skills.
 
 - `write-notes` writes the explanations of waiting notes, as the Claude Code skill does. With auto explaining on, the briefing tells Codex to use it after your first request;
+- `write-features` writes [the list of features](#the-list-of-features), with auto explaining in the same way;
+- `review-proposals` reviews the proposals that wait when auto review is on;
 - `using-codelore` says which tool to call at each step of a change, and when to write or refresh the wiki with `sync_wiki`;
 - `wiki-note-style` holds the house style of CodeLore's notes, for when Codex edits a note in `obsidian/` by hand.
 

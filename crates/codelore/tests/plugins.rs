@@ -6,6 +6,9 @@ use std::path::{Path, PathBuf};
 use cl_vault::NoteKind;
 use serde_json::Value;
 
+#[path = "plugins/features.rs"]
+mod features;
+
 const CLAUDE: &str = "plugins/claude-code";
 const CODEX: &str = "plugins/codex";
 
@@ -467,6 +470,7 @@ fn codex_skills_are_named_after_their_folders() {
             "review-proposals",
             "using-codelore",
             "wiki-note-style",
+            "write-features",
             "write-notes"
         ]
     );
@@ -578,7 +582,7 @@ fn claude_skills_are_named_after_their_folders() {
     // Claude Code makes a skill a slash command by its folder's name:
     // `/codelore:write-notes`.
     names.sort();
-    assert_eq!(names, ["using-codelore", "write-notes"]);
+    assert_eq!(names, ["using-codelore", "write-features", "write-notes"]);
 }
 
 #[test]
@@ -859,6 +863,8 @@ fn using_codelore_skills_name_the_tools_the_bridge_has() {
         "sync_wiki",
         "open_project",
         "close_project",
+        "get_feature_brief",
+        "submit_features",
     ];
     for plugin in [CLAUDE, CODEX] {
         let skill = read(&format!("{plugin}/skills/using-codelore/SKILL.md"));
@@ -884,7 +890,7 @@ fn using_codelore_skills_name_the_tools_the_bridge_has() {
     let claude = read(&format!("{CLAUDE}/skills/using-codelore/SKILL.md"));
     assert!(claude.contains("`ToolSearch`") && claude.contains("`select:`"));
     assert!(claude.contains("mcp__plugin_codelore_codelore__"));
-    assert!(claude.contains("`write-notes` skill"));
+    assert!(claude.contains("`write-notes` skill") && claude.contains("`write-features` skill"));
 
     // The server's instructions name the groups they left out and point to
     // the skill; each tool they name exists.
@@ -942,7 +948,10 @@ fn skills_stop_at_the_agents_refusal() {
     }
     for skill in [
         format!("{CLAUDE}/skills/write-notes/SKILL.md"),
+        format!("{CLAUDE}/skills/write-features/SKILL.md"),
+        format!("{CODEX}/skills/write-features/SKILL.md"),
         format!("{CLAUDE}/agents/note-writer.md"),
+        format!("{CLAUDE}/agents/feature-writer.md"),
         format!("{CLAUDE}/agents/proposal-reviewer.md"),
         format!("{CLAUDE}/skills/using-codelore/SKILL.md"),
         format!("{CODEX}/skills/write-notes/SKILL.md"),

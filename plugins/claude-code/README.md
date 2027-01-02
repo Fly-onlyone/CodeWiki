@@ -1,6 +1,6 @@
 # CodeLore plugin for Claude Code
 
-Registers the `codelore` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, a `Stop` hook that has Claude sync the wiki after a commit when auto explaining is on, a `PreToolUse` hook that gives Claude a file's wiki facts at its first edit and tells it about another project's wiki when its work moves there, the skill `using-codelore`, which maps each task to the tool that answers it, the skill `write-notes`, with which Claude writes the explanations of the notes, the agent `note-writer`, which writes them in the background when auto explaining is on, and the agent `proposal-reviewer`, which reviews the proposals that wait in the background when auto review is on: it approves what it has checked against the code and holds the rest, with a reason, for the user. It never rejects, it never edits a note, and it always holds a proposal that deletes notes (`agents/proposal-reviewer.md`: Sonnet, tools `Read`, `Grep`, `Glob` and the CodeLore tools `get_proposals`, `decide_proposal`, `read_note` and `get_context`).
+Registers the `codelore` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, a `Stop` hook that has Claude sync the wiki after a commit when auto explaining is on, a `PreToolUse` hook that gives Claude a file's wiki facts at its first edit and tells it about another project's wiki when its work moves there, the skill `using-codelore`, which maps each task to the tool that answers it, the skill `write-notes`, with which Claude writes the explanations of the notes, the agent `note-writer`, which writes them in the background when auto explaining is on, the skill `write-features`, with which Claude writes the list of what the software does, by feature, the agent `feature-writer`, which does that in the background when auto explaining is on and the list is missing or leaves too much out, and the agent `proposal-reviewer`, which reviews the proposals that wait in the background when auto review is on: it approves what it has checked against the code and holds the rest, with a reason, for the user. It never rejects, it never edits a note, and it always holds a proposal that deletes notes (`agents/proposal-reviewer.md`: Sonnet, tools `Read`, `Grep`, `Glob` and the CodeLore tools `get_proposals`, `decide_proposal`, `read_note` and `get_context`).
 
 ## Requirements
 
@@ -46,8 +46,8 @@ claude plugin marketplace remove codelore
 
 | Tool | Use |
 |---|---|
-| `get_overview` | Home note and index status. Start here. |
-| `get_context` | What to know before touching a file or symbol. |
+| `get_overview` | Home note, the features of the software and index status. Start here. |
+| `get_context` | What to know before touching a file or symbol, with the feature it belongs to. |
 | `get_symbol` | Definition, members, dependencies and users of a symbol. |
 | `search_codebase` | Full-text search over notes, symbols and files. |
 | `get_answer` | Best-matching note summaries for a question. |
@@ -71,6 +71,8 @@ claude plugin marketplace remove codelore
 | `list_waiting_notes` | The notes that wait for an agent to explain them: those whose explanation may be behind the code first, then those never explained, then those that lack only the section `What the tests protect` (`why` is `incomplete`). `folder` and `files` narrow the list. |
 | `get_note_brief` | What an agent needs to explain one note: the note, which sections are the agent's, the source files to read, and the limits of text and pictures. |
 | `submit_note` | Send the sections an agent wrote for a note, with pictures. CodeLore checks them and puts them into the note; it answers `saved` or the faults to fix. A note a person edited is not written: the text waits as a proposal. |
+| `get_feature_brief` | What an agent needs to write the list of features: the packages with what each is for, the menu entries, commands and routes found in the code, the present list with the notes no feature holds, and the icons. `folder` gives the notes of one folder of the wiki instead. |
+| `submit_features` | Send the whole list of features. CodeLore checks it and saves it; it answers `saved` with what is not placed yet, or the faults to fix. A list a person edited is not replaced: the new one waits as a proposal. |
 | `get_proposals` | For auto review: the proposals that wait for a decision, one line each (id, kind `sync`, `agent` or `retire`, note, reason, and who held it and why), or with `id` one proposal in full: the notes a retire proposal would delete and the diff, cut at 400 lines. |
 | `decide_proposal` | For auto review: `approve` or `hold` one pending proposal. `hold` needs a `reason`, one line the user reads; `model` is the reviewer's own name. It never rejects. A retire proposal, which deletes notes, is always held. While auto review is not on it answers that the user decides. |
 | `list_repos` | Repositories the backend manages. |
@@ -112,14 +114,30 @@ For each note Claude reads the note's source files, writes the sections that are
 
 Writing many notes uses your Claude usage allowance: each note is a few file reads and one or two tool calls.
 
+## The list of features
+
+What the software does, in 5 to 20 features for somebody who has never seen the code: each with a name in plain words, one sentence, the wiki notes that belong to it, its parts and the steps through the code. Claude writes it through the skill `write-features`:
+
+```
+/codelore:write-features                                   write the list, or place what it leaves out
+/codelore:write-features "split Editing into two features"  change that, and keep the rest
+```
+
+Claude reads the brief (`get_feature_brief`), then the notes of the large packages, and sends the whole list (`submit_features`). CodeLore refuses a list with words of the code in a name or a sentence, a member or a step that names no note, or more than a tenth of the notes about code in no feature, and names every fault. The next sync writes one note for each feature, in `obsidian/Features/`, and moves no other. For a large repository of 2,500 notes this reads about 20,000 tokens and writes about 5,000.
+
+- **Members are rules.** A feature names folders of the wiki, so a new note of such a folder finds its feature by itself.
+- **By itself.** With auto explaining on, a fresh session in a repository that has a wiki and no list launches the agent `codelore:feature-writer` in the background (`agents/feature-writer.md`: Sonnet, the `write-features` skill preloaded) to write it. Once more than a tenth of the notes about code are in no feature, it is launched to update the list. It follows the same rules as the `note-writer`: one order for a session, none in plan mode, in a linked git worktree or in a folder kept from coding agents. "Notes per session" does not count it.
+- **A list you edited** (`obsidian/.codelore/features.json`) is never replaced. Claude's new one waits in the review queue, and no session is ordered to write another while it waits.
+
 ## Session-start hook
 
-`hooks/hooks.json` runs `codelore hook session-start` on the `SessionStart` event: when a session starts or resumes, and after `/clear` and compaction. Claude Code adds what the command prints to Claude's context. The briefing is four or five lines, or two when the repository has no wiki yet:
+`hooks/hooks.json` runs `codelore hook session-start` on the `SessionStart` event: when a session starts or resumes, and after `/clear` and compaction. Claude Code adds what the command prints to Claude's context. The briefing is four to six lines, or two when the repository has no wiki yet:
 
 - whether the repository has a wiki, and where its home note is (`obsidian/_HOME.md`);
 - whether the wiki is up to date with `HEAD` or stale. It is stale only when files a sync reads changed since the commit the wiki was generated at; committing the wiki itself, a file named in `.codeloreignore` or an editor's folder does not make it stale. If git no longer knows that commit (after a rebase, or in a shallow clone), the wiki counts as stale. With auto explaining on, a fresh session and no note waiting, the stale line ends with the order to launch one `codelore:note-writer` "to sync the wiki and explain up to 20 of the notes that wait after it";
 - how many proposals wait for review;
 - how many notes wait for an explanation, when any does. The line states the count. It tells Claude to write notes when you ask or for files it changed; with auto explaining on and a fresh session, it orders the note-writer instead;
+- that the repository has no list of features, and that the `write-features` skill writes one. With auto explaining on and a fresh session, the line orders the `codelore:feature-writer` instead, also when the list leaves more than a tenth of the notes about code out. There is no such line once a list holds them, or while a new list waits for your review;
 - that the `get_overview` and `get_context` tools answer from the wiki.
 
 For example:
@@ -129,10 +147,11 @@ CodeLore: this repository has a maintained wiki of 123 notes in `obsidian/`. Its
 The wiki is stale: it was generated at commit 3f2a9c1b7e, and HEAD is 9d04e6a1c2. The MCP tool `sync_wiki` brings it up to date.
 Pending proposals: 2 (changes to human-edited notes that wait for review; those notes may lag behind the code).
 Notes waiting for an explanation: 14 (3 whose explanation may be behind the code, 9 never explained, 2 without the section about their tests). CodeLore writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. This line says what waits; write notes when the user asks, or for files you changed.
+Features: this repository has no list of what the software does, by feature. The `write-features` skill writes one; use it when the user asks for the features.
 The CodeLore MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.
 ```
 
-The command reads the vault's manifest and asks git for `HEAD`. It does not start the backend, does not open the index, and writes nothing in the repository. It looks for the vault in the project folder (`CLAUDE_PROJECT_DIR`, otherwise the working directory) and its parent folders. It cannot fail a session: on any error it prints nothing and exits with status 0. The hook has a 10 second timeout; a run takes well under a second.
+The command reads the vault's manifest, its proposals and its list of features, and asks git for `HEAD`. It does not start the backend, does not open the index, and writes nothing in the repository. It looks for the vault in the project folder (`CLAUDE_PROJECT_DIR`, otherwise the working directory) and its parent folders. It cannot fail a session: on any error it prints nothing and exits with status 0. The hook has a 10 second timeout; a run takes well under a second.
 
 With auto explaining on and a fresh session, the end of the notes line is the order instead. With the default of 20 notes:
 
@@ -144,6 +163,12 @@ With 50 notes:
 
 ```
 The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch 3 `codelore:note-writer` agents in the background at once, in one message, and tell 2 of them to explain 20 waiting notes each and the last to explain 10, stale first; tell the user in one line that 3 agents are writing wiki notes, then go on with their request. Do not write these notes yourself.
+```
+
+The line about the features orders in the same way. Without a list:
+
+```
+Features: this repository has no list of what the software does, by feature. The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `codelore:feature-writer` agent in the background to write the list of features, tell the user in one line that it does so, then go on with their request. Do not write the list yourself.
 ```
 
 The hook reads the data directory's `auto-explain.txt` and `auto-explain-count.txt` and the hook's input (`source`, `permission_mode`). In the app, "To explain (N)" in the toolbar shows the notes that wait and opens the Waiting notes page.

@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 
 use cl_core::auto_explain::Count;
 use cl_core::{Result, VAULT_DIR};
+use cl_vault::features::{FEATURES_PROPOSAL, Features};
 use cl_vault::{VaultMeta, proposal};
 
+use crate::features::Placement;
 use crate::git::head_commit;
 
 mod card;
@@ -267,6 +269,57 @@ fn sync_sentence(explain: Explain, legacy: bool) -> Option<String> {
     }
 }
 
+/// The share of the notes about the code, one in this many, that may be in no
+/// feature before a session is ordered to update the list. It is the share
+/// [`crate::features::submit()`] refuses a list for, so a list that was just
+/// saved never orders the next one.
+const MAX_NOT_PLACED: usize = 10;
+
+/// The line about the list of what the software does, by feature: an order to
+/// write the list a repository lacks, or to update one that leaves too many
+/// notes out. `placed` is how many notes about the code no feature holds and
+/// how many there are ([`crate::features::unplaced`]), `None` without a list.
+///
+/// A session that is not ordered is told only of a list that is missing:
+/// what an existing one leaves out, `get_overview` says.
+fn features_line(explain: Explain, placed: Option<(usize, usize)>) -> Option<String> {
+    let (fact, task) = match placed {
+        None => (
+            "this repository has no list of what the software does, by feature.".to_string(),
+            "write",
+        ),
+        Some((missing, all)) if missing * MAX_NOT_PLACED > all => (
+            format!("{missing} of {all} notes about the code are in no feature of the list."),
+            "update",
+        ),
+        Some(_) => return None,
+    };
+    let next = match explain {
+        Explain::Facts if placed.is_some() => return None,
+        Explain::Facts => {
+            "The `write-features` skill writes one; use it when the user asks for the features."
+                .to_string()
+        }
+        // One agent, whatever the count of notes: the list is sent whole.
+        Explain::ClaudeCode(_) => format!(
+            "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `{}` agent in the background to {task} the list of features, tell the user in one line that it does so, then go on with their request. Do not {task} the list yourself.",
+            plugin_agent("feature-writer", false)
+        ),
+        Explain::Codex(_) => format!(
+            "The user turned on auto explaining: after you finish the user's first request, unless you are in plan mode, {task} the list of features with the `write-features` skill, and tell the user in one line what you wrote."
+        ),
+    };
+    Some(format!("Features: {fact} {next}\n"))
+}
+
+/// Whether `vault` has a note that a list of features could hold: an order to
+/// write one for a repository of tests and examples alone could never be met.
+fn can_be_listed(meta: &VaultMeta, vault: &Path) -> bool {
+    !Placement::of(&Features::default(), meta, vault)
+        .not_placed
+        .is_empty()
+}
+
 /// A briefing, and what it ordered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Briefing {
@@ -306,7 +359,8 @@ pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<St
 /// Plain-text briefing for an agent starting work in the repository at
 /// `root`: whether a wiki exists, where its home note is, whether it is
 /// behind `HEAD`, how many proposals wait for review, how many notes wait
-/// for an explanation, and which tools read it.
+/// for an explanation, whether it has a list of features, and which tools
+/// read it.
 ///
 /// The lines state facts; an agent host adds them to the session as context.
 /// The line about waiting notes is a fact too, and says so: an agent that
@@ -322,9 +376,15 @@ pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<St
 /// review: then `review` adds a line that orders a review of those that wait
 /// ([`review_for`]), and nothing when none waits.
 ///
+/// The line about the list of features follows the same rule
+/// ([`features_line`]): an order where `explain` gives one, else the fact that
+/// there is no list. It is left out while a new list waits for the user's yes,
+/// or each session would write another, and where the list cannot be read.
+///
 /// `legacy` says that the plugin of before the rename started the session
 /// (`cl_core::env::legacy_launch`): an order then names that plugin's agents
-/// ([`plugin_name`]), the only ones its host has.
+/// ([`plugin_name`]), the only ones its host has. That plugin has nothing that
+/// writes the list of features, so the line about it is left out too.
 pub fn brief(root: &Path, explain: Explain, review: Review, legacy: bool) -> Result<Briefing> {
     brief_for(root, explain, review, false, legacy)
 }
@@ -425,6 +485,18 @@ fn brief_for(
             waiting_parts(waiting),
             explain_sentence(explain, waiting.total(), legacy)
         ));
+    }
+    let list_waits = waiting_proposals
+        .iter()
+        .any(|p| p.note_id == FEATURES_PROPOSAL);
+    if !other
+        && !legacy
+        && !list_waits
+        && let Ok(placed) = crate::features::unplaced(root)
+        && (placed.is_some() || can_be_listed(&meta, &vault))
+        && let Some(line) = features_line(explain, placed)
+    {
+        out.push_str(&line);
     }
     if !other {
         out.push_str(TOOLS_LINE);

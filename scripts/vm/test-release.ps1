@@ -7211,7 +7211,7 @@ Test-Case "TR6" "The tray icon comes back when Explorer restarts" "Explorer is e
         -Observed "tray icons named CodeLore before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
 }
 
-Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 31 tools" {
+Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 33 tools" {
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @"
 Set-Location '$guestRepo'
 `$requests = @(
@@ -7229,8 +7229,8 @@ foreach (`$line in `$answers) {
 `$global:LASTEXITCODE = 0
 "@
     $tools = if ($run.Output -match "tools: (\d+)") { [int]$Matches[1] } else { 0 }
-    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 31 tools" `
-        -Status $(if ($tools -eq 31) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
+    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 33 tools" `
+        -Status $(if ($tools -eq 33) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
 }
 
 # D2 wrote the wiki and D3 showed that the bridge answers. The three tools that
@@ -7675,7 +7675,7 @@ $global:LASTEXITCODE = 0
     # events say which servers connected, which tools were offered, what was
     # called, and what the session-start hook added.
     $session = ""
-    Test-Case "CC5" "Claude calls a CodeLore tool" "the 31 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
+    Test-Case "CC5" "Claude calls a CodeLore tool" "the 33 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 Set-Location '{{REPO}}'
@@ -7715,9 +7715,9 @@ $global:LASTEXITCODE = 0
         $script:session = $run.Output
         $tools = if ($run.Output -match "codelore tools offered: (\d+)") { [int]$Matches[1] } else { 0 }
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        $ok = $run.Output -match "codelore server: plugin:codelore:codelore=connected" -and $tools -eq 31 -and
+        $ok = $run.Output -match "codelore server: plugin:codelore:codelore=connected" -and $tools -eq 33 -and
             $run.Output -match "tool call: mcp__plugin_codelore_codelore__get_overview" -and $run.Output -match "result: error False, turns \d+, denials 0"
-        Add-Result -Id "CC5" -Title "Claude calls a CodeLore tool" -Expect "31 tools offered; get_overview called and answered" `
+        Add-Result -Id "CC5" -Title "Claude calls a CodeLore tool" -Expect "33 tools offered; get_overview called and answered" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "tools offered: $tools; get_overview called: $($run.Output -match 'tool call: mcp__plugin_codelore_codelore__get_overview'); Claude's answer: '$answer' (the home note's title is expected)"
     }
@@ -8049,7 +8049,7 @@ $global:LASTEXITCODE = 0
     # holds a sync proposal (a hand-edited note whose code changed) and a retire proposal (two
     # hand-written notes about deleted files); it needs git, the retire proposal's deletion is a
     # committed one (ND2).
-    Test-Case "PV6" "The proposal tools of the MCP bridge" "31 tools; get_proposals lists and shows a proposal; decide_proposal is refused under ask and all, refuses a retire proposal, and holds and approves under auto with decided_by 'auto review (model)'" {
+    Test-Case "PV6" "The proposal tools of the MCP bridge" "33 tools; get_proposals lists and shows a proposal; decide_proposal is refused under ask and all, refuses a retire proposal, and holds and approves under auto with decided_by 'auto review (model)'" {
         Confirm-GuestGit
         Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-proposals.ps1") -GuestDirectory $script:Vm.GuestDir
         if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
@@ -8073,8 +8073,8 @@ Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
         $marked = (& $line "list marks the held ones") -eq "True"
         $approve = (& $line "approve") -match "^Approved proposal" -and (& $line "decided_by") -eq "auto review (vm-test-model)" -and (& $line "status") -match "(?i)approved"
         $unknown = (& $line "unknown decision") -match "unknown decision|decision"
-        $ok = $tools -eq "31" -and $has -and $detail -and $refused -and $retire -and $hold -and $marked -and $approve -and $unknown -and (& $line "retire status") -match "(?i)pending"
-        Add-Result -Id "PV6" -Title "The proposal tools of the MCP bridge" -Expect "31 tools; the two proposal tools list, show and decide as the modes allow" `
+        $ok = $tools -eq "33" -and $has -and $detail -and $refused -and $retire -and $hold -and $marked -and $approve -and $unknown -and (& $line "retire status") -match "(?i)pending"
+        Add-Result -Id "PV6" -Title "The proposal tools of the MCP bridge" -Expect "33 tools; the two proposal tools list, show and decide as the modes allow" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output ($made.Output + "`n" + $run.Output) `
             -Observed "tools listed: $tools; get_proposals and decide_proposal among them: $has; a proposal shown whole, with its diff, and the retire proposal with the notes it deletes: $detail; under ask and all: '$(& $line 'decide under ask')'; approving a retire proposal: '$(& $line 'retire approve')'; held (retire: '$(& $line 'retire hold')', sync: '$(& $line 'hold')'), the list marks held ones: $marked; approved under auto: '$(& $line 'approve')', decided_by '$(& $line 'decided_by')', status '$(& $line 'status')'; an unknown decision: '$(& $line 'unknown decision')'; the retire proposal after all of it: $(& $line 'retire status') held by '$(& $line 'retire held by')'"
     }

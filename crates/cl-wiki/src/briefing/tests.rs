@@ -373,3 +373,52 @@ fn no_order_launches_more_writers_at_once_than_the_backend_serves() {
     assert!(text.contains("launch 92 `"), "{text}");
     assert!(text.contains("never more than 8 at a time"), "{text}");
 }
+
+#[test]
+fn a_repository_without_a_list_of_features_orders_one() {
+    let text = features_line(Explain::ClaudeCode(FIFTY), None).unwrap();
+    assert!(
+        text.starts_with("Features: this repository has no list of what the software does, by feature. The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `codelore:feature-writer` agent in the background to write the list of features,"),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("then go on with their request. Do not write the list yourself.\n"),
+        "{text}"
+    );
+    let text = features_line(Explain::Codex(Count::All), None).unwrap();
+    assert!(
+        text.contains("after you finish the user's first request, unless you are in plan mode, write the list of features with the `write-features` skill"),
+        "{text}"
+    );
+    assert!(!text.contains("feature-writer"), "{text}");
+    // Without an order it is a fact, with how to get one.
+    let text = features_line(Explain::Facts, None).unwrap();
+    assert!(
+        text.contains("no list") && text.contains("`write-features`"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("auto explaining") && !text.contains("launch"),
+        "{text}"
+    );
+    assert_eq!(text.lines().count(), 1);
+}
+
+#[test]
+fn a_list_that_leaves_out_more_than_a_tenth_orders_an_update() {
+    let orders = [Explain::ClaudeCode(FIFTY), Explain::Codex(FIFTY)];
+    for explain in orders {
+        for placed in [(0, 0), (0, 50), (5, 50)] {
+            assert_eq!(features_line(explain, Some(placed)), None, "{placed:?}");
+        }
+        let text = features_line(explain, Some((6, 50))).unwrap();
+        assert!(
+            text.starts_with(
+                "Features: 6 of 50 notes about the code are in no feature of the list."
+            ) && text.contains("update the list of features"),
+            "{text}"
+        );
+        assert!(!text.contains("write the list"), "{text}");
+    }
+    assert_eq!(features_line(Explain::Facts, Some((50, 50))), None);
+}

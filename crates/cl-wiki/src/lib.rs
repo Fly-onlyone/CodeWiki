@@ -18,6 +18,7 @@ mod gone;
 pub mod health;
 mod level;
 pub mod manifests;
+mod opening;
 pub mod plan;
 pub mod pm;
 pub mod query;

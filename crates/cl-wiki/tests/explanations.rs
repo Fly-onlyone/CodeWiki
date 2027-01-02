@@ -129,6 +129,8 @@ fn issues(outcome: Outcome) -> Vec<String> {
 
 #[path = "explanations/crlf_and_pictures.rs"]
 mod crlf_and_pictures;
+#[path = "explanations/opening.rs"]
+mod opening;
 #[path = "explanations/queue.rs"]
 mod queue;
 #[path = "explanations/submit.rs"]

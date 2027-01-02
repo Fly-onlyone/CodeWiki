@@ -17,6 +17,7 @@ use super::{
     changed_since_sync, count, not_explainable, note_text, pictures_of, record, still_behind, tidy,
 };
 use crate::generate::file_hash;
+use crate::opening;
 use crate::query::find_entry;
 
 fn words(text: &str) -> usize {
@@ -114,7 +115,12 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     };
     let mut issues: Vec<String> = Vec::new();
     let agent = review.sections(&mut issues);
-    let woven = cl_vault::weave(&current, &agent, kind);
+    let mut woven = cl_vault::weave(&current, &agent, kind);
+    // The sentence under the title is the explanation's first, where no
+    // author wrote one.
+    let was: &[String] = entry.explained.as_ref().map_or(&[], |e| &e.sections);
+    let mine: Vec<String> = was.iter().chain(&woven.written).cloned().collect();
+    woven.text = opening::lead(&woven.text, &mine, opening::taken(&current, was));
     review.faults(&meta.registry()?, &current, &woven.text, &mut issues);
 
     // The pictures the note has after this: those sent, and those of the

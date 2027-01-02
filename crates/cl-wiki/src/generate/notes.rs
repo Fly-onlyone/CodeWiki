@@ -12,6 +12,7 @@ use super::sync::Run;
 use super::{CARRIED, MOVED, TEMPLATE_VERSION, changed_sources, write_note};
 use crate::explanations;
 use crate::gone;
+use crate::opening;
 use crate::plan::{Plan, Planned};
 use crate::render::RenderCtx;
 
@@ -253,6 +254,15 @@ impl Run<'_> {
                         for name in dead {
                             moved.push(format!("{}`{name}`", gone::UNLINKED));
                         }
+                    } else if let Some(explained) = &entry.explained {
+                        // An explanation from before notes opened with its
+                        // first sentence: this line changes, and no other.
+                        let led = opening::lead(current, &explained.sections, false);
+                        if led != *current {
+                            write_note(&input.full, &led)?;
+                            entry.body_hash = body_hash(&led);
+                            self.report.merged.push(path.clone());
+                        }
                     }
                 }
             }
@@ -319,7 +329,13 @@ impl Run<'_> {
         // The proposal is about the facts. What an agent
         // wrote stays in what is proposed, and so does a
         // section the owner added that rules do not write.
-        let proposed = weave_kept(entry, &current, input.draft, note.kind, links, true).text;
+        let mut proposed = weave_kept(entry, &current, input.draft, note.kind, links, true).text;
+        // The line under the title is its owner's now: it is the
+        // explanation's only where it was before.
+        let explained: &[String] = entry.explained.as_ref().map_or(&[], |e| &e.sections);
+        if opening::taken(&current, explained) {
+            proposed = opening::lead(&proposed, explained, false);
+        }
         // Its owner sees the change in the proposal, or, when
         // there is none, in nothing: the text does not change.
         links.take_dead();
@@ -460,7 +476,11 @@ fn weave_kept(
         let body = cl_vault::rename_links(&section.body, |target| links.renamed(target));
         section.body = cl_vault::unlink_dead(&body, |target| links.alive(target, &entry.path));
     }
-    cl_vault::weave(draft, &agent, kind)
+    let mut woven = cl_vault::weave(draft, &agent, kind);
+    if !owners_too {
+        woven.text = opening::lead(&woven.text, &woven.written, false);
+    }
+    woven
 }
 
 /// Keep the pictures of a note whose section the note `text` still has. A

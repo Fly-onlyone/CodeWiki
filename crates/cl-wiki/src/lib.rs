@@ -2,6 +2,7 @@
 
 pub mod agentdocs;
 pub mod analyze;
+pub mod backstage;
 pub mod briefing;
 pub mod ci;
 mod commands;

@@ -645,3 +645,46 @@ async fn a_repository_whose_folder_is_gone_is_left_out_of_the_status() {
     assert_eq!(body["proposals"], json!({}));
     assert_eq!(body["pending"], json!({}));
 }
+
+#[tokio::test]
+async fn a_folder_moves_behind_the_scenes_and_the_list_of_notes_says_so() {
+    let h = Harness::new();
+    write(
+        h.repo.path(),
+        "benches/draw.rs",
+        "//! Times drawing.\nfn main() {}\n",
+    );
+    let (id, _) = h.register(h.repo.path()).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+    let list = format!("/v1/repos/{id}/notes");
+    let place = format!("/v1/repos/{id}/backstage");
+    let behind = |notes: &Value| -> Vec<String> {
+        notes
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|note| note["backstage"] == true)
+            .map(|note| note["path"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let notes = h.get(&list).await;
+    assert!(behind(&notes).is_empty(), "{notes}");
+    let rev = h.get("/v1/status").await["notes_rev"].clone();
+
+    h.put(&place, json!({ "folder": "01-Core/demo", "behind": true }))
+        .await;
+    let notes = h.get(&list).await;
+    assert!(
+        behind(&notes).contains(&"01-Core/demo/demo.md".to_string()),
+        "{notes}"
+    );
+    // Another window of the app reads its list again.
+    assert_ne!(h.get("/v1/status").await["notes_rev"], rev);
+
+    h.put(&place, json!({ "folder": "01-Core/demo", "behind": false }))
+        .await;
+    assert!(behind(&h.get(&list).await).is_empty());
+    let body = json!({ "folder": "../elsewhere", "behind": true });
+    let (code, _) = h.call("PUT", &place, Some(TOKEN), Some(body)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+}

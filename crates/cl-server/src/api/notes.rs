@@ -97,6 +97,30 @@ pub(super) async fn write_note(
     .await
 }
 
+/// A folder of the wiki, and whether its code is behind the scenes.
+#[derive(Deserialize)]
+pub(super) struct PlaceBody {
+    folder: String,
+    behind: bool,
+}
+
+/// Keep a person's choice of which list a folder is shown in.
+pub(super) async fn place_folder(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(body): Json<PlaceBody>,
+) -> Api<Value> {
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let vault = repo.root.join(cl_core::VAULT_DIR);
+        cl_wiki::backstage::place(&vault, &body.folder, body.behind)?;
+        state.0.activity.notes_changed();
+        Ok(json!({ "folder": body.folder, "behind": body.behind }))
+    })
+    .await
+}
+
 /// Which waiting notes a coding agent asks for.
 #[derive(Deserialize)]
 pub(super) struct ExplanationsQuery {

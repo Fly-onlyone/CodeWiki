@@ -1,6 +1,6 @@
 use super::package_json::parse_package_json;
 use super::*;
-use cl_parse::resolve_js_entry;
+use cl_parse::{RepoFacts, resolve_js_entry};
 
 #[test]
 fn recognises_test_files() {
@@ -850,4 +850,52 @@ fn a_vendored_tree_has_no_unit() {
     ]);
     assert!(units.of_file("third_party/zlib/z.c").is_none());
     assert!(units.of_file("src/a.c").is_some());
+}
+
+#[test]
+fn the_app_is_the_program_with_a_window_that_most_of_the_code_is_in() {
+    let krate = |name: &str, dir: &str, bin: bool, deps: &[&str]| cl_parse::CrateInfo {
+        name: name.replace('-', "_"),
+        package: name.into(),
+        dir: dir.into(),
+        deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        has_bin: bin,
+        has_lib: !bin,
+        description: String::new(),
+        code_deps: Vec::new(),
+        lib_path: None,
+    };
+    let named = |crates: Vec<cl_parse::CrateInfo>| {
+        let facts = RepoFacts {
+            crates,
+            ..Default::default()
+        };
+        main_program(&discover(&facts, "repo", &|_| None)).map(|unit| unit.name.clone())
+    };
+    let base = krate("base", "crates/base", false, &[]);
+    let wiki = krate("wiki", "crates/wiki", false, &["base"]);
+    // The server is built from more, and nobody sees it.
+    let server = krate("server", "crates/server", true, &["wiki", "base"]);
+    let app = krate("my-app", "crates/my-app", true, &["gpui-kit", "base"]);
+    let tray = krate("a-tray", "crates/a-tray", true, &["gpui"]);
+    let bench = krate("bench", "benches/all", true, &["gpui", "wiki", "base"]);
+    assert_eq!(
+        named(vec![
+            base.clone(),
+            wiki.clone(),
+            server.clone(),
+            app,
+            tray,
+            bench
+        ])
+        .as_deref(),
+        Some("my_app")
+    );
+    // Without a window it is the one built from the most.
+    let cli = krate("cli", "crates/cli", true, &["base"]);
+    assert_eq!(
+        named(vec![base.clone(), wiki, cli, server]).as_deref(),
+        Some("server")
+    );
+    assert_eq!(named(vec![base]), None);
 }

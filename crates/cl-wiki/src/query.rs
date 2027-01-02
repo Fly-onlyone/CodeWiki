@@ -13,7 +13,9 @@ use cl_vault::{NoteEntry, NoteKind, Origin, VaultMeta, proposal};
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::DEPENDENCY_KINDS;
+use crate::backstage::Backstage;
 use crate::git::head_commit;
+use crate::zones::ZONE_ARCHITECTURE;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NoteInfo {
@@ -37,6 +39,13 @@ pub struct NoteInfo {
     /// from the repository (`state` is then `gone`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gone: Option<cl_vault::Gone>,
+    /// The note is about code that is no part of the product: a list shows
+    /// it behind the scenes ([`Backstage`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backstage: bool,
+    /// The note is the flow that starts the app: the first one of a list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub leads: bool,
 }
 
 /// Where a note's explanation stands. Rules write a note's facts; what the
@@ -227,13 +236,36 @@ fn info(entry: &NoteEntry, vault: &Path) -> NoteInfo {
             Vec::new()
         },
         gone: entry.gone,
+        // Said of the notes of a list, where they are told apart.
+        backstage: false,
+        leads: false,
     }
+}
+
+/// The flow the overview of the architecture lists first: a sync puts the
+/// one that starts the app there (`units::main_program`).
+fn leading_flow(vault: &Path) -> Option<String> {
+    let overview = vault.join(ZONE_ARCHITECTURE).join("_index.md");
+    let text = std::fs::read_to_string(overview).ok()?;
+    let first = text.lines().find_map(|line| line.strip_prefix("- [["))?;
+    let name = first.split([']', '|']).next()?;
+    Some(format!("{ZONE_ARCHITECTURE}/{name}.md"))
 }
 
 pub fn list_notes(root: &Path) -> Result<Vec<NoteInfo>> {
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
-    let mut notes: Vec<NoteInfo> = meta.notes.values().map(|e| info(e, &vault)).collect();
+    let backstage = Backstage::of(&meta, &vault);
+    let leading = leading_flow(&vault);
+    let mut notes: Vec<NoteInfo> = meta
+        .notes
+        .values()
+        .map(|entry| NoteInfo {
+            backstage: backstage.holds(entry),
+            leads: leading.as_deref() == Some(entry.path.as_str()),
+            ..info(entry, &vault)
+        })
+        .collect();
     notes.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(notes)
 }

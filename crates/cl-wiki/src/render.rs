@@ -81,6 +81,9 @@ pub struct RenderCtx<'a> {
     functions: std::cell::OnceCell<HashMap<&'a str, Vec<&'a Symbol>>>,
     /// The symbols programs start at, of every unit.
     entry_points: std::cell::OnceCell<std::collections::HashSet<&'a str>>,
+    /// The name of the unit that is the app, if one is
+    /// (`units::main_program`).
+    main_program: std::cell::OnceCell<Option<String>>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -140,6 +143,7 @@ impl<'a> RenderCtx<'a> {
             dirs: index::Dirs::new(plan),
             functions: std::cell::OnceCell::new(),
             entry_points: std::cell::OnceCell::new(),
+            main_program: std::cell::OnceCell::new(),
         };
         ctx.summaries = plan
             .notes

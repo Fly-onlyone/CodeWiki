@@ -46,6 +46,15 @@ impl<'a> Dirs<'a> {
 }
 
 impl RenderCtx<'_> {
+    /// Whether the note is the flow of the program a newcomer means by "the
+    /// app": the lists of flows begin with it.
+    fn starts_the_app(&self, note: &Planned) -> bool {
+        let main = self.main_program.get_or_init(|| {
+            crate::units::main_program(&self.repo.units).map(|unit| unit.name.clone())
+        });
+        matches!(&note.subject, Subject::StartupFlow { krate, .. } if Some(krate) == main.as_ref())
+    }
+
     pub(super) fn render_operations(&self, doc: &mut Doc, note: &Planned) {
         let units = &self.repo.units.list;
         let role = |path: &str| -> &str {
@@ -140,7 +149,7 @@ impl RenderCtx<'_> {
             .copied()
             .filter(|n| !matches!(n.kind, NoteKind::Index | NoteKind::Home))
             .collect();
-        notes.sort_by_key(|a| a.title.to_lowercase());
+        notes.sort_by_key(|n| (!self.starts_the_app(n), n.title.to_lowercase()));
         let bullets: Vec<String> = notes
             .iter()
             .filter_map(|n| {
@@ -216,7 +225,7 @@ impl RenderCtx<'_> {
                 .iter()
                 .filter(|n| n.dir == zone && !matches!(n.kind, NoteKind::Index | NoteKind::Home))
                 .collect();
-            notes.sort_by(|a, b| a.title.cmp(&b.title));
+            notes.sort_by_key(|n| (!self.starts_the_app(n), &n.title));
             notes
         };
         let zone_link = |zone: &str, label: &str| -> Option<String> {

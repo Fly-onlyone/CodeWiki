@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 use cl_core::{Language, Symbol};
 use cl_parse::PmInfo;
 
+use crate::backstage::is_backstage_path;
+
 mod detect;
 mod discover;
 mod package_json;
@@ -171,6 +173,90 @@ impl Units {
         // No unit at all is no Rust either.
         !self.list.is_empty() && self.list.iter().all(Unit::is_rust)
     }
+}
+
+/// What a program with a window of its own, or a page in a browser, is built
+/// on, in the languages mapped here; `-` and `_` read the same.
+const WINDOW_TOOLKITS: [&str; 30] = [
+    "gpui",
+    "gpui_kit",
+    "tauri",
+    "winit",
+    "eframe",
+    "iced",
+    "slint",
+    "dioxus",
+    "gtk4",
+    "bevy",
+    "leptos",
+    "yew",
+    "electron",
+    "react_dom",
+    "react_native",
+    "expo",
+    "next",
+    "nuxt",
+    "vue",
+    "svelte",
+    "@angular/core",
+    "solid_js",
+    "pyqt5",
+    "pyqt6",
+    "pyside6",
+    "kivy",
+    "textual",
+    "streamlit",
+    "avalonia",
+    "fyne.io/fyne/v2",
+];
+
+/// The program a newcomer means by "the app": of those with a window, if
+/// there are any, the one built from the most parts of the repository. Tests,
+/// benchmarks and tools are never it. `None` when nothing here is a program.
+pub(crate) fn main_program(units: &Units) -> Option<&Unit> {
+    let same = |name: &str| name.replace('-', "_").to_lowercase();
+    let by_name: HashMap<String, usize> = units
+        .list
+        .iter()
+        .enumerate()
+        .flat_map(|(index, unit)| [(same(&unit.name), index), (same(&unit.package), index)])
+        .collect();
+    let parts = |start: usize| {
+        let mut seen = HashSet::from([start]);
+        let mut next = vec![start];
+        while let Some(unit) = next.pop() {
+            for dep in &units.list[unit].deps {
+                if let Some(&dep) = by_name.get(&same(dep))
+                    && seen.insert(dep)
+                {
+                    next.push(dep);
+                }
+            }
+        }
+        seen.len()
+    };
+    let windowed = |unit: &Unit| {
+        unit.deps
+            .iter()
+            .any(|dep| WINDOW_TOOLKITS.contains(&same(dep).as_str()))
+    };
+    units
+        .list
+        .iter()
+        .enumerate()
+        .filter(|(_, unit)| {
+            let program = unit.has_bin || !unit.entries.is_empty();
+            // A file in its folder stands for the unit.
+            program && !unit.tests && !is_backstage_path(&join(&unit.dir, "main"))
+        })
+        .max_by_key(|(index, unit)| {
+            (
+                windowed(unit),
+                parts(*index),
+                std::cmp::Reverse(unit.name.as_str()),
+            )
+        })
+        .map(|(_, unit)| unit)
 }
 
 /// Language family: one unit never mixes two of these.

@@ -8,7 +8,7 @@ use axum::extract::{DefaultBodyLimit, MatchedPath, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use cl_core::hash::{constant_time_eq, hmac_sha256};
 use cl_core::proposal_review::{self, Mode};
@@ -187,6 +187,7 @@ pub fn routes(state: AppState) -> Router {
         .route("/repos/{id}/overview", get(repo_overview))
         .route("/repos/{id}/notes", get(list_notes))
         .route("/repos/{id}/note", get(read_note).put(write_note))
+        .route("/repos/{id}/backstage", put(place_folder))
         .route("/repos/{id}/explanations", get(list_explanations))
         .route(
             "/repos/{id}/explanation",

@@ -31,6 +31,7 @@ mod illustration;
 mod instance;
 mod legacy_entries;
 mod live;
+mod long_list;
 mod markdown;
 mod motion;
 mod mui;
@@ -66,7 +67,7 @@ mod zoom;
 use std::rc::Rc;
 
 use cl_client::{Backend, encode};
-use gpui_kit::base::motion::{Presence, Transition};
+use gpui_kit::base::motion::{MotionReveal, Presence, Transition};
 use gpui_kit::base::{
     GlobalState, MarkdownNode, RangeHighlight, TextView, TextViewState, markdown_ast,
 };
@@ -89,7 +90,7 @@ use markdown::NOTE_SCHEME;
 use mui::autocomplete::{Choice, Group, Listbox};
 use mui::button::{Button, IconButton};
 use mui::feedback::{self, Tone};
-use mui::list::{self, ListFolder, ListItemButton};
+use mui::list::{self, ListItemButton};
 use mui::menu::{AnchorBounds, Menu, MenuItem, MenuSection};
 use mui::motion::{Enter, EnterExt as _, EnterPresets as _};
 use mui::surfaces;
@@ -284,6 +285,11 @@ struct NoteInfo {
     path: String,
     title: String,
     state: String,
+    /// It is about code that is no part of the product, and is listed
+    /// behind the scenes.
+    backstage: bool,
+    /// It is the flow that starts the app, the first of the flows.
+    leads: bool,
 }
 
 #[derive(Clone)]
@@ -342,6 +348,9 @@ enum MenuTarget {
     Tab(usize),
     /// The sidebar's row of the note at this vault path.
     Note(String),
+    /// The sidebar's row of this folder of the vault, and whether it is
+    /// behind the scenes.
+    Folder { folder: String, backstage: bool },
 }
 
 /// A menu that a right-click opened where the pointer was.
@@ -369,6 +378,11 @@ enum ContextCommand {
     OpenInNewTab(String),
     Reveal(String),
     CopyPath(String),
+    /// Move a folder of the vault behind the scenes, or back to the code.
+    Place {
+        folder: String,
+        behind: bool,
+    },
 }
 
 /// A note being edited.

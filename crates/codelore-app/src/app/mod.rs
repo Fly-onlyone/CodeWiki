@@ -18,6 +18,7 @@ mod render;
 mod repos;
 mod search;
 mod sidebar;
+mod sidebar_list;
 mod tabs;
 mod toolbar;
 mod tray_status;

@@ -109,7 +109,7 @@ impl AppView {
             && sidebar_tree::opens_folder(self.shown_note.as_deref(), path)
         {
             self.shown_note = Some(path.clone());
-            if self.folders.reveal(path) {
+            if self.folders.reveal(path, self.is_backstage(path)) {
                 self.save_folders();
             }
         }

@@ -31,6 +31,9 @@ const MAP_HEADINGS: [(&str, &str); 6] = [
 /// How the title of a folder's overview ends.
 const OVERVIEW_TITLE: &str = " — Map of Content";
 
+/// The list of code that is no part of the product.
+pub const BACKSTAGE: &str = "Behind The Scenes";
+
 /// What the zone in the folder `zone` is called. A zone of the owner's has
 /// the name its folder gives it: `06-Runbooks` is Runbooks.
 pub fn zone_label(zone: &str) -> String {

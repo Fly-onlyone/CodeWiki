@@ -129,6 +129,18 @@ impl AppView {
                     ));
                 }
             }
+            MenuTarget::Folder { folder, backstage } => {
+                let (label, icon) = if *backstage {
+                    ("Move to Code", icons::FOLDER)
+                } else {
+                    ("Move to Behind The Scenes", icons::BACKSTAGE)
+                };
+                let place = ContextCommand::Place {
+                    folder: folder.clone(),
+                    behind: !backstage,
+                };
+                items.push((place, label, icon));
+            }
         }
         items
     }
@@ -194,6 +206,52 @@ impl AppView {
                     cx.write_to_clipboard(ClipboardItem::new_string(file));
                 }
             }
+            ContextCommand::Place { folder, behind } => self.place_folder(folder, behind, cx),
+        }
+    }
+
+    /// Move the folder `folder` of the vault behind the scenes, or back to
+    /// the code: for everybody who reads this wiki, since the choice is kept
+    /// in it.
+    fn place_folder(&mut self, folder: String, behind: bool, cx: &mut Context<Self>) {
+        let Some(id) = self.repo.as_ref().map(|repo| repo.id.clone()) else {
+            return;
+        };
+        let rev = self.backend_status.notes_rev;
+        let open = id.clone();
+        self.settings_request(
+            cx,
+            move |b| {
+                b.put(
+                    &format!("/v1/repos/{id}/backstage"),
+                    &json!({ "folder": folder, "behind": behind }),
+                )?;
+                b.get(&format!("/v1/repos/{id}/notes"))
+            },
+            move |this, result, cx| match result {
+                // Unless another repository was opened meanwhile.
+                Ok(notes) if this.repo.as_ref().is_some_and(|repo| repo.id == open) => {
+                    this.take_read_list(parse_notes(&notes), rev, cx);
+                }
+                Ok(_) => {}
+                Err(error) => this.error = Some(format!("Could not move the folder: {error}")),
+            },
+        );
+    }
+
+    /// A press of the right button on a folder's row of the sidebar: its
+    /// menu.
+    pub(crate) fn folder_secondary(
+        &mut self,
+        (folder, backstage): (String, bool),
+        button: MouseButton,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if button == MouseButton::Right {
+            let target = MenuTarget::Folder { folder, backstage };
+            self.open_context_menu(target, at, window, cx);
         }
     }
 
@@ -246,7 +304,7 @@ impl AppView {
         if !self.sidebar_filter.read(cx).value().is_empty() {
             self.clear_filter(window, cx);
         }
-        if self.folders.reveal(&path) {
+        if self.folders.reveal(&path, self.is_backstage(&path)) {
             self.save_folders();
         }
         self.reveal = Some(Reveal {

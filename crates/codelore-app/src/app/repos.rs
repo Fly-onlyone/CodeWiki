@@ -501,6 +501,9 @@ pub(crate) fn parse_notes(value: &Value) -> Vec<NoteInfo> {
                 path: n["path"].as_str()?.to_string(),
                 title: n["title"].as_str()?.to_string(),
                 state: n["state"].as_str().unwrap_or("").to_string(),
+                // An older backend says neither.
+                backstage: n["backstage"].as_bool().unwrap_or(false),
+                leads: n["leads"].as_bool().unwrap_or(false),
             })
         })
         .collect()

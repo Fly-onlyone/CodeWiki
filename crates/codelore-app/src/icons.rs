@@ -134,6 +134,10 @@ pub fn for_theme(name: &str) -> Glyph {
     }
 }
 
+/// The folder behind the scenes: tests, benchmarks and the maintainers'
+/// tools.
+pub const BACKSTAGE: Glyph = REFACTOR;
+
 /// The app's own logo, the same art as its Windows icon, served under this
 /// path. Draw it with `img(icons::LOGO)`.
 pub const LOGO: &str = "logo/codelore.png";

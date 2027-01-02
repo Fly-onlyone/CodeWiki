@@ -64,6 +64,7 @@ impl AppView {
                     )
                 });
         }
+        let sidebar = (self.sidebar_shown > 0.0).then(|| self.sidebar(window, cx));
         h_flex()
             .flex_1()
             .min_h_0()
@@ -83,7 +84,7 @@ impl AppView {
                         .overflow_hidden()
                         .relative()
                         .child(self.sky_behind(backdrop::SIDEBAR))
-                        .child(self.sidebar(cx)),
+                        .children(sidebar),
                 )
             })
             .child(

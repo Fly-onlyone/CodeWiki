@@ -9,8 +9,17 @@ impl AppView {
                 path: &note.path,
                 title: &note.title,
                 label: note_label(&note.title).to_string(),
+                backstage: note.backstage,
+                leads: note.leads,
             })
             .collect()
+    }
+
+    /// Whether the sidebar lists the note at `path` behind the scenes.
+    pub(crate) fn is_backstage(&self, path: &str) -> bool {
+        self.notes
+            .iter()
+            .any(|note| note.backstage && note.path == path)
     }
 
     /// The sidebar's filter now holds `text`: list the notes it leaves for
@@ -180,9 +189,9 @@ impl AppView {
     }
 
     /// Open the sidebar's folder `id` when it is closed, close it when it is
-    /// open.
-    pub(crate) fn toggle_folder(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.folders.toggle(id);
+    /// open, with the folders `joined` into its row.
+    pub(crate) fn toggle_folder(&mut self, id: &str, joined: &[String], cx: &mut Context<Self>) {
+        self.folders.toggle(id, joined);
         self.save_folders();
         cx.notify();
     }
@@ -197,8 +206,11 @@ impl AppView {
 
     /// Open every folder of the sidebar.
     pub(crate) fn expand_folders(&mut self, cx: &mut Context<Self>) {
-        let ids = sidebar_tree::folder_ids(self.notes.iter().map(|note| note.path.as_str()));
-        if self.folders.expand_all(ids.iter().map(String::as_str)) {
+        let notes = self.sidebar_notes();
+        let zones = sidebar_tree::layout(&notes, "");
+        let mut folders = self.folders.clone();
+        if folders.expand_all(sidebar_tree::folder_ids(&zones)) {
+            self.folders = folders;
             self.save_folders();
         }
         cx.notify();
@@ -212,8 +224,8 @@ impl AppView {
         }
     }
 
-    pub(crate) fn sidebar(&self, cx: &mut Context<Self>) -> Div {
-        let list = self.sidebar_list(cx);
+    pub(crate) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let list = self.sidebar_list(window, cx);
         let head = self.sidebar_head(cx);
         let theme = cx.theme();
         v_flex()
@@ -250,108 +262,6 @@ impl AppView {
             // however long their list is.
             .child(glass::hairline(cx))
             .child(self.settings_entry(cx))
-    }
-
-    /// The notes of the sidebar, by zone and folder, as the filter leaves
-    /// them.
-    fn sidebar_list(&self, cx: &mut Context<Self>) -> Div {
-        let current = match &self.page {
-            Page::Note { path, .. } => path.as_str(),
-            _ => "",
-        };
-        let notes = self.sidebar_notes();
-        let filter = self.sidebar_filter.read(cx).value().to_string();
-        let filtering = !filter.trim().is_empty();
-        let keyed = self.filter_highlight();
-        // The row whose menu is open is marked while it is.
-        let menu_on = match self.context_menu.as_ref().map(|menu| &menu.target) {
-            Some(MenuTarget::Note(path)) => path.as_str(),
-            _ => "",
-        };
-        let reveal = self.reveal.as_ref();
-        let item = |row: &sidebar_tree::Row, level: usize, cx: &mut Context<Self>| {
-            let note = row.note;
-            let path = note.path.to_string();
-            let pressed = path.clone();
-            let view = cx.entity().downgrade();
-            let placed = reveal
-                .filter(|reveal| reveal.path == note.path)
-                .map(|reveal| reveal.row.clone());
-            let icon = match note.title {
-                "_index" => icons::OVERVIEW,
-                WIKI_MAP => icons::MAP,
-                _ => icons::NOTE,
-            };
-            ListItemButton::new(
-                SharedString::from(format!("note:{}", note.path)),
-                note.label.clone(),
-            )
-            .found(row.matched.clone())
-            .icon(icon)
-            .tint(icons::tint(icon, cx))
-            .level(level)
-            .selected(note.path == current)
-            .highlighted((!menu_on.is_empty() && note.path == menu_on) || keyed == Some(note.path))
-            .placed(placed)
-            // Ctrl+click opens the note in a tab of its own.
-            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                this.open_note_for_user(path.clone(), event.modifiers().control, cx)
-            }))
-            .on_secondary(move |button, at, window, cx| {
-                _ = view.update(cx, |this, cx| {
-                    this.note_secondary(pressed.clone(), button, at, window, cx)
-                });
-            })
-        };
-
-        let mut list = v_flex().pb_2();
-        let zones = sidebar_tree::layout(&notes, &filter);
-        if filtering && zones.is_empty() {
-            list = list.child(
-                surfaces::text(Variant::Body2, "No notes match")
-                    .px_4()
-                    .py_3()
-                    .text_color(cx.theme().muted_foreground),
-            );
-        }
-        for zone in zones {
-            let label = if zone.name.is_empty() {
-                "Vault".to_string()
-            } else {
-                zone_label(zone.name)
-            };
-            list = list.child(list::subheader(label, cx));
-            for folder in zone.folders {
-                let Some(id) = folder.id else {
-                    for row in &folder.rows {
-                        list = list.child(item(row, 0, cx));
-                    }
-                    continue;
-                };
-                let rows: Vec<ListItemButton> =
-                    folder.rows.iter().map(|r| item(r, 1, cx)).collect();
-                let folder_row = ListFolder::new(
-                    format!("folder:{id}"),
-                    folder.name.to_string(),
-                    icons::FOLDER,
-                    icons::EXPAND,
-                )
-                .tint(icons::tint(icons::FOLDER, cx))
-                .rows(rows);
-                // While the filter holds text, every folder it leaves is
-                // shown open, and the remembered set is left as it is.
-                let folder_row =
-                    folder_row.open(sidebar_tree::drawn_open(&self.folders, &id, filtering));
-                list = list.child(if filtering {
-                    folder_row.found(folder.matched)
-                } else {
-                    folder_row.on_toggle(
-                        cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_folder(&id, cx)),
-                    )
-                });
-            }
-        }
-        list
     }
 
     /// The sidebar's header, with the repository's name and its buttons,

@@ -209,7 +209,7 @@ $NoGpuCases = @(
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "FB2", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
-    "EF1", "EF2", "EF3", "LW1", "FD1", "FD2", "SL1",
+    "EF1", "EF2", "EF3", "LW1", "FD1", "FD2", "SL1", "FT1", "FT2",
     "BK1"
 )
 # What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
@@ -234,6 +234,8 @@ $CaseNeeds = @{
     "FD1" = @("C1", "C5", "D2", "E1", "E3")
     "FD2" = @("C1", "C5", "D2", "E1", "E3")
     "SL1" = @("C1", "C5", "D2", "E1", "E3")
+    "FT1" = @("C1", "C5", "D2", "E1", "E3")
+    "FT2" = @("C1", "C5", "D2", "E1", "E3")
     "WF1" = @("C1", "C5")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
@@ -2590,6 +2592,8 @@ function Get-AppPoint {
 $layout = @{
     neutral     = @(600, 17)    # the middle of the title bar: hovers nothing
     sidebarRow  = @(124, 282)   # Code > Overview, a sidebar row that is not open (34 more since 0.13.0: the switch Features, Folders)
+    switchFeatures = @(76, 113)  # the switch under the sidebar's header
+    switchFolders  = @(204, 113)
     sidebarRow2 = @(124, 558)   # Build And Release > Build and Test, with the window at 992x688
     homeIcon    = @(333, 61)    # the toolbar's Home icon button
     recentIcon  = @(397, 61)    # the toolbar's Open recent icon button, after Back
@@ -6119,7 +6123,7 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
 # Folders nest, tests and tools are in "Behind The Scenes", and a set of open folders saved by an
 # older version, where every folder stood at the top, still shows. The guest's repository cl-core has
 # the folder 01-Core/cl-core/secret.
-$layout.codeFolder = @(124, 284)    # Code > cl-core, the first folder
+$layout.codeFolder = @(124, 318)    # Code > cl-core, the first folder
 Test-Case "FD1" "Folders nest, and open folders of an older version still show" "a set saved by 0.11 with only the inner folder open shows both folders open; a click on the outer one closes both; the app saves the set in the new form" {
     $taken = @()
     $repoId = "$((Invoke-GuestBackendScript -Script "Get-RepoId 'cl-core'").Output)".Trim()
@@ -6210,6 +6214,95 @@ Test-Case "SL1" "The search list shows several notes, and a row opens its own hi
             -Observed "the app's log after Enter: '$line'; read the screenshots: (1) under Notes three rows, each with a line of text, then Symbols with a row; (2) the symbol's row is marked; (3) the page of that symbol"
     } finally {
         Stop-GuestApp
+    }
+}
+
+# ---------------------------------------------------------------- FT, the features of 0.13.0
+# A list in the wiki's .codelore\features.json gives the project a first page and a page for each
+# feature. It is written by hand here, which is allowed, so no coding agent and no check of its text
+# takes part. Until somebody uses the switch, a project with a list shows its features.
+$guestFeatures = Join-Path $guestRepo "obsidian\.codelore\features.json"
+function Set-GuestFeatures {
+    Invoke-GuestScript -Script @"
+Set-Content -Encoding utf8 '$guestFeatures' '{ "schema": 1, "project": { "name": "The Core", "says": "What every program of CodeLore shares." }, "features": [ { "name": "Secrets", "icon": "key", "says": "Keeps a password so that no other user can read it.", "members": ["01-Core/cl-core/secret"] }, { "name": "Shared Parts", "icon": "box", "says": "Small things every program needs.", "members": ["01-Core/cl-core"], "close": ["Secrets"] } ] }'
+Remove-Item (Join-Path `$env:APPDATA 'CodeLore\sidebar_view.txt') -ErrorAction SilentlyContinue
+"@ | Out-Null
+}
+function Clear-GuestFeatures {
+    Invoke-GuestScript -Script @"
+Remove-Item '$guestFeatures' -ErrorAction SilentlyContinue
+Remove-Item (Join-Path `$env:APPDATA 'CodeLore\sidebar_view.txt') -ErrorAction SilentlyContinue
+"@ | Out-Null
+    Invoke-GuestBackendScript -Script @'
+$id = Get-RepoId 'cl-core'
+Invoke-Backend POST "/v1/repos/$id/update" @{}
+'@ | Out-Null
+}
+
+Test-Case "FT1" "A project with a list of features opens on them" "the app opens on the first page, a click on a card opens the feature's page, and a sync writes a note for each feature" {
+    $taken = @()
+    try {
+        Stop-GuestApp
+        Set-GuestFeatures
+        $synced = Invoke-GuestBackendScript -Script @'
+$id = Get-RepoId 'cl-core'
+Invoke-Backend POST "/v1/repos/$id/update" @{}
+'@
+        $notes = "$((Invoke-GuestScript -Script "(Get-ChildItem '$guestRepo\obsidian\Features' -Filter *.md).Name -join ', '").Output)".Trim()
+        Start-GuestApp -Arguments $guestRepo
+        $first = Wait-AppPage -Kind features -TimeoutSec 15 -PassThru
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "features-first-page"
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "feature:Shared Parts"
+        $page = Wait-AppPage -Kind feature -TimeoutSec 15 -PassThru
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "feature-page"
+        $ok = $first -and $page -and $notes -match "Secrets.md" -and $notes -match "Shared Parts.md"
+        Add-Result -Id "FT1" -Title "A project with a list of features opens on them" -Expect "pages 'features' and 'feature' drawn; Features\Secrets.md and Features\Shared Parts.md written" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "the log: '$first', then '$page'; the notes after the sync: '$notes'; read the screenshots: (1) title The Core with its sentence, What It Does with two cards (a key, a box), the sidebar with Features chosen in the switch, the two features with their counts, and Behind The Scenes last; (2) the page of Shared Parts with its icon, its sentence, its notes, Where In The Code with cl-core, and Secrets under Close To It"
+    } finally {
+        Stop-GuestApp
+        Clear-GuestFeatures
+    }
+}
+
+Test-Case "FT2" "The switch between features and folders is kept" "a click on Folders shows the tree by folder and the app keeps the choice; without a list Features shows the packages" {
+    $taken = @()
+    $read = "if (Test-Path `$env:APPDATA\CodeLore\sidebar_view.txt) { (Get-Content `$env:APPDATA\CodeLore\sidebar_view.txt -Raw).Trim() } else { '(not set)' }"
+    try {
+        Stop-GuestApp
+        Set-GuestFeatures
+        Start-GuestApp -Arguments $guestRepo
+        Wait-AppPage -Kind features -TimeoutSec 15
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        $x, $y = Get-LayoutPoint -Info $info -Name "switchFolders"
+        Send-RestedClick -X $x -Y $y
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "switch-folders"
+        $folders = (Invoke-GuestScript -Script $read).Output.Trim()
+        $x, $y = Get-LayoutPoint -Info $info -Name "switchFeatures"
+        Send-RestedClick -X $x -Y $y
+        Wait-ScreenSettled -TimeoutSec 3
+        $features = (Invoke-GuestScript -Script $read).Output.Trim()
+        Stop-GuestApp
+        Invoke-GuestScript -Script "Remove-Item '$guestFeatures' -ErrorAction SilentlyContinue" | Out-Null
+        Start-GuestApp -Arguments $guestRepo
+        Wait-AppPage -Kind features -TimeoutSec 15
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "switch-packages"
+        $ok = $folders -eq "folders" -and $features -eq "features"
+        Add-Result -Id "FT2" -Title "The switch between features and folders is kept" -Expect "sidebar_view.txt: folders after the first click, features after the second" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "sidebar_view.txt after the click on Folders '$folders', after the click on Features '$features'; read the screenshots: (1) Folders is filled and bold and the headings Wiki, How It Fits Together and Code are back; (2) without a list, Packages with cl-core in the sidebar, and on the page one line on how to get the features"
+    } finally {
+        Stop-GuestApp
+        Clear-GuestFeatures
     }
 }
 

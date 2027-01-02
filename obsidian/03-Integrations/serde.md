@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde
 
-> External crate `serde`, imported by 35 source files.
+> serde turns Rust structs and enums into data formats and back.
 
 ## What it does
 

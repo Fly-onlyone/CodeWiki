@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # Level
 
-> `Level` enum defined in `cl_wiki::level` with 2 methods.
+> How serious is a finding?
 
 ## What it does
 

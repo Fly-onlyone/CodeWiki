@@ -4,7 +4,7 @@ tags: [core, cl-parse]
 
 # ParsedFile
 
-> `ParsedFile` struct defined in `cl_parse::rust`.
+> `ParsedFile` is what a language extractor hands back for one source file.
 
 ## What it does
 

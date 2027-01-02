@@ -48,6 +48,7 @@ The text view keeps the parser it got with the page's first nonce, so every late
 
 ## Depends on
 
+- [[Names Module]] — uses `link_alias`, `map_heading`
 - [[cl-client]] — uses `encode`
 - [[codelore-app]] — uses `note_label`
 
@@ -57,7 +58,7 @@ The text view keeps the parser it got with the page's first nonce, so every late
 
 ## Tested by
 
-9 tests inline in `crates/codelore-app/src/markdown.rs`.
+10 tests inline in `crates/codelore-app/src/markdown.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 

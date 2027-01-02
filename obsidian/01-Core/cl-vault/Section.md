@@ -4,7 +4,7 @@ tags: [core, cl-vault]
 
 # Section
 
-> `Section` struct defined in `cl_vault::note`.
+> One `## ` section of a note: its heading text and its body.
 
 ## What it does
 
@@ -33,9 +33,10 @@ Declared as `pub struct Section`.
 
 11 tests inline in `crates/cl-vault/src/note.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`, `crates/cl-wiki/tests/pipeline/testing_notes.rs`, `crates/cl-wiki/tests/pipeline/unmapped.rs`
-- and 1 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`, `crates/cl-wiki/tests/pipeline/testing_notes.rs`
+- and 2 more
 
 ```sh
 cargo test -p cl-vault --lib note::

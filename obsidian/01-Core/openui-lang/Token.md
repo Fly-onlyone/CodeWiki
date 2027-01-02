@@ -4,7 +4,7 @@ tags: [core, openui-lang]
 
 # Token
 
-> `Token` enum defined in `openui_lang::lexer`.
+> `Token` is one word of OpenUI Lang, the small text language CodeLore uses to describe pictures in notes.
 
 ## What it does
 

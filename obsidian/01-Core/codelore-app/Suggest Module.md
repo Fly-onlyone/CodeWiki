@@ -38,7 +38,9 @@ The root view catches Up, Down and Escape while the list is open and calls `up`,
 - `const LIST_PADDING: f32` — `autocomplete.rs`, `LIST_PADDING`: the space above and below the rows.
 - `const SUBHEADER_HEIGHT: f32` — `list.rs`, `SUBHEADER_HEIGHT`: a group's heading.
 - `const TWO_LINE_HEIGHT: f32` — `list.rs`, `TWO_LINE_HEIGHT`: a row with a quieter line under its label.
-- `pub fn fit(groups: &[(&'static str, Vec<HitTarget>)], window_height: f32) -> Vec<usize>` — how many hits of each of `groups` the list shows when the window is `window_height` high: only whole rows, and a group's heading only with its first row. Each group gets its first row before any gets a second, and so on, as the search deals the places out in turns, so a long group of notes does not push the symbols out of the list. Always at least the first row of the first group that has one, even in a window too low for it.
+- `const LEAD_ROWS: usize` — how many rows the group of the best hit gets before the others share.
+- `fn row_height(hit: &HitTarget) -> f32` — private function, returns `f32`; called by `fit`.
+- `fit` — how many hits of each of `groups` the list shows when the window is `window_height` high: only whole rows, and a group's heading only with its first row. The group `lead`, which holds the best hit, gets up to `LEAD_ROWS` rows first, as long as one row of another group still fits after them: with one row for each group a question showed a single note, and the right one was the second. The rest is dealt out in turns, as the search deals its places, so that a long group of notes does not push the symbols out of the list. Always at least the first row of the first group that has one, even in a window too low for it.
 - [[Suggestions]] — struct
 
 ## Depends on
@@ -51,7 +53,7 @@ The root view catches Up, Down and Escape while the list is open and calls `up`,
 
 ## Tested by
 
-10 tests inline in `crates/codelore-app/src/suggest.rs`.
+11 tests inline in `crates/codelore-app/src/suggest.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 

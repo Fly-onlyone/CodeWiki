@@ -4,7 +4,7 @@ tags: [integration]
 
 # sentry
 
-> External crate `sentry`, imported by 4 source files.
+> Sentry is an error tracking service.
 
 ## What it does
 

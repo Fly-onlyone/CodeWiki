@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # PythonTests
 
-> `PythonTests` struct defined in `cl_wiki::testmap::python` with 8 methods.
+> The Python entry in the test map's list of languages.
 
 ## What it does
 

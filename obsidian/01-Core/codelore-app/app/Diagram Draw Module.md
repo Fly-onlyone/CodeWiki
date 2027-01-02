@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Diagram Draw Module
 
-> Module `codelore_app::app::diagram_draw` defining 1 items, including `diagram_block`.
+> Notes can hold Mermaid diagrams.
 
 ## What it does
 

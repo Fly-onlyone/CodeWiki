@@ -4,7 +4,7 @@ tags: [integration]
 
 # gpui_kit
 
-> External crate `gpui_kit`, imported by 21 source files.
+> GPUI Kit (`gpui_kit`) is the user interface toolkit of the desktop app.
 
 ## What it does
 

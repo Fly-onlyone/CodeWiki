@@ -4,7 +4,7 @@ tags: [integration]
 
 # rmcp
 
-> External crate `rmcp`, imported by 10 source files.
+> `rmcp` is the Rust SDK for the Model Context Protocol (MCP), the protocol coding agents use to call tools.
 
 ## What it does
 

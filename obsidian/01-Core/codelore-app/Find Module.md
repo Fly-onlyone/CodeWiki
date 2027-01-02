@@ -46,9 +46,9 @@ In the app, `mark_finds` paints the matches in the note's view, the current one 
 
 ## Used by
 
+- [[Sidebar Tree Module]] — from `folder`, `layout`
 - [[codelore-app]] — from `AppView`
 - [[Home Module]] — from `path_matches`
-- [[Sidebar Tree Module]] — from `layout`
 
 ## Tested by
 

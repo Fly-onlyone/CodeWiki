@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # Inner
 
-> `Inner` struct defined in `cl_server`.
+> `Inner` is the shared state of the whole backend: the config and every lock, counter and job that handlers must share.
 
 ## What it does
 

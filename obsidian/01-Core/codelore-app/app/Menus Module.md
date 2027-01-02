@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Menus Module
 
-> Module `codelore_app::app::menus` defining 2 items, including `recent_menu_entries` and `theme_menu_item`.
+> This file holds the app's popup menus: the theme menu, the Open recent menu and the right-click menu of tabs and sidebar notes.
 
 ## What it does
 

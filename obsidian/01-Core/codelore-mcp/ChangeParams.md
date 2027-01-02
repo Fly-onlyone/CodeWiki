@@ -4,7 +4,7 @@ tags: [core, codelore-mcp]
 
 # ChangeParams
 
-> `ChangeParams` struct defined in `codelore_mcp::params`.
+> `ChangeParams` is the argument of the two tools that judge a change: `get_change_risk` and `get_impacted_tests`.
 
 ## What it does
 

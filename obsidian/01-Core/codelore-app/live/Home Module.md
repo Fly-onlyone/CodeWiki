@@ -41,8 +41,8 @@ Missing projects get their own "Folder not found" section, with a Remove button,
 ## Depends on
 
 - [[Doc Module]] — uses `Row`, `aside`, `detail`, `new`
-- [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
+- [[Doc]] — uses `Doc`, `heading`, `new`
 - [[Find Module]] — uses `word_start`
 - [[Kept (live)]] — uses `Kept`
 - [[Project]] — uses `Project`

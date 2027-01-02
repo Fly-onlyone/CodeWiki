@@ -41,20 +41,21 @@ Members:
 
 - [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
 - [[Manifests Module]] — from `cargo`, `central_version`, `cfamily`, `declared`
+- [[cl-wiki]] — from `render_crate`, `render_operations`, `render_type`, `unit_of_crate`
 - [[Repo]] — from `is_test_module`, `module_count`, `top_modules`, `unit_of`
 - [[Units]] — from `Units`, `all_rust`, `by_name`, `of_file`
-- [[cl-wiki]] — from `render_crate`, `render_type`, `unit_of_crate`
 - [[Stages Module]] — from `build_note`, `module_notes`, `owners`
 - [[Discover Module]] — from `add_crates`, `add_group`
 - [[Plan Module]] — from `module_dir`
 
 ## Tested by
 
-20 tests in `crates/cl-wiki/src/units/tests.rs`.
+21 tests in `crates/cl-wiki/src/units/tests.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/retire.rs`
-- and 3 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- and 4 more
 
 ```sh
 cargo test -p cl-wiki --lib units::tests::

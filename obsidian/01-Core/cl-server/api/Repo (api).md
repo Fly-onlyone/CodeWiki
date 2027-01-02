@@ -24,7 +24,7 @@ Declared as `pub(super) struct Repo`.
 
 Members:
 
-- `pub(super) fn open(state: &AppState, id: &str) -> Result<Self>` — internal method, returns `Result<Self>`; called by `approve_proposal`, `ask`, `blast_radius`, `change_risk` and 37 more.
+- `pub(super) fn open(state: &AppState, id: &str) -> Result<Self>` — internal method, returns `Result<Self>`; called by `approve_proposal`, `ask`, `blast_radius`, `change_risk` and 38 more.
 - `pub(super) fn index(&self) -> Result<Index>` — internal method, returns `Result<Index>`.
 - `pub(super) fn vault(&self) -> PathBuf` — internal method, returns `PathBuf`.
 
@@ -40,7 +40,7 @@ Members:
 ## Used by
 
 - [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `coverage`, `create_decision`
-- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `read_explanation`, `read_note`
+- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `place_folder`, `read_explanation`
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
 - [[Repos Module (api)]] — from `approve_everything`, `reindex_repo`, `run_update`

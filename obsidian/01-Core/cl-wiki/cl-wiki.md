@@ -37,6 +37,7 @@ Modules:
 
 - [[Agentdocs Module]] — keeps a compact project briefing inside `CLAUDE.md` and `AGENTS.md`.
 - [[Analyze Module]] — graph metrics for a scanned repository.
+- [[Backstage Module]] — behind the scenes: the folders of the wiki about code that is no part of the product.
 - [[Briefing Module]] — the briefing a coding agent is given when it starts a session.
 - [[Ci Module]] — findings for continuous integration, as text, SARIF or JUnit.
 - [[Commands Module]] — the commands that build, check and test a repository, read off its build files, each with what it does.
@@ -53,6 +54,7 @@ Modules:
 - [[Health Module]] — code health: dead code, documentation drift and per-file health scores.
 - [[Level Module]] — severity of a finding, shared by the analyses and the CI report.
 - [[Manifests Module]] — what a repository's build files say about a package from outside it: the version asked for, the version locked, the features turned on, and what the package is.
+- [[Opening Module]] — the sentence under a note's title, taken from its explanation.
 - [[Plan Module]] — concept selection: decide which notes a repository gets.
 - [[Pm Module]] — the commands of a JavaScript or TypeScript package, written for its package manager (`npm`, `pnpm`, `yarn` or `bun`; see `cl_parse::jsbuild` for how the manager is found).
 - [[Query Module]] — Read-side queries served to the app and to agents.
@@ -80,8 +82,8 @@ Defined at the crate root:
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
 - [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNIT_FILES`, `MAX_UNREACHED`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
-- [[Filemap Module]] — uses `MAX_FILES_LISTED`, `folder`, `folder_summary`, `home_summary`
 - [[RenderCtx]] — uses `composition`, `dep_bullets`, `entry_label`, `link`
+- [[Filemap Module]] — uses `MAX_FILES_LISTED`, `folder_summary`, `home_summary`, `mixed_sentence`
 - [[Words Module]] — uses `count`, `join_and`, `one_line`, `path_span`
 
 ## Used by
@@ -94,9 +96,10 @@ Defined at the crate root:
 
 ## Tested by
 
-126 tests inline in the crate's source files, and 119 in test files beside them.
+134 tests inline in the crate's source files, and 120 in test files beside them.
 
 - [[Tests of cl-wiki]]
+- [[Tests of cl-wiki (explanations.rs)]]
 - [[Tests of cl-wiki (pipeline.rs)]]
 
 ```sh

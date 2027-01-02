@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # Planned
 
-> `Planned` struct defined in `cl_wiki::plan`.
+> `Planned` is one note that the wiki should have, decided before any text is written.
 
 ## What it does
 

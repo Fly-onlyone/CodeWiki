@@ -48,16 +48,15 @@ Callers use `dir` as the base for every metadata file, such as the manifest path
 3 tests inline in `crates/cl-core/src/vault_meta.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
-- and 9 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
+- and 10 more
 
 ```sh
 cargo test -p cl-core --lib vault_meta::
 cargo test -p cl-server --test api
 cargo test -p cl-wiki --test briefing
 cargo test -p cl-wiki --test explanations
-cargo test -p cl-wiki --test pipeline
 ```
 
 ## What the tests protect

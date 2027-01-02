@@ -4,7 +4,7 @@ tags: [integration]
 
 # windows_sys
 
-> External crate `windows_sys`, imported by 3 source files.
+> `windows-sys` is Microsoft's crate of raw Win32 declarations for Rust: plain functions, constants and structs with no wrappers.
 
 ## What it does
 

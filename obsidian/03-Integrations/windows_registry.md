@@ -4,7 +4,7 @@ tags: [integration]
 
 # windows_registry
 
-> External crate `windows_registry`, imported by 4 source files.
+> `windows_registry` reads and writes the Windows registry.
 
 ## What it does
 

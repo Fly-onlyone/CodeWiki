@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Graph View Module
 
-> Module `codelore_app::app::graph_view` defining 1 items, including `paint_graph`.
+> This file draws the dependency graph page of the app: a canvas of nodes and edges that you can pan with a drag, zoom with the wheel, and click to open a symbol.
 
 ## What it does
 

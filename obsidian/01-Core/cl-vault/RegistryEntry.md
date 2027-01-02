@@ -4,7 +4,7 @@ tags: [core, cl-vault]
 
 # RegistryEntry
 
-> `RegistryEntry` struct defined in `cl_vault::registry`.
+> A `RegistryEntry` is one line of the vault's note-name registry: the stable id of a note, its path in the vault (always with forward slashes, for example `01-Core/cl_core/Hashing.md`) and its kind.
 
 ## What it does
 
@@ -38,8 +38,9 @@ Declared as `pub struct RegistryEntry`.
 6 tests inline in `crates/cl-vault/src/registry.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
-- and 10 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/decisions.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`
+- and 11 more
 
 ```sh
 cargo test -p cl-vault --lib registry::

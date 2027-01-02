@@ -61,6 +61,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Actions Module]]
 - [[Adopt Module]]
 - [[Analyze Module]]
+- [[Backstage Module]]
 - [[C Module]]
 - [[C Module (resolve)]]
 - [[Cdeps Module]]
@@ -77,8 +78,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[CPlan]]
 - [[Csharp Module]]
 - [[Discover Module]]
-- [[Doctext Module]]
-- and 82 more
+- and 77 more
 
 ## Gotchas
 

@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Render Module (app)
 
-> Module `codelore_app::app::render` defining 2 items, including `window_title` and `title_bar`.
+> This file draws every frame of the app's window.
 
 ## What it does
 

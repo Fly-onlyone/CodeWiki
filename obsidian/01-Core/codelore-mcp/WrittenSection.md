@@ -4,7 +4,7 @@ tags: [core, codelore-mcp]
 
 # WrittenSection
 
-> `WrittenSection` struct defined in `codelore_mcp::params`.
+> `WrittenSection` is one section an agent writes for a wiki note: its heading and its Markdown text.
 
 ## What it does
 

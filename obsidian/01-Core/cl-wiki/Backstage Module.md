@@ -1,0 +1,79 @@
+---
+tags: [core, cl-wiki, module]
+---
+
+# Backstage Module
+
+> Behind the scenes: the folders of the wiki about code that is no part of the product.
+
+## What it does
+
+Tests, benchmarks, examples and the tools of the maintainers are code like any other to the scan, and stood between the features.
+
+The rule reads the paths of the files a note describes, in every language the same way (`is_backstage_path`). A folder of `01-Core` is behind the scenes when each note in it that describes code describes only such files; a folder in which one note does not stays with the code, as a whole. A note about tests of a unit says nothing either way and goes where its folder goes, and so does the flow of a program.
+
+No rule gets every folder right: `eval_cli` looks like a product. A person moves a folder in the app, and the choice is a line of `.codelore/backstage.txt`, which is committed with the wiki, so that it holds for everybody who reads it. No note moves: this says only where a list shows it.
+
+## Source
+
+- `crates/cl-wiki/src/backstage.rs` — module `cl_wiki::backstage`
+
+## How it works
+
+1. `main_program` in [[Units Module]] calls `is_backstage_path`. `is_backstage_path` calls `is_test_file` in [[Detect Module]].
+2. `list_notes` in [[Query Module]] calls `Backstage::of`. `Backstage::of` calls `folder_of`, then `within`, then `chosen`. `chosen` calls `file`.
+3. `place_folder` in [[Notes Module (api)]] calls `place`. `place` calls `VaultMeta::load` in [[VaultMeta]], then `within`, then `folder_of`, then `Error::not_found` in [[Error]], then `Backstage::of`, then `file`, and 1 more. `file` calls `VaultMeta::dir` in [[VaultMeta]].
+
+Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+
+## Items
+
+- `const SAVED: &str` — the file of a person's choices, beside the vault's manifest.
+- `const BEHIND: &str` — how a line of it starts: what the folder after it is.
+- `const ANYWHERE: [&str; 16]` — folders, by name in lower case, whose files are never the product, wherever they are. Test folders are `units::is_test_file`'s.
+- `const AT_THE_TOP: [&str; 12]` — folders that hold tools of the maintainers at the top of a repository. Deeper down the same name is a part of the product: an agent's `tools`.
+- `const ENDINGS: [&str; 13]` — how the name of a package ends, after `_`, `-` or `.`, when all of it is such code: `editor_benchmarks`, `Core.Tests`, `grid-example`.
+- `pub fn is_backstage_path(path: &str) -> bool` — whether the file at the repository path `path` is a test, a benchmark, an example, a fixture or a tool of the maintainers, by its path.
+- `fn folder_of(path: &str) -> &str` — the folder a vault path is in.
+- `fn within(folder: &str, outer: &str) -> bool` — whether `folder` is `outer` or lies in it.
+- `pub struct Backstage` — which notes of a vault are behind the scenes.
+- `fn file(vault: &Path) -> PathBuf` — private function, returns `PathBuf`; called by `chosen`, `place`.
+- `fn chosen(vault: &Path) -> BTreeMap<String, bool>` — the choices on file. A line that is none is left out.
+- `pub fn place(vault: &Path, folder: &str, behind: bool) -> Result<()>` — put the folder `folder` of the vault, with all in it, behind the scenes or back with the code. A choice the rule makes anyway leaves no line, so that the rule goes on deciding when the code changes.
+
+And 1 more private item with no comment.
+
+## Depends on
+
+- [[VaultMeta]] — uses `VaultMeta`, `dir`, `load`
+- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`
+- [[Error]] — uses `io`, `not_found`
+- [[Error Module]] — uses `Result`
+- [[Detect Module]] — uses `is_test_file`
+- [[NoteEntry]] — uses `NoteEntry`
+
+## Used by
+
+- [[Notes Module (api)]] — from `place_folder`
+- [[Query Module]] — from `list_notes`
+- [[Units Module]] — from `main_program`
+
+## Tested by
+
+3 tests inline in `crates/cl-wiki/src/backstage.rs`.
+
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/submit.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+
+```sh
+cargo test -p cl-wiki --lib backstage::
+cargo test -p cl-wiki --test briefing
+cargo test -p cl-wiki --test explanations
+cargo test -p cl-wiki --test pipeline
+```
+
+## See also
+
+- [[_index]]
+- [[cl-wiki]]

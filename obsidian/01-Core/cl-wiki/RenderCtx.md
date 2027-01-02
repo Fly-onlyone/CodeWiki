@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # RenderCtx
 
-> `RenderCtx` struct defined in `cl_wiki::render` with 11 methods.
+> Holds everything needed to write the rule-made part of every planned note: the repository lookup tables (Repo), the Plan Module result, the note registry and the repository name.
 
 ## What it does
 
@@ -47,7 +47,7 @@ And 1 more private item with no comment.
 
 - [[cl-wiki]] — uses `MAX_LISTED`, `render_crate`, `render_crate_flow`, `render_home`
 - [[Render Module]] — uses `HandZone`, `MAX_NAMES`, `NoteDeps`, `finish`
-- [[Filemap Module]] — uses `folder`, `folder_sections`, `unit`, `unit_sections`
+- [[Filemap Module]] — uses `folder_sections`, `unit`, `unit_sections`
 - [[Analyze Module]] — uses `DEPENDENCY_KINDS`, `of`
 - [[Render Module (render)]] — uses `Dirs`, `new`
 - [[Test Notes Module]] — uses `Tested`, `tested`

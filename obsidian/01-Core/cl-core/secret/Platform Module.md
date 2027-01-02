@@ -4,7 +4,7 @@ tags: [core, cl-core, module]
 
 # Platform Module
 
-> Module `cl_core::secret::platform` defining 7 items, including `unprotect`, `protect`, and `blob`.
+> This private module does the real encryption for Secret Module.
 
 ## What it does
 

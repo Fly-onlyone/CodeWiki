@@ -4,7 +4,7 @@ tags: [core, codelore-mcp]
 
 # WrittenPicture
 
-> `WrittenPicture` struct defined in `codelore_mcp::params`.
+> `WrittenPicture` is one picture an agent sends with `submit_note`: the heading of the section it belongs to, and its source, a short program such as a Picture with a Flow of Steps.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [core, cl-wiki, module]
 
 # Own Project Tests Module
 
-> Module `cl_wiki::briefing::own_project_tests` defining 28 items, including `note`, `card`, and `NOTE`.
+> This is the unit test module for the briefing code that works on a project's own wiki: the edit and search detection of the Edit Module and the card text of the Card Module.
 
 ## What it does
 

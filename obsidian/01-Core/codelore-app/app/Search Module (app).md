@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Search Module (app)
 
-> Module `codelore_app::app::search` defining 1 items, including `SUGGESTIONS_MIN_WIDTH`.
+> The part of the app view that handles the two search fields: the one in the title area, which lists hits as you type, and the one on Home, which filters the list of projects.
 
 ## What it does
 

@@ -52,7 +52,7 @@ Small hashing helpers. CodeLore hashes file and note content to tell whether any
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/webhook.rs`
 - [[Tests of cl-server]] — `crates/cl-server/tests/embed_job.rs`
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`
 - [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`
 
 ```sh

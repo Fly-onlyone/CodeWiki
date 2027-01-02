@@ -4,7 +4,7 @@ tags: [integration]
 
 # tree_sitter
 
-> External crate `tree_sitter`, imported by 10 source files.
+> Tree-sitter is the parser behind the structural index.
 
 ## What it does
 

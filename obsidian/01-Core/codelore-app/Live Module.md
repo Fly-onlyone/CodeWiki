@@ -32,10 +32,10 @@ Search hits go through `hit_groups`, which sorts them under Notes, Symbols and F
 
 ## Items
 
-- `fn list(value: &Value) -> Vec<&Value>` — private function, returns `Vec<&Value>`; called by `file_page`, `hit_groups`, `hotspots_page`, `note_rows` and 4 more.
-- `fn string<'a>(value: &'a Value, key: &str) -> &'a str` — private function, returns `&'a str`; called by `file_page`, `hit_target`, `hotspots_page`, `proposal_page` and 3 more.
+- `fn list(value: &Value) -> Vec<&Value>` — private function, returns `Vec<&Value>`; called by `best_group`, `file_page`, `hit_groups`, `hotspots_page` and 5 more.
 - `pub(crate) const WRITE_NOTES: &str` — the plugin's command that explains waiting notes, as the alerts name it. The line breaker may break after a `/`, which left "Run /" at a line's end in a narrow window; the invisible word joiner keeps the command whole. An alert's text cannot be selected, so it never reaches a clipboard.
 - `pub fn hit_groups(hits: &Value) -> Vec<(&'static str, Vec<HitTarget>)>` — the hits of `GET /search` that the app opens, under the heading of their kind, in the order of `HIT_GROUPS` and then of the backend's ranking. A kind with no hit has no group.
+- `pub fn best_group(hits: &Value, groups: &[(&'static str, Vec<HitTarget>)]) -> usize` — which of `groups`, made of `hits`, holds the best of them: the first one the app opens.
 - `pub struct HitTarget` — what a search hit opens, and how a list names it.
 - `pub fn hit_target(hit: &Value) -> Option<HitTarget>` — what `hit`, one result of `GET /search`, opens; `None` for a kind of hit the app does not open.
 - `pub fn plain_snippet(snippet: &str) -> String` — the Markdown of a note's search snippet as plain text on one line: no frontmatter, heading or quote marks, list bullets, rules, table pipes, link brackets, code ticks or `**` emphasis. A snippet is a window of the note, with its lines kept (a text match) or flattened (the opening of a note only the embedder found), so a block or link it cuts off keeps its text.
@@ -53,14 +53,16 @@ Search hits go through `hit_groups`, which sorts them under Notes, Symbols and F
 - `pub fn message_page(message: &str) -> Doc` — A page that only says something, such as that there is no wiki yet.
 - `pub fn offline_page(log: &str, logs: &str, remote: Option<&str>) -> Doc` — the page shown when no backend could be reached: that the app keeps looking for one, where its log is, and a button that tries again at once. `remote` is the address of the backend saved in the settings, when that is the one that did not answer. The app does not go back to a backend on this machine by itself, which would show other wikis or none; the page offers it.
 
-And 14 more items.
+And 15 more items.
 
 Submodules: [[Home Module]].
 
 ## Depends on
 
 - [[Doc Module]] — uses `Line`, `Row`, `code`, `detail`
-- [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
+- [[Doc]] — uses `Doc`, `heading`, `new`
+- [[codelore-app]] — uses `WIKI_MAP`
+- [[Names Module]] — uses `note_name`
 - [[Review Module]] — uses `held_in`
 - [[Count]] — uses `Count`
 - [[Action]] — uses `Action`
@@ -68,9 +70,9 @@ Submodules: [[Home Module]].
 ## Used by
 
 - [[codelore-app]] — from `agent_view_notice`, `connect`, `details`, `filter_notes`
-- [[Suggestions]] — from `Suggestions`, `chosen`, `groups`, `show`
+- [[Suggestions]] — from `Suggestions`, `chosen`, `groups`, `rows`
+- [[Suggest Module]] — from `fit`, `row_height`
 - [[Review View Module]] — from `empty_review`
-- [[Suggest Module]] — from `fit`
 
 ## Tested by
 

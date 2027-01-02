@@ -55,8 +55,10 @@ Modules:
 - [[Instance Module]] — one running app for each installed program.
 - [[Legacy Entries Module]] — the Windows entries a CodeWiki installation left under its old name.
 - [[Live Module]] — the live pages: one symbol, one file, search results, hotspots, the theme picker, a proposal, the result of a sync, the notes that wait for a coding agent, and Home, the page the app starts on.
+- [[Long List Module]] — the rows of a long list that are drawn: those in view and a little around them.
 - [[Markdown Module]] — text preparation for the note viewer.
 - [[Motion Module]] — motion: whether things move at all.
+- [[Names Module]] — what the app calls the parts of a wiki.
 - [[Notifier Module]] — Windows notifications the app sends itself, from a thread of its own.
 - [[Outline Module]] — the outline in the details pane: the `##` headings of the note as its body draws them, which of their sections is being read, and the glide of the body to a heading the user clicks.
 - [[Pages Module]] — the report pages: decisions, dead code, health, drift and the rest.
@@ -89,7 +91,6 @@ Defined at the crate root:
 
 - `fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E` — gives `el` the handlers of the app's shortcuts, which run on the app's view. The app's own root has them, and so does the generated page, which the shell draws beside the app: an input or a button focused there is not under the root, and without them every shortcut stayed dead until a click elsewhere moved the focus.
 - `const SYNCING: &str` — the busy line while this app syncs a wiki.
-- `const APP_IDENTITY: &str` — what Windows knows the app as when it shows a notification. A development build has its own, so that its notifications and taskbar button are not taken for an installed CodeLore's.
 - `const MIN_WINDOW: (f32, f32)` — the smallest window: the sidebar, the details pane, and a reading pane about as wide as the two together.
 - `const SCREEN_MARGIN: f32` — kept free around the first window on a screen it would otherwise fill. A window as large as the free area has its unseen frame, and with it a few pixels of the title bar, outside the screen.
 - `const WIKI_MAP: &str` — the vault's map note, which the app calls "Wiki map".
@@ -98,6 +99,7 @@ Defined at the crate root:
 - `enum Event` — what reaches the app from outside GPUI: from another thread, or from code that runs with no way to the app's state. Each is sent through a channel and carried out by one task of the app's view (`AppView::listen`), so that none of it ever runs while GPUI is in the middle of something.
 - `struct Tab` — A tab that is not on screen. The active tab's page and history live in the view itself; its slot is refreshed when the user leaves it.
 - `enum MenuTarget` — what a right-click opened a menu on.
+- `struct ContextMenu` — A menu that a right-click opened where the pointer was.
 - `struct Reader` — the note's text view, kept by the app so that the outline can read its headings and scroll it.
 - `enum Page` — what the centre pane shows.
 - `const SIDEBAR_WIDTH: f32` — width of the sidebar and of the details pane, in pixels.
@@ -113,8 +115,8 @@ And 37 more items.
 ## Depends on
 
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
+- [[Sidebar Tree Module]] — uses `BACKSTAGE`, `BACKSTAGE_ID`, `Content`, `Folder`
 - [[Graph Module (codelore-app)]] — uses `Camera`, `GraphData`, `LABEL_HEIGHT`, `LABEL_PAD`
-- [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Win32 Module]] — uses `Area`, `Hwnd`, `hide`, `hwnd`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
@@ -128,13 +130,13 @@ And 37 more items.
 - [[Diagram Draw Module]] — from `diagram_block`
 - [[Page Module]] — from `reading_measure`
 - [[Render Module (app)]] — from `title_bar`
+- [[Sidebar List Module]] — from `whole_name`
 - [[Tabs Module]] — from `page_title`
 - [[Toolbar Module]] — from `search_hint`
-- [[Markdown Module]] — from `link_line`
 
 ## Tested by
 
-384 tests inline in the crate's source files, and 165 in test files beside them.
+399 tests inline in the crate's source files, and 165 in test files beside them.
 
 ```sh
 cargo test -p codelore-app

@@ -4,7 +4,7 @@ tags: [core, cl-parse]
 
 # Manager
 
-> `Manager` enum defined in `cl_parse::jsbuild` with 1 methods.
+> `Manager` names the JavaScript package manager of a folder: npm, pnpm, Yarn or Bun.
 
 ## What it does
 

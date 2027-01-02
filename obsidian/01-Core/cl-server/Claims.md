@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # Claims
 
-> `Claims` struct defined in `cl_server::claims` with 5 methods.
+> `Claims` is the table of waiting notes that are lent to agents.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [integration]
 
 # rusqlite
 
-> External crate `rusqlite`, imported by 3 source files.
+> `rusqlite` is the SQLite driver of the index.
 
 ## What it does
 

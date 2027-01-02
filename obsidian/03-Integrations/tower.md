@@ -4,7 +4,7 @@ tags: [integration]
 
 # tower
 
-> External crate `tower`, imported by 3 source files.
+> `tower` is a library of reusable service building blocks for clients and servers.
 
 ## What it does
 

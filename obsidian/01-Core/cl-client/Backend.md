@@ -4,7 +4,7 @@ tags: [core, cl-client]
 
 # Backend
 
-> `Backend` struct defined in `cl_client` with 33 methods.
+> `Backend` is the handle a client holds to talk to the CodeLore backend over HTTP.
 
 ## What it does
 

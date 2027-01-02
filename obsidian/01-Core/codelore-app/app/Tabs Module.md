@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Tabs Module
 
-> Module `codelore_app::app::tabs` defining 8 items, including `HomeOpening`, `Adrift`, and `focus_leaves_home`.
+> This file keeps the app's pages and tabs.
 
 ## What it does
 
@@ -35,15 +35,15 @@ When the focus is lost, `focus_lost` waits some frames for a field still to be d
 - `pub(crate) enum Adrift` — what becomes of a focus that was on nothing drawn.
 - `pub(crate) fn focus_adrift(held: bool, drawn: bool, frames: u8) -> Adrift` — judge a focus that was on nothing drawn, `frames` before it is given up: whether it is still where it was (`held`) and whether that is drawn now.
 - `pub(crate) fn page_title(page: &Page) -> String` — short name for a tab.
-- `pub(crate) fn zone_label(zone: &str) -> String` — `01-Core` -> `Core`.
 
 ## Depends on
 
-- [[codelore-app]] — uses `Page`, `note_label`
+- [[codelore-app]] — uses `Page`
+- [[Names Module]] — uses `note_name`
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `focus_lost`, `follow_adrift_focus`, `palette_matches`
+- [[codelore-app]] — from `AppView`, `focus_lost`, `follow_adrift_focus`, `start_frame`
 
 ## Tested by
 

@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Guest Folder
 
-> PowerShell source folder `scripts/vm/guest` of `CodeWiki` with 18 source files, mapped at file level.
+> These scripts run inside the Hyper-V test guest, not on the host.
 
 ## What it does
 

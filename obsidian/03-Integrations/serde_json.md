@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde_json
 
-> External crate `serde_json`, imported by 47 source files.
+> `serde_json` reads and writes JSON.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # Activity
 
-> `Activity` struct defined in `cl_server::activity` with 6 methods.
+> `Activity` is the backend's in-memory status board.
 
 ## What it does
 

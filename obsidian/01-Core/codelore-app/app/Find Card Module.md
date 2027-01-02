@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Find Card Module
 
-> Module `codelore_app::app::find_card` defining 18 items, including `FindCard`, `FIND_CARD_TOP`, and `FIND_ICON_BUTTON`.
+> This file is find in note, opened with Ctrl+F.
 
 ## What it does
 

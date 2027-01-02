@@ -49,7 +49,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 
 - [[Analysis Module (api)]] — uses `blast_radius`, `change_risk`, `coverage`, `create_decision`
 - [[Repos Module (api)]] — uses `WEBHOOK_BODY_LIMIT`, `add_repo`, `get_repo`, `git_hook`
-- [[Notes Module (api)]] — uses `list_explanations`, `list_notes`, `read_explanation`, `read_note`
+- [[Notes Module (api)]] — uses `list_explanations`, `list_notes`, `place_folder`, `read_explanation`
 - [[Query Module (api)]] — uses `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Settings Module (api)]] — uses `cancel_embed_job`, `embed_models`, `read_embed_job`, `read_settings`
 - [[Review Module (api)]] — uses `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
@@ -60,7 +60,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 
 - [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `coverage`, `create_decision`
 - [[Repos Module (api)]] — from `add_repo`, `get_repo`, `git_hook`, `hook_error`
-- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `read_explanation`, `read_note`
+- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `place_folder`, `read_explanation`
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Settings Module (api)]] — from `cancel_embed_job`, `embed_closed`, `embed_models`, `read_embed_job`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`

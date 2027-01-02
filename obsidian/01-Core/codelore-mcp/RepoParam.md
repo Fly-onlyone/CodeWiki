@@ -4,7 +4,7 @@ tags: [core, codelore-mcp]
 
 # RepoParam
 
-> `RepoParam` struct defined in `codelore_mcp::params`.
+> `RepoParam` is the argument of the tools that need only a repository, such as `get_architecture`, `get_health` and `get_dead_code`.
 
 ## What it does
 

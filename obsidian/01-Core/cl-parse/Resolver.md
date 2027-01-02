@@ -4,7 +4,7 @@ tags: [core, cl-parse]
 
 # Resolver
 
-> `Resolver` struct defined in `cl_parse::resolve` with 7 methods.
+> The `Resolver` turns the loose facts of all files into the edges of the code graph (calls, imports, implements, references, declares).
 
 ## What it does
 

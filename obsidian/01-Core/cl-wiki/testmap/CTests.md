@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # CTests
 
-> `CTests` struct defined in `cl_wiki::testmap::c` with 11 methods.
+> `CTests` is the C and C++ entry in the list of test languages.
 
 ## What it does
 

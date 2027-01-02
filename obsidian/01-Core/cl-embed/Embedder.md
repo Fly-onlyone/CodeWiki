@@ -4,7 +4,7 @@ tags: [core, cl-embed]
 
 # Embedder
 
-> `Embedder` trait defined in `cl_embed` with 5 methods.
+> `Embedder` is the one interface that turns text into number vectors for semantic search.
 
 ## What it does
 

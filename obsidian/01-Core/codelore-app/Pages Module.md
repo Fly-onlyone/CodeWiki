@@ -51,7 +51,7 @@ And 2 more private items with no comment.
 ## Depends on
 
 - [[Doc Module]] — uses `Line`, `chip`, `code`, `file`
-- [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
+- [[Doc]] — uses `Doc`, `heading`, `new`
 - [[cl-core]] — uses `COVERAGE_REPORTS`
 - [[Block]] — uses `Block`
 

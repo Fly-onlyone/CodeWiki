@@ -4,7 +4,7 @@ tags: [core, codelore-mcp]
 
 # Bridge
 
-> `Bridge` struct defined in `codelore_mcp::bridge` with 3 methods.
+> `Bridge` is the state of one MCP bridge process: the lazily made backend connection and the ids of notes this bridge handed out.
 
 ## What it does
 

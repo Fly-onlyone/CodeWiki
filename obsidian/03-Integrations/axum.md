@@ -4,7 +4,7 @@ tags: [integration]
 
 # axum
 
-> External crate `axum`, imported by 5 source files.
+> axum is the web framework behind the CodeLore backend.
 
 ## What it does
 
@@ -15,7 +15,7 @@ axum is the web framework behind the CodeLore backend. It maps each HTTP route t
 Imported by 5 source files. Main users:
 
 - [[cl-server]] — imports `Router`, `body::Body`, `http::Request`, `http::StatusCode`
-- [[Api Module]] — imports `Json`, `Router`, `body::Body`, `body::Bytes` and 15 more
+- [[Api Module]] — imports `Json`, `Router`, `body::Body`, `body::Bytes` and 16 more
 
 ## Configuration
 

@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # AppState
 
-> `AppState` struct defined in `cl_server`.
+> The shared state of the HTTP server.
 
 ## What it does
 
@@ -46,7 +46,7 @@ Declared as `pub(crate) struct AppState`.
 
 - [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `coverage`, `create_decision`
 - [[Repos Module (api)]] — from `add_repo`, `approve_everything`, `get_repo`, `git_hook`
-- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `read_explanation`, `read_note`
+- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `place_folder`, `read_explanation`
 - [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Settings Module (api)]] — from `cancel_embed_job`, `embed_closed`, `embed_models`, `read_embed_job`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`

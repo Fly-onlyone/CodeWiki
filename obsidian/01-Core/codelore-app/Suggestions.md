@@ -4,7 +4,7 @@ tags: [core, codelore-app]
 
 # Suggestions
 
-> `Suggestions` struct defined in `codelore_app::suggest` with 18 methods.
+> `Suggestions` is the state of one suggestion list: the hits in groups, whether the list is open, and which row the arrow keys point at.
 
 ## What it does
 
@@ -40,18 +40,20 @@ Members:
 - `pub fn reopen(&mut self, text: &str) -> bool` — the field has the focus: show the list again if its hits are those of `text`. Whether it is open now.
 - `pub fn is_open(&self) -> bool` — public method, returns `bool`.
 - `pub fn groups(&self) -> &[(&'static str, Vec<HitTarget>)]` — public method, returns `&[(&'static str, Vec<HitTarget>)]`; called by `Suggestions::show_targets`.
+- `pub fn lead(&self) -> usize` — which of the groups holds the best hit.
 - `pub fn highlighted(&self) -> Option<usize>` — public method, returns `Option<usize>`.
 - `pub fn set_highlighted(&mut self, row: Option<usize>)` — highlight the row `row`, or none; a row past the last is none.
+- `fn rows(&self) -> impl Iterator<Item = &HitTarget>` — the hits whose rows the list shows, in the order of the rows.
 - `fn count(&self) -> usize` — the rows the keys can reach: those the list shows.
-- `pub fn set_shown(&self, shown: Option<usize>)` — the list drew `shown` rows, or all of them with `None`.
-- `pub fn target(&self, index: usize) -> Option<&HitTarget>` — the hit at `index`, counted across the groups.
+- `pub fn set_shown(&self, shown: Option<Vec<usize>>)` — the list drew `shown` rows of each group, or all of them with `None`.
+- `pub fn target(&self, index: usize) -> Option<&HitTarget>` — the hit whose row is at `index`, counted across the groups.
 - `pub fn chosen(&self) -> Option<&HitTarget>` — the highlighted hit, which Enter opens.
 - `pub fn down(&mut self)` — down: into the list from the field, then on down it, stopping at the last row.
 - `pub fn up(&mut self)` — up: back up the list, and from its first row back to the field.
 
 ## Depends on
 
-- [[Live Module]] — uses `HitTarget`, `hit_groups`
+- [[Live Module]] — uses `HitTarget`, `best_group`, `hit_groups`
 
 ## Used by
 
@@ -59,7 +61,7 @@ Members:
 
 ## Tested by
 
-10 tests inline in `crates/codelore-app/src/suggest.rs`.
+11 tests inline in `crates/codelore-app/src/suggest.rs`.
 
 - `crates/codelore-app/src/app/tests.rs`
 

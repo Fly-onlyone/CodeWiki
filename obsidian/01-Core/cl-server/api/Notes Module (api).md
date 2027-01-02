@@ -36,6 +36,8 @@ The three explanation handlers first take a place in the gate (see [[Gate Module
 - `read_note` — internal function, returns `Api<cl_wiki::query::NoteContent>`; called by `routes`.
 - `pub(super) struct NoteBody` — internal struct; used by `write_note`.
 - `write_note` — internal function, returns `Api<Value>`; called by `routes`.
+- `pub(super) struct PlaceBody` — A folder of the wiki, and whether its code is behind the scenes.
+- `place_folder` — keep a person's choice of which list a folder is shown in.
 - `pub(super) struct ExplanationsQuery` — which waiting notes a coding agent asks for.
 - `const MAX_AGENT_LEN: usize` — the longest agent id accepted.
 - `list_explanations` — the notes that wait for a coding agent to explain them.
@@ -49,10 +51,10 @@ The three explanation handlers first take a place in the gate (see [[Gate Module
 - [[Explanations Module]] — uses `Brief`, `Outcome`, `Queue`, `Scope`
 - [[Api Module]] — uses `Api`, `ApiError`, `blocking`, `lock_claims`
 - [[Repo (api)]] — uses `index`, `open`
+- [[cl-core]] — uses `VAULT_DIR`
 - [[Repos Module (api)]] — uses `approve_everything`
+- [[Backstage Module]] — uses `place`
 - [[Service Module]] — uses `index_note`
-- [[Error]] — uses `invalid`
-- [[AppState]] — uses `AppState`
 
 ## Used by
 

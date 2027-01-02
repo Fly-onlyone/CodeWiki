@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Page Module
 
-> Module `codelore_app::app::page` defining 1 items, including `reading_measure`.
+> This file draws the app's centre pane: whatever page is open, other than the graph and the settings.
 
 ## What it does
 

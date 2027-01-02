@@ -4,7 +4,7 @@ tags: [integration]
 
 # sha2
 
-> External crate `sha2`, imported by 3 source files.
+> `sha2` supplies SHA-256.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # Scanned
 
-> `Scanned` struct defined in `cl_wiki::rustscan` with 7 methods.
+> The result of scanning one Rust file with Rustscan Module.
 
 ## What it does
 

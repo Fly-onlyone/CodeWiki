@@ -4,7 +4,7 @@ tags: [integration]
 
 # semver
 
-> External crate `semver`, imported by 3 source files.
+> The `semver` crate parses and compares version numbers such as `0.5.0`.
 
 ## What it does
 

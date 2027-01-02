@@ -32,13 +32,15 @@ Test code is found in two ways. `is_test_file` recognises it by folder names (`t
 - `pub struct Entry` — A symbol where execution starts.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
+- `const WINDOW_TOOLKITS: [&str; 30]` — what a program with a window of its own, or a page in a browser, is built on, in the languages mapped here; `-` and `_` read the same.
+- `pub(crate) fn main_program(units: &Units) -> Option<&Unit>` — the program a newcomer means by "the app": of those with a window, if there are any, the one built from the most parts of the repository. Tests, benchmarks and tools are never it. `None` when nothing here is a program.
 - `enum Family` — language family: one unit never mixes two of these.
 - `fn c_folder_unit(module: &str) -> String` — the folder unit a module belongs to when no CMake target says: the project folder under a container (`libs/net`), else its first name (`net` for `net::socket`), else the root.
 - `pub(crate) fn resolve_relative(dir: &str, target: &str) -> Option<String>` — the repo-relative path that the relative `target` names from `dir`, with its `..` and `.` segments resolved and either slash accepted; `None` when it climbs out of the repository.
 - `pub(crate) fn slug(name: &str) -> String` — lowercase name safe as a folder and as a tag.
 - `fn go_module_name(path: &str) -> String` — what a Go module is called: the last element of its path, leaving out a major-version element (`github.com/acme/app/v2` is `app`).
 - `fn parent_dir(path: &str) -> &str` — private function, returns `&str`; called by `Ctx::group_key`, `Ctx::new`, `Ctx::part_of`, `Ctx::python_manifest_paths` and 1 more.
-- `fn join(dir: &str, file: &str) -> String` — private function, returns `String`; called by `Ctx::add_crates`, `Ctx::c_manifest_paths`, `Ctx::lock_of`, `Ctx::manifest_paths` and 2 more.
+- `fn join(dir: &str, file: &str) -> String` — private function, returns `String`; called by `Ctx::add_crates`, `Ctx::c_manifest_paths`, `Ctx::lock_of`, `Ctx::manifest_paths` and 3 more.
 - `fn ancestors(dir: &str) -> Vec<&str>` — `dir` and each of its ancestors, nearest first, ending at the root (`""`).
 - `fn nearest_with<'a>(files: &HashSet<&str>, dir: &'a str, names: &[&str]) -> Option<&'a str>` — nearest directory at or above `dir` that holds one of `names`.
 
@@ -46,7 +48,10 @@ Submodules: [[Detect Module]], [[Discover Module]], [[Package Json Module]], [[X
 
 ## Depends on
 
+- [[Backstage Module]] — uses `is_backstage_path`
 - [[Language]] — uses `Language`
+- [[Unit]] — uses `Unit`
+- [[Units]] — uses `Units`
 
 ## Used by
 
@@ -54,15 +59,17 @@ Submodules: [[Detect Module]], [[Discover Module]], [[Package Json Module]], [[X
 - [[Manifests Module]] — from `asked_in`, `js_lock`, `js_locked`, `jvm_requirement`
 - [[Filemap Module]] — from `key_of`, `make_folders`, `name_units`
 - [[Deps Module]] — from `csharp_deps`, `go_deps`
+- [[cl-wiki]] — from `starts_the_app`
 - [[Unit]] — from `Unit`
 
 ## Tested by
 
-20 tests in `crates/cl-wiki/src/units/tests.rs`.
+21 tests in `crates/cl-wiki/src/units/tests.rs`.
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/retire.rs`
-- and 3 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
+- and 4 more
 
 ```sh
 cargo test -p cl-wiki --lib units::tests::

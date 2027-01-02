@@ -4,7 +4,7 @@ tags: [core, cl-index]
 
 # Hit
 
-> `Hit` struct defined in `cl_index::search`.
+> `Hit` is one result of a search.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [integration]
 
 # tokio
 
-> External crate `tokio`, imported by 3 source files.
+> Tokio is the async runtime of the backend and of the MCP bridge.
 
 ## What it does
 

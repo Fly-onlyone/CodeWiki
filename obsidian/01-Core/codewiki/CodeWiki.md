@@ -4,7 +4,7 @@ tags: [core, codewiki]
 
 # CodeWiki
 
-> Python package `CodeWiki` with 2 modules.
+> A weekly check script for the maintainers.
 
 ## What it does
 

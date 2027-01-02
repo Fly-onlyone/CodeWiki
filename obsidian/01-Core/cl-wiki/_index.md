@@ -4,12 +4,13 @@ tags: [moc, core, cl-wiki]
 
 # Core / cl-wiki — Map of Content
 
-> Notes for `cl-wiki`: 54 concepts.
+> Notes for `cl-wiki`: 57 concepts.
 
 ## Notes
 
 - [[Agentdocs Module]] — keeps a compact project briefing inside `CLAUDE.md` and `AGENTS.md`.
 - [[Analyze Module]] — graph metrics for a scanned repository.
+- [[Backstage Module]] — behind the scenes: the folders of the wiki about code that is no part of the product.
 - [[Briefing Module]] — the briefing a coding agent is given when it starts a session.
 - [[Ci Module]] — findings for continuous integration, as text, SARIF or JUnit.
 - [[cl-wiki]] — concept selection and wiki generation pipeline for CodeLore.
@@ -33,6 +34,7 @@ tags: [moc, core, cl-wiki]
 - [[Literal]] — one string literal.
 - [[Machine]] — reads the files a build on this machine left behind: the sources cargo unpacked into its registry cache, and `node_modules`.
 - [[Manifests Module]] — what a repository's build files say about a package from outside it: the version asked for, the version locked, the features turned on, and what the package is.
+- [[Opening Module]] — the sentence under a note's title, taken from its explanation.
 - [[Plan Module]] — concept selection: decide which notes a repository gets.
 - [[Planned]] — `Planned` struct defined in `cl_wiki::plan`.
 - [[Pm Module]] — the commands of a JavaScript or TypeScript package, written for its package manager (`npm`, `pnpm`, `yarn` or `bun`; see `cl_parse::jsbuild` for how the manager is found).
@@ -54,7 +56,8 @@ tags: [moc, core, cl-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cl-wiki]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 22 files, 119 tests.
+- [[Tests of cl-wiki]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests`: 18 files, 83 tests.
+- [[Tests of cl-wiki (explanations.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/explanations.rs` and the files it holds as modules: 6 files, 40 tests.
 - [[Tests of cl-wiki (pipeline.rs)]] — tests of the `cl-wiki` crate in `crates/cl-wiki/tests/pipeline.rs` and the files it holds as modules: 12 files, 156 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.

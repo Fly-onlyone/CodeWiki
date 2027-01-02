@@ -4,7 +4,7 @@ tags: [moc, core, codelore-app]
 
 # Core / codelore-app — Map of Content
 
-> Notes for `codelore-app`: 64 concepts.
+> Notes for `codelore-app`: 67 concepts.
 
 ## Notes
 
@@ -38,9 +38,12 @@ tags: [moc, core, codelore-app]
 - [[Instance Module]] — one running app for each installed program.
 - [[Legacy Entries Module]] — the Windows entries a CodeWiki installation left under its old name.
 - [[Live Module]] — the live pages: one symbol, one file, search results, hotspots, the theme picker, a proposal, the result of a sync, the notes that wait for a coding agent, and Home, the page the app starts on.
+- [[Long List Module]] — the rows of a long list that are drawn: those in view and a little around them.
+- [[LongList]] — `LongList` struct defined in `codelore_app::long_list` with 4 methods.
 - [[Markdown Module]] — text preparation for the note viewer.
 - [[Motion Module]] — motion: whether things move at all.
 - [[MotionPref]] — what the user asked for.
+- [[Names Module]] — what the app calls the parts of a wiki.
 - [[Notifier Module]] — Windows notifications the app sends itself, from a thread of its own.
 - [[Outline Module]] — the outline in the details pane: the `##` headings of the note as its body draws them, which of their sections is being read, and the glide of the body to a heading the user clicks.
 - [[Pages Module]] — the report pages: decisions, dead code, health, drift and the rest.
@@ -62,7 +65,7 @@ tags: [moc, core, codelore-app]
 - [[Startup Module]] — which repository the app opens when it starts.
 - [[Status Module]] — what the app says about itself in the tray: what the backend is doing and whether an agent is using it.
 - [[Suggest Module]] — what the search field suggests while it is typed in: the hits of its text, looked up at each pause in typing, in a list under the field.
-- [[Suggestions]] — `Suggestions` struct defined in `codelore_app::suggest` with 18 methods.
+- [[Suggestions]] — `Suggestions` struct defined in `codelore_app::suggest` with 20 methods.
 - [[Supervisor]] — watches the backend and decides when, and how, to try it again.
 - [[Tab Ops Module]] — which tabs stay when some are closed: the logic of the tab menu, kept apart from the view so that it can be tested.
 - [[Tab Prefs Module]] — the two tab settings: whether the app has tabs at all, and whether a note the user opens goes to a tab of its own.
@@ -75,7 +78,7 @@ tags: [moc, core, codelore-app]
 
 ## Folders
 
-- [[01-Core/codelore-app/app/_index|app]] — 13 notes
+- [[01-Core/codelore-app/app/_index|app]] — 14 notes
 - [[01-Core/codelore-app/doc_view/_index|doc_view]] — 2 notes
 - [[01-Core/codelore-app/live/_index|live]] — 3 notes
 - [[01-Core/codelore-app/resources/_index|resources]] — 1 notes

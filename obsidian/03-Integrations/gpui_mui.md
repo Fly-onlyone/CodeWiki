@@ -4,7 +4,7 @@ tags: [integration]
 
 # gpui_mui
 
-> External crate `gpui_mui`, imported by 5 source files.
+> `gpui-mui` is an unofficial port of Material UI components to GPUI: buttons, checkboxes, tabs, menus, selects, autocomplete, snackbars, icons and motion helpers, drawn to Material UI's measurements on top of `gpui_kit`.
 
 ## What it does
 

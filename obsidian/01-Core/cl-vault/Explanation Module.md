@@ -60,6 +60,7 @@ Inside `weave`:
 - [[Explanations Module]] — from `brief`
 - [[Generate Module]] — from `weave_kept`
 - [[Gone Module]] — from `after_removal`
+- [[Opening Module]] — from `opening`
 
 ## Tested by
 

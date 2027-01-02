@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Icon Folder
 
-> PowerShell source folder `scripts/icon` of `CodeWiki` with 6 source files, mapped at file level.
+> This folder holds the PowerShell scripts that build the CodeLore icon from scratch.
 
 ## What it does
 

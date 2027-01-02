@@ -4,7 +4,7 @@ tags: [core, cl-parse]
 
 # Cmake
 
-> `Cmake` struct defined in `cl_parse::cmake` with 3 methods.
+> `Cmake` is the result of reading every `CMakeLists.txt` in a repository.
 
 ## What it does
 

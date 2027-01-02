@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Connect Module
 
-> Module `codelore_app::app::connect` defining 1 items, including `Runs`.
+> This part of `AppView` connects the app to its backend and keeps that link working.
 
 ## What it does
 

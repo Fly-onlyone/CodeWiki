@@ -57,25 +57,24 @@ Members:
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
 - [[Submit Module]] — from `Undo`, `apply`, `submit`, `take`
+- [[Backstage Module]] — from `file`, `of`, `place`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Edit Module]] — from `OwnWiki`, `file_note`, `open`
-- [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
 
 ## Tested by
 
 11 tests inline in `crates/cl-vault/src/manifest.rs`.
 
 - [[Tests of cl-server (api.rs)]] — `crates/cl-server/tests/api/proposals.rs`, `crates/cl-server/tests/api/repos.rs`
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`, `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`
-- and 8 more
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cl-wiki/tests/explanations/opening.rs`, `crates/cl-wiki/tests/explanations/queue.rs`, `crates/cl-wiki/tests/explanations/submit.rs`, `crates/cl-wiki/tests/explanations/tests_section.rs`
+- and 9 more
 
 ```sh
 cargo test -p cl-vault --lib manifest::
 cargo test -p cl-server --test api
 cargo test -p cl-wiki --test briefing
 cargo test -p cl-wiki --test explanations
-cargo test -p cl-wiki --test pipeline
 ```
 
 ## What the tests protect

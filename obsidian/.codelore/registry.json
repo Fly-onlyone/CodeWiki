@@ -125,6 +125,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cl_wiki::backstage",
+    "path": "01-Core/cl-wiki/Backstage Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codelore_app::doc::Block",
     "path": "01-Core/codelore-app/Block.md",
     "kind": "concept"
@@ -1100,6 +1105,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codelore_app::long_list",
+    "path": "01-Core/codelore-app/Long List Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codelore_app::long_list::LongList",
+    "path": "01-Core/codelore-app/LongList.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cl_parse::resolve::lookup",
     "path": "01-Core/cl-parse/resolve/Lookup Module.md",
     "kind": "concept"
@@ -1170,6 +1185,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codelore_app::names",
+    "path": "01-Core/codelore-app/Names Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:openui_lang::eval::Node",
     "path": "01-Core/openui-lang/Node.md",
     "kind": "concept"
@@ -1217,6 +1237,11 @@
   {
     "id": "type:cl_embed::OpenAiEmbedder",
     "path": "01-Core/cl-embed/OpenAiEmbedder.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cl_wiki::opening",
+    "path": "01-Core/cl-wiki/Opening Module.md",
     "kind": "concept"
   },
   {
@@ -1720,6 +1745,11 @@
     "kind": "integration"
   },
   {
+    "id": "mod:codelore_app::app::sidebar_list",
+    "path": "01-Core/codelore-app/app/Sidebar List Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codelore_app::sidebar_tree",
     "path": "01-Core/codelore-app/Sidebar Tree Module.md",
     "kind": "concept"
@@ -1912,6 +1942,11 @@
   {
     "id": "suite:dir:crates/cl-wiki/tests",
     "path": "01-Core/cl-wiki/Tests of cl-wiki.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:file:crates/cl-wiki/tests/explanations.rs",
+    "path": "01-Core/cl-wiki/Tests of cl-wiki (explanations.rs).md",
     "kind": "suite"
   },
   {

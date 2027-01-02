@@ -4,7 +4,7 @@ tags: [core, cl-wiki]
 
 # Report
 
-> `Report` struct defined in `cl_wiki::generate` with 2 methods.
+> `Report` is the record of one sync of the wiki.
 
 ## What it does
 

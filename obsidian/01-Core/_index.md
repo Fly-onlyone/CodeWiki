@@ -20,9 +20,9 @@ tags: [moc, core]
 - [[01-Core/cl-telemetry/_index|cl-telemetry]] — 4 notes
 - [[01-Core/cl-update/_index|cl-update]] — 8 notes
 - [[01-Core/cl-vault/_index|cl-vault]] — 17 notes
-- [[01-Core/cl-wiki/_index|cl-wiki]] — 82 notes
+- [[01-Core/cl-wiki/_index|cl-wiki]] — 85 notes
 - [[01-Core/codelore/_index|codelore]] — 19 notes
-- [[01-Core/codelore-app/_index|codelore-app]] — 86 notes
+- [[01-Core/codelore-app/_index|codelore-app]] — 90 notes
 - [[01-Core/codelore-mcp/_index|codelore-mcp]] — 21 notes
 - [[01-Core/codewiki/_index|codewiki]] — 3 notes
 - [[01-Core/codewiki-files/_index|codewiki-files]] — 5 notes

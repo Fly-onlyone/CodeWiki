@@ -32,19 +32,21 @@ The five `ZONE_*` constants are the folder names: `00-Architecture` for the crat
 ## Used by
 
 - [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `index_notes`
+- [[Backstage Module]] — from `holds`, `of`, `place`
 - [[cl-wiki]] — from `render_home`, `summary_index`
 - [[Filemap Module]] — from `choose_folders`, `make_folders`
 - [[Plan Module]] — from `module_dir`
+- [[Query Module]] — from `leading_flow`
 
 ## Tested by
 
-- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/agentdocs.rs`, `crates/cl-wiki/tests/decisions.rs`, `crates/cl-wiki/tests/health.rs`
-- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs`, `crates/cl-wiki/tests/pipeline/js_python_units.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cl-wiki/tests/pipeline/test_suites.rs`
+- [[Tests of cl-wiki]] — `crates/cl-wiki/tests/briefing.rs`
+- [[Tests of cl-wiki (explanations.rs)]] — `crates/cl-wiki/tests/explanations/submit.rs`
+- [[Tests of cl-wiki (pipeline.rs)]] — `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/moves_and_gone.rs`
 
 ```sh
-cargo test -p cl-wiki --test agentdocs
-cargo test -p cl-wiki --test decisions
-cargo test -p cl-wiki --test health
+cargo test -p cl-wiki --test briefing
+cargo test -p cl-wiki --test explanations
 cargo test -p cl-wiki --test pipeline
 ```
 

@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # Phase
 
-> `Phase` enum defined in `cl_server::embed_job` with 1 methods.
+> `Phase` is the state of the background embedding job: `Embedding` while it works, then one of `Done`, `Failed` or `Cancelled`.
 
 ## What it does
 

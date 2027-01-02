@@ -55,6 +55,7 @@ There are three public ways to take text from a comment.
 ## Used by
 
 - [[cl-wiki]] — from `render_crate`, `render_integration`, `render_module`, `render_pattern`
+- [[Opening Module]] — from `opening`
 - [[Explain Module]] — from `items`
 
 ## Tested by

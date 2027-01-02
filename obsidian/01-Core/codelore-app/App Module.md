@@ -26,14 +26,17 @@ The tests sit in `crates/codelore-app/src/app/tests.rs`, under `#[cfg(test)]`. T
 
 ## Items
 
-Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Editing Module]], [[Find Card Module]], [[Graph View Module]], [[Init Module]], [[Menus Module]], [[Page Module]], [[Render Module (app)]], [[Repos Module (app)]], [[Search Module (app)]], [[Tabs Module]], [[Toolbar Module]].
+Submodules: [[Connect Module]], [[Diagram Draw Module]], [[Editing Module]], [[Find Card Module]], [[Graph View Module]], [[Init Module]], [[Menus Module]], [[Page Module]], [[Render Module (app)]], [[Repos Module (app)]], [[Search Module (app)]], [[Sidebar List Module]], [[Tabs Module]], [[Toolbar Module]].
 
 ## Tested by
 
 22 tests in `crates/codelore-app/src/app/tests.rs`.
 
+- `crates/codelore-app/src/live/tests/mod.rs`
+
 ```sh
 cargo test -p codelore-app app::tests::
+cargo test -p codelore-app live::tests::
 ```
 
 ## What the tests protect

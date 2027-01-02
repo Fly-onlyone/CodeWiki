@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Init Module
 
-> Module `codelore_app::app::init` defining 1 items, including `Parts`.
+> This file builds the app's view, `AppView`, when the window opens.
 
 ## What it does
 

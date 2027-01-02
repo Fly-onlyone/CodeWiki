@@ -27,6 +27,7 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 - `const FOLDER_PATH: &str` — where the app's icons are served, apart from the kit's under `icons/` and the `gpui-mui` crate's.
 - `app_icons` — declare the app's icons: embed each file, and name it as a constant.
 - `pub fn for_theme(name: &str) -> Glyph` — the icon that stands for the theme `name` in the theme menu. A light theme shares the icon of its dark twin, which is named after the family and its dark variant; a theme the app does not know, such as one of the user's own, takes the palette.
+- `pub const BACKSTAGE: Glyph` — the folder behind the scenes: tests, benchmarks and the maintainers' tools.
 - `pub const LOGO: &str` — the app's own logo, the same art as its Windows icon, served under this path. Draw it with `img(icons::LOGO)`.
 - `pub const LOGO_BYTES: &[u8]` — the logo's PNG file, which the header of a Windows notification shows too (`identity.rs`).
 - `pub fn for_command(command: &Command) -> Glyph` — the icon shown beside a palette entry.
@@ -41,7 +42,7 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 
 ## Used by
 
-- [[codelore-app]] — from `init_app`, `main`, `palette_view`, `recent_menu_view`
+- [[codelore-app]] — from `context_items`, `folder_row`, `init_app`, `main`
 - [[Doc View Module]] — from `draw`, `stat_tile`
 - [[Controls Module]] — from `caption`, `choice_tint`
 - [[Reading Module]] — from `heading_hue`, `style`

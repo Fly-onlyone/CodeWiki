@@ -29,7 +29,7 @@ tags: [moc, core, cl-server]
 - [[ServerConfig]] — `ServerConfig` struct defined in `cl_server`.
 - [[Settings Module (cl-server)]] — what the settings routes do: describe the settings in effect, and change the saved ones.
 - [[Tests of cl-server]] — tests of the `cl-server` crate in `crates/cl-server/tests`: 1 file, 7 tests.
-- [[Tests of cl-server (api.rs)]] — tests of the `cl-server` crate in `crates/cl-server/tests/api.rs` and the files it holds as modules: 8 files, 59 tests.
+- [[Tests of cl-server (api.rs)]] — tests of the `cl-server` crate in `crates/cl-server/tests/api.rs` and the files it holds as modules: 8 files, 60 tests.
 - [[Workspace Module (cl-server)]] — views across every repository the backend manages.
 
 ## Folders

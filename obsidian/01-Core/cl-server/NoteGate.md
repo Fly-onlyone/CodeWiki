@@ -4,7 +4,7 @@ tags: [core, cl-server]
 
 # NoteGate
 
-> `NoteGate` struct defined in `cl_server::gate` with 6 methods.
+> `NoteGate` is the waiting line in front of the backend's work for note writers, the agents that explain wiki notes.
 
 ## What it does
 

@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Editing Module
 
-> Module `codelore_app::app::editing` defining 1 items, including `edit_is_due`.
+> This part of the app's main view handles the body of a note: reading it, editing it, and moving around in it.
 
 ## What it does
 

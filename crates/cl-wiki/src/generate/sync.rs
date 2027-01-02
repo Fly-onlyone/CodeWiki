@@ -12,6 +12,7 @@ use cl_vault::{Gone, NoteKind, Origin, Registry, RegistryEntry, VaultMeta, body_
 use super::adopt::{planned_path, read_optional};
 use super::moves::{carry_moves, follow_units, movable, requalify_names};
 use super::{KeptGone, Report, TEMPLATE_VERSION, lint_breakdown, write_note, write_readme};
+use crate::backstage::{Backstage, Seen};
 use crate::gone::{self, Verdict};
 use crate::manifests::{self, PackageInfo};
 use crate::plan::{Plan, Planned, Repo, Subject};
@@ -186,6 +187,34 @@ pub(super) fn hand_zones(meta: &VaultMeta, notes: &[Planned]) -> BTreeMap<String
         }
     }
     hand_zones
+}
+
+/// The ids of the planned flows that are behind the scenes, by the rule and
+/// by what a person chose.
+pub(super) fn behind(
+    ctx: &RenderCtx,
+    paths: &HashMap<String, String>,
+    vault: &Path,
+) -> HashSet<String> {
+    let notes = &ctx.plan.notes;
+    let app = notes.iter().find(|note| ctx.starts_the_app(note));
+    let seen = notes.iter().map(|note| Seen {
+        id: &note.id,
+        path: &paths[&note.id],
+        kind: note.kind,
+        files: note.sources.iter().map(String::as_str).collect(),
+    });
+    let app = app.map(|note| paths[&note.id].as_str());
+    let backstage = Backstage::seen(seen, app, vault);
+    notes
+        .iter()
+        .filter(|note| note.kind == NoteKind::Flow)
+        .filter(|note| {
+            let start = note.sources.first().map(String::as_str);
+            backstage.hides(&note.id, &paths[&note.id], note.kind, start)
+        })
+        .map(|note| note.id.clone())
+        .collect()
 }
 
 /// The registry of every note of the vault with the names the planned notes

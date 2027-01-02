@@ -28,9 +28,8 @@ Declared as `pub struct Hit`.
 
 - [[Semantic Module]] — from `Ranked`, `nearest`, `ranked`, `search`
 - [[cl-index]] — from `matches`, `nearest`, `search`, `search_tiered`
+- [[Query Module]] — from `Answer`, `Found`, `with_sentences`
 - [[Search Module]] — from `tier`
-- [[Query Module (api)]] — from `search`
-- [[Query Module]] — from `Answer`
 
 ## Tested by
 

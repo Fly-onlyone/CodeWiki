@@ -117,8 +117,8 @@ pub fn best_group(hits: &Value, groups: &[(&'static str, Vec<HitTarget>)]) -> us
 pub struct HitTarget {
     pub icon: icons::Glyph,
     pub label: String,
-    /// A line under the label: the note's text around the match, or the
-    /// symbol's qualified name. Empty when there is none.
+    /// A line under the label: the sentence of the note, or the symbol's
+    /// qualified name. Empty when there is none.
     pub detail: String,
     /// The label is code: a symbol or a path.
     pub code: bool,
@@ -144,7 +144,12 @@ pub fn hit_target(hit: &Value) -> Option<HitTarget> {
             (
                 icon,
                 label,
-                without_title(plain_snippet(string(hit, "snippet")), title),
+                match string(hit, "says") {
+                    // A backend of before the sentence came with a hit, or a
+                    // note without one.
+                    "" => without_title(plain_snippet(string(hit, "snippet")), title),
+                    says => plain_snippet(says),
+                },
                 false,
                 Action::Note(key.to_string()),
             )

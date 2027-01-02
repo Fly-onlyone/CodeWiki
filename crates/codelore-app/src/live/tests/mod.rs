@@ -218,6 +218,17 @@ fn a_suggestion_detail_does_not_start_with_the_notes_title() {
 }
 
 #[test]
+fn a_hit_shows_the_sentence_of_its_note() {
+    let hit = json!({
+        "kind": "note", "key": "a/Committer.md", "title": "Committer",
+        "snippet": "… The display form is not tested. Gotchas",
+        "says": "`Committer` is who made a [[Commit|commit]]."
+    });
+    let target = hit_target(&hit).unwrap();
+    assert_eq!(target.detail, "Committer is who made a commit.");
+}
+
+#[test]
 fn a_snippet_reads_as_plain_text() {
     assert_eq!(
         plain_snippet(

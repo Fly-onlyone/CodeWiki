@@ -452,6 +452,7 @@ pub fn generate_with(
     let mut ctx = RenderCtx::new(&repo, &plan, &registry, &repo_name);
     ctx.hand_zones = hand_zones;
     ctx.kept_features = kept_features;
+    ctx.behind = sync::behind(&ctx, &paths, &run.vault);
     let settling = lap();
     let drafts = run.render_drafts(&ctx, &paths, &registry)?;
     let rendering = lap();

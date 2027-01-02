@@ -37,7 +37,6 @@ A note kind that is not explainable gets `None`. So does a note nobody explained
 - `pub struct Related` — A related symbol with how sure the resolver is of the relation.
 - `pub struct SymbolDetail` — public struct; used by `Context`, `symbol_detail`.
 - `pub struct FileContext` — public struct; used by `Context`, `context`.
-- `pub struct Answer` — public struct; used by `answer`, `ask`.
 - `pub fn list_notes(root: &Path) -> Result<Vec<NoteInfo>>` — public function, returns `Result<Vec<NoteInfo>>`; called by `list_notes`.
 - `pub fn read_note(root: &Path, path_or_name: &str) -> Result<NoteContent>` — read a whole note by vault path or by name.
 - `pub fn read_note_as(root: &Path, path_or_name: &str, view: View) -> Result<NoteContent>` — read a note by vault path or by name, as much of it as `view` says.
@@ -47,9 +46,10 @@ A note kind that is not explainable gets `None`. So does a note nobody explained
 - `pub fn symbol_detail(root: &Path, index: &Index, name: &str) -> Result<SymbolDetail>` — detail for one symbol, by qualified or bare name.
 - `pub fn context(root: &Path, index: &Index, target: &str) -> Result<Context>` — context for a file path or a symbol name: what an agent should know before touching it.
 - `pub fn dependency_path(index: &Index, from: &str, to: &str) -> Result<Vec<String>>` — shortest dependency chain between two symbols, by qualified or bare name.
+- `pub fn with_sentences(root: &Path, hits: Vec<Hit>) -> Vec<Found>` — `hits` with the sentence of each note among them.
 - `pub fn answer(root: &Path, index: &Index, question: &str) -> Result<Answer>` — answer a question from the vault without an LLM: the best-matching notes' summaries, with their sources. An LLM-backed answer can build on the same retrieval.
 
-And 10 more items.
+And 12 more items.
 
 ## Depends on
 
@@ -65,7 +65,7 @@ And 10 more items.
 ## Used by
 
 - [[Notes Module (api)]] — from `list_notes`, `read_note`, `repo_overview`, `repo_status`
-- [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `symbol_detail`
+- [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `search`
 - [[Explanations Module]] — from `brief`, `row`
 - [[Workspace Module (cl-server)]] — from `summarize`
 - [[Edit Module]] — from `file_note`

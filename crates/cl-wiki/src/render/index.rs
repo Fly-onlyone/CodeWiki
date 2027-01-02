@@ -48,7 +48,7 @@ impl<'a> Dirs<'a> {
 impl RenderCtx<'_> {
     /// Whether the note is the flow of the program a newcomer means by "the
     /// app": the lists of flows begin with it.
-    fn starts_the_app(&self, note: &Planned) -> bool {
+    pub(crate) fn starts_the_app(&self, note: &Planned) -> bool {
         let main = self.main_program.get_or_init(|| {
             crate::units::main_program(&self.repo.units).map(|unit| unit.name.clone())
         });
@@ -191,29 +191,34 @@ impl RenderCtx<'_> {
         let mut out = front(&note.tags);
         // Without a unit there are no flows, crates or modules to name.
         let tour = if self.repo.units.list.is_empty() && !self.plan.files.is_empty() {
-            "A graph-linked tour of the codebase, mapped at file level: its projects, its folders and the files in them."
+            "Notes about the code, mapped at file level: its projects, its folders and the files in them."
                 .to_string()
         } else if self.repo.units.list.is_empty() {
-            "A graph-linked tour of the repository.".to_string()
+            "Notes about the repository.".to_string()
         } else {
             let units = if self.repo.units.all_rust() {
                 "crates"
             } else {
                 "packages"
             };
-            // A repository of one unit that starts no program has none.
-            if self.plan.notes.iter().any(|n| n.kind == NoteKind::Flow) {
+            let featured = |n: &Planned| matches!(n.subject, Subject::Feature(_));
+            if self.plan.notes.iter().any(featured) || self.kept_features.is_some() {
                 format!(
-                    "A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into {units}, modules and patterns."
+                    "Notes about the code, each linked to those it has to do with. **Start with what it does**, then read about the {units} you need."
+                )
+            // A repository of one unit that starts no program has none.
+            } else if self.plan.notes.iter().any(|n| n.kind == NoteKind::Flow) {
+                format!(
+                    "Notes about the code, each linked to those it has to do with. **Start with how it fits together**, then read about the {units} you need."
                 )
             } else {
                 format!(
-                    "A graph-linked tour of the codebase. **Start with the {units}**, then drill into modules and patterns."
+                    "Notes about the code, each linked to those it has to do with. **Start with the {units}**, then read about their modules and patterns."
                 )
             }
         };
         out.push_str(&format!(
-            "# {} — Knowledge Vault\n\n{tour}\n\n> {}\n",
+            "# {} Wiki\n\n{tour}\n\n> {}\n",
             self.repo_name, self.summaries[&note.id]
         ));
         // Top folders a section of this note links.
@@ -253,7 +258,9 @@ impl RenderCtx<'_> {
             out.push_str(&format!("\n{kept}\n"));
         }
 
-        let flows = in_zone(ZONE_ARCHITECTURE);
+        // The flows of the maintainers' tools are in the overview of the zone.
+        let mut flows = in_zone(ZONE_ARCHITECTURE);
+        flows.retain(|n| !self.behind.contains(&n.id));
         if !flows.is_empty() {
             out.push_str("\n## 🧭 Start here — Architecture flows\n\n");
             for n in &flows {

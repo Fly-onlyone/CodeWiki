@@ -66,6 +66,8 @@ pub struct RenderCtx<'a> {
     /// The features the home note goes on naming while their list cannot be
     /// read, as it has them.
     pub(crate) kept_features: Option<String>,
+    /// Ids of the flows behind the scenes, which the home note leaves out.
+    pub(crate) behind: std::collections::HashSet<String>,
     /// Ids of the notes this run will write or keep.
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
@@ -139,6 +141,7 @@ impl<'a> RenderCtx<'a> {
             summaries: HashMap::new(),
             hand_zones: BTreeMap::new(),
             kept_features: None,
+            behind: Default::default(),
             planned: plan.notes.iter().map(|n| n.id.clone()).collect(),
             depends_on,
             used_by,

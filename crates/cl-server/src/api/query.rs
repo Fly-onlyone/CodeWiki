@@ -167,15 +167,17 @@ pub(super) async fn search(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(q): Query<SearchQuery>,
-) -> Api<Vec<cl_index::Hit>> {
+) -> Api<Vec<cl_wiki::query::Found>> {
     blocking(move || {
-        let index = Repo::open(&state, &id)?.index()?;
+        let repo = Repo::open(&state, &id)?;
+        let index = repo.index()?;
         let (kind, limit) = (q.kind.as_deref(), q.limit.min(100));
-        if q.mode.as_deref() == Some("text") {
-            cl_wiki::semantic::search_with(&index, None, &q.q, kind, limit)
+        let hits = if q.mode.as_deref() == Some("text") {
+            cl_wiki::semantic::search_with(&index, None, &q.q, kind, limit)?
         } else {
-            cl_wiki::semantic::search(&index, &q.q, kind, limit)
-        }
+            cl_wiki::semantic::search(&index, &q.q, kind, limit)?
+        };
+        Ok(cl_wiki::query::with_sentences(&repo.root, hits))
     })
     .await
 }

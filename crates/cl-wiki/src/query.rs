@@ -264,7 +264,7 @@ fn info(entry: &NoteEntry, vault: &Path) -> NoteInfo {
 
 /// The flow the overview of the architecture lists first: a sync puts the
 /// one that starts the app there (`units::main_program`).
-fn leading_flow(vault: &Path) -> Option<String> {
+pub(crate) fn leading_flow(vault: &Path) -> Option<String> {
     let overview = vault.join(ZONE_ARCHITECTURE).join("_index.md");
     let text = std::fs::read_to_string(overview).ok()?;
     let first = text.lines().find_map(|line| line.strip_prefix("- [["))?;
@@ -578,6 +578,35 @@ pub fn dependency_path(index: &Index, from: &str, to: &str) -> Result<Vec<String
     Ok(shortest_path(&graph, a, b)
         .map(|path| path.into_iter().map(|i| graph.nodes[i].clone()).collect())
         .unwrap_or_default())
+}
+
+/// A search hit, and for a note the sentence under its title.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Found {
+    #[serde(flatten)]
+    pub hit: Hit,
+    /// What the note says it is about: the text around the match is often
+    /// half a thought. Empty for what is no note.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub says: String,
+}
+
+/// `hits` with the sentence of each note among them.
+pub fn with_sentences(root: &Path, hits: Vec<Hit>) -> Vec<Found> {
+    let vault = root.join(VAULT_DIR);
+    let sentence = |hit: &Hit| {
+        let text = std::fs::read_to_string(vault.join(&hit.key)).ok()?;
+        cl_vault::Note::parse(&text).summary
+    };
+    hits.into_iter()
+        .map(|hit| Found {
+            says: (hit.kind == "note")
+                .then(|| sentence(&hit))
+                .flatten()
+                .unwrap_or_default(),
+            hit,
+        })
+        .collect()
 }
 
 /// Answer a question from the vault without an LLM: the best-matching notes'

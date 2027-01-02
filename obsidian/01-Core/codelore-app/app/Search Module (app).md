@@ -24,7 +24,8 @@ The part of the app view that handles the two search fields: the one in the titl
 
 ## Items
 
-- `const SUGGESTIONS_MIN_WIDTH: f32` — the narrowest the search field's suggestions get, in design units. As narrow as the field in a narrow window, they cut whole titles short, and two rows that began "CI Workflow" looked alike.
+- `const SUGGESTIONS_MIN_WIDTH: f32` — the narrowest the search field's suggestions get, in design units, where the window has the room: as narrow as the field, they cut the sentence of a note after a few words.
+- `const SUGGESTIONS_MARGIN: f32` — what a window narrower than that leaves beside them.
 
 ## Used by
 

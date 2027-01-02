@@ -142,15 +142,66 @@ fn the_home_note_counts_source_files_and_names_no_flow_that_is_not_there() {
         "{home}"
     );
     assert!(home.contains("**Start with the crates**"), "{home}");
-    assert!(!home.contains("architecture flows"), "{home}");
+    assert!(!home.contains("how it fits together"), "{home}");
 
     let with_flows = stores();
     run(with_flows.path());
     let home = read(&with_flows.path().join("obsidian"), "_HOME.md");
     assert!(
-        home.contains("**Start with the architecture flows**"),
+        home.contains("**Start with how it fits together**"),
         "{home}"
     );
+}
+
+/// The home note is where a newcomer starts: it lists how the product starts,
+/// and not the tools its maintainers keep among the packages.
+#[test]
+fn the_home_note_leaves_out_the_flows_of_the_tools() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
+    write(r, "crates/data/Cargo.toml", "[package]\nname = \"data\"\n");
+    write(
+        r,
+        "crates/data/src/lib.rs",
+        "//! Data.\n\n/// Load the rows.\npub fn load() -> u8 { 1 }\n",
+    );
+    for (name, toolkit) in [("shop_app", "gpui = \"1\"\n"), ("theme_importer", "")] {
+        write(
+            r,
+            &format!("crates/{name}/Cargo.toml"),
+            &format!(
+                "[package]\nname = \"{name}\"\n[dependencies]\n{toolkit}data = {{ path = \"../data\" }}\n"
+            ),
+        );
+        write(
+            r,
+            &format!("crates/{name}/src/main.rs"),
+            "fn main() {\n    let _ = data::load();\n}\n",
+        );
+    }
+    run(r);
+    let vault = r.join("obsidian");
+    let home = read(&vault, "_HOME.md");
+    assert!(home.contains("[[shop_app Startup Flow]]"), "{home}");
+    assert!(!home.contains("theme_importer Startup Flow"), "{home}");
+    // The overview of the folder still has them all.
+    let all = read(&vault, "00-Architecture/_index.md");
+    assert!(all.contains("[[theme_importer Startup Flow]]"), "{all}");
+    let notes = cl_wiki::query::list_notes(r).unwrap();
+    let behind: Vec<&str> = notes
+        .iter()
+        .filter(|n| n.backstage)
+        .map(|n| n.title.as_str())
+        .collect();
+    assert!(
+        behind.contains(&"theme_importer Startup Flow"),
+        "{behind:?}"
+    );
+    assert!(behind.contains(&"theme_importer"), "{behind:?}");
+    assert!(!behind.contains(&"shop_app"), "{behind:?}");
+    // One sync settles it.
+    assert!(run(r).written.is_empty());
 }
 
 /// A note its owner wrote may have the name of a crate. Its folder need not

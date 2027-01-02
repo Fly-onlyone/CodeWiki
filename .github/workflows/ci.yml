@@ -4,8 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
-  # By hand, for a work branch: `gh workflow run ci.yml --ref <branch>`.
+  # By hand, for a work branch: `gh workflow run ci.yml --ref <branch>`, and
+  # with `-f programs=true` also the programs of that branch, to look at.
   workflow_dispatch:
+    inputs:
+      programs:
+        description: Build the release programs too and keep them for 3 days
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,6 +57,25 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check ${{ matrix.checks }}
+
+  # The programs of a work branch, for a look at the real app on a computer
+  # that has no room to build them. They are built as a release is, and are
+  # none: no setup program, no key for error reports, nothing published.
+  programs:
+    if: github.event_name == 'workflow_dispatch' && inputs.programs
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release -p codelore -p codelore-app -p codelore-mcp
+      - uses: actions/upload-artifact@v7
+        with:
+          name: programs
+          path: target/release/*.exe
+          if-no-files-found: error
+          retention-days: 3
 
   # CodeLore run on this repository, which also proves that the backend CLI
   # still compiles on Linux, as the Docker image needs. Its `check` reports

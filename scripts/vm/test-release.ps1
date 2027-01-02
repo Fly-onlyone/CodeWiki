@@ -209,7 +209,7 @@ $NoGpuCases = @(
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "FB2", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
-    "EF1", "EF2", "EF3", "LW1", "ST1", "ST2", "ST3",
+    "EF1", "EF2", "EF3", "LW1", "FD1", "FD2", "SL1",
     "BK1"
 )
 # What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
@@ -231,9 +231,9 @@ $CaseNeeds = @{
     "LK3" = @("C1", "C5", "D2", "E1", "E3")
     "FB2" = @("C1", "C5", "D2", "E1", "E3")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
-    "ST1" = @("C1", "C5", "D2", "E1", "E3")
-    "ST2" = @("C1", "C5", "D2", "E1", "E3")
-    "ST3" = @("C1", "C5", "D2", "E1", "E3")
+    "FD1" = @("C1", "C5", "D2", "E1", "E3")
+    "FD2" = @("C1", "C5", "D2", "E1", "E3")
+    "SL1" = @("C1", "C5", "D2", "E1", "E3")
     "WF1" = @("C1", "C5")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
@@ -253,7 +253,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1", "LW1", "ST3" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2", "WF1", "EF1", "LW1", "SL1" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -265,7 +265,7 @@ $PreviousNeeds = @{
     "WF1" = @("C1", "C5")
     "EF1" = @("C1", "C5")
     "LW1" = @("C1", "C5")
-    "ST3" = @("C1", "C5", "D2", "E1", "E3")
+    "SL1" = @("C1", "C5", "D2", "E1", "E3")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -6115,12 +6115,12 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
     }
 }
 
-# ---------------------------------------------------------------- ST, the tree of 0.12.0
+# ---------------------------------------------------------------- FD and SL, the tree of 0.12.0
 # Folders nest, tests and tools are in "Behind The Scenes", and a set of open folders saved by an
 # older version, where every folder stood at the top, still shows. The guest's repository cl-core has
 # the folder 01-Core/cl-core/secret.
 $layout.codeFolder = @(124, 284)    # Code > cl-core, the first folder
-Test-Case "ST1" "Folders nest, and open folders of an older version still show" "a set saved by 0.11 with only the inner folder open shows both folders open; a click on the outer one closes both; the app saves the set in the new form" {
+Test-Case "FD1" "Folders nest, and open folders of an older version still show" "a set saved by 0.11 with only the inner folder open shows both folders open; a click on the outer one closes both; the app saves the set in the new form" {
     $taken = @()
     $repoId = "$((Invoke-GuestBackendScript -Script "Get-RepoId 'cl-core'").Output)".Trim()
     $saved = "sidebar_folders-$repoId.txt"
@@ -6146,7 +6146,7 @@ Test-Case "ST1" "Folders nest, and open folders of an older version still show" 
         $inner = "$text" -match '(?m)^01-Core/cl-core/secret\s*$'
         $outer = "$text" -match '(?m)^01-Core/cl-core\s*$'
         $ok = $change -ge 0.05 -and $new -and $inner -and -not $outer
-        Add-Result -Id "ST1" -Title "Folders nest, and open folders of an older version still show" -Expect "both folders open at the start; the click closes them; the file begins with 'nested', holds the inner folder and not the outer one" `
+        Add-Result -Id "FD1" -Title "Folders nest, and open folders of an older version still show" -Expect "both folders open at the start; the click closes them; the file begins with 'nested', holds the inner folder and not the outer one" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
             -Observed "the click changed $(Format-Share $change) of the sidebar; the file is now '$(("$text".Trim()) -replace '\s+', ' ')'; read the screenshots: (1) tree-old-set: under Code the folder cl-core is open, in it first Overview, then the folder secret, indented and open, then the notes of cl-core; each folder's row ends with a number and an arrow that points up; (2) tree-closed: cl-core is closed with its arrow down, and no row of it shows"
     } finally {
@@ -6155,7 +6155,7 @@ Test-Case "ST1" "Folders nest, and open folders of an older version still show" 
     }
 }
 
-Test-Case "ST2" "Behind The Scenes" "a folder a person placed there is listed in Behind The Scenes and not under Code, and the wiki holds the choice" {
+Test-Case "FD2" "Behind The Scenes" "a folder a person placed there is listed in Behind The Scenes and not under Code, and the wiki holds the choice" {
     $taken = @()
     $choice = Join-Path $guestRepo "obsidian\.codelore\backstage.txt"
     try {
@@ -6173,7 +6173,7 @@ Invoke-Backend PUT "/v1/repos/$id/backstage" @{ folder = '01-Core/cl-core'; behi
         $taken += Shot "backstage-closed"
         $there = Invoke-GuestScript -Script "if (Test-Path '$choice') { Get-Content -Raw '$choice' }"
         $kept = "$($there.Output)" -match '^behind 01-Core/cl-core'
-        Add-Result -Id "ST2" -Title "Behind The Scenes" -Expect "the folder is the wiki's choice on file and is listed in the last row" `
+        Add-Result -Id "FD2" -Title "Behind The Scenes" -Expect "the folder is the wiki's choice on file and is listed in the last row" `
             -Status $(if ($kept) { "pass" } else { "fail" }) -Shots $taken `
             -Observed "the backend answered '$("$($placed.Output)".Trim())'; the wiki's file says '$("$($there.Output)".Trim())'; read the screenshot: Code holds no folder but its Overview, and the last row of the sidebar is Behind The Scenes with a wrench, a number and an arrow that points down, with no heading over it"
     } finally {
@@ -6184,7 +6184,7 @@ Invoke-Backend PUT "/v1/repos/$id/backstage" @{ folder = '01-Core/cl-core'; behi
 
 # The list under the search field was cut to one note in a window of normal height, and a click on
 # its second row opened a hit that was not that row's (every release up to 0.11.3).
-Test-Case "ST3" "The search list shows several notes, and a row opens its own hit" "typing a question lists three notes and a symbol; Down four times and Enter opens the symbol, not the fourth note" {
+Test-Case "SL1" "The search list shows several notes, and a row opens its own hit" "typing a question lists three notes and a symbol; Down four times and Enter opens the symbol, not the fourth note" {
     $taken = @()
     try {
         Stop-GuestApp
@@ -6205,7 +6205,7 @@ Test-Case "ST3" "The search list shows several notes, and a row opens its own hi
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "search-fourth-row-opened"
         $ok = $line -and "$line" -notmatch 'page drawn: note'
-        Add-Result -Id "ST3" -Title "The search list shows several notes, and a row opens its own hit" -Expect "the fourth row, a symbol, opens the symbol's page" `
+        Add-Result -Id "SL1" -Title "The search list shows several notes, and a row opens its own hit" -Expect "the fourth row, a symbol, opens the symbol's page" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
             -Observed "the app's log after Enter: '$line'; read the screenshots: (1) under Notes three rows, each with a line of text, then Symbols with a row; (2) the symbol's row is marked; (3) the page of that symbol"
     } finally {

@@ -133,9 +133,15 @@ pub fn hit_target(hit: &Value) -> Option<HitTarget> {
                 .as_str()
                 .filter(|title| !title.is_empty())
                 .unwrap_or(note_stem(key));
+            // A map's title is the vault's: "Core / agent — Map of Content".
+            let (icon, label) = match note_stem(key) {
+                "_index" => (icons::OVERVIEW, crate::names::note_name(key)),
+                crate::WIKI_MAP => (icons::MAP, crate::names::note_name(key)),
+                _ => (icons::NOTE, title.to_string()),
+            };
             (
-                icons::NOTE,
-                title.to_string(),
+                icon,
+                label,
                 without_title(plain_snippet(string(hit, "snippet")), title),
                 false,
                 Action::Note(key.to_string()),

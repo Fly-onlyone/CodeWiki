@@ -417,23 +417,10 @@ pub(crate) fn page_title(page: &Page) -> String {
         Page::Message(_) | Page::Notice(_) => "CodeLore".into(),
         Page::Home => "Home".into(),
         Page::Waiting => "Waiting notes".into(),
-        Page::Note { path, .. } => {
-            let name = path.rsplit('/').next().unwrap_or(path);
-            note_label(name.trim_end_matches(".md")).to_string()
-        }
+        Page::Note { path, .. } => note_name(path),
         Page::Generated { title, .. } => title.clone(),
         Page::Review { .. } => "Review".into(),
         Page::Graph => "Graph".into(),
         Page::Settings(_) => "Settings".into(),
-    }
-}
-
-/// `01-Core` -> `Core`.
-pub(crate) fn zone_label(zone: &str) -> String {
-    match zone.split_once('-') {
-        Some((number, rest)) if number.len() == 2 && number.chars().all(|c| c.is_ascii_digit()) => {
-            rest.to_string()
-        }
-        _ => zone.to_string(),
     }
 }

@@ -94,16 +94,8 @@ impl AppView {
             );
         }
         for note in &self.notes {
-            let label = match note.title.as_str() {
-                WIKI_MAP => "Wiki map".to_string(),
-                "_index" => {
-                    let folder = note.path.rsplit('/').nth(1).unwrap_or("Vault");
-                    format!("{} overview", zone_label(folder))
-                }
-                title => title.to_string(),
-            };
             entries.push(palette::Entry::new(
-                label,
+                note_name(&note.path),
                 "Note",
                 Command::Note(note.path.clone()),
             ));

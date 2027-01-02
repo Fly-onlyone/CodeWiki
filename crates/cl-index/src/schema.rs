@@ -1,7 +1,7 @@
 //! Database schema. Bump `SCHEMA_VERSION` on any change; an index with a
 //! different version is dropped and rebuilt rather than migrated.
 
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (
@@ -82,6 +82,19 @@ CREATE TABLE IF NOT EXISTS vectors (
     data  BLOB NOT NULL,
     PRIMARY KEY (kind, key)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS features (
+    place INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL,
+    says  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feature_notes (
+    note    TEXT PRIMARY KEY,
+    feature TEXT,
+    part    TEXT
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS feature_notes_feature ON feature_notes(feature);
 "#;
 
 pub const DROP_ALL: &str = r#"
@@ -94,4 +107,6 @@ DROP TABLE IF EXISTS external_uses;
 DROP TABLE IF EXISTS metrics;
 DROP TABLE IF EXISTS documents;
 DROP TABLE IF EXISTS vectors;
+DROP TABLE IF EXISTS features;
+DROP TABLE IF EXISTS feature_notes;
 "#;

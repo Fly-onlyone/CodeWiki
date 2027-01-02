@@ -195,7 +195,7 @@ impl Index {
             .map_err(db("reading metadata"))
     }
 
-    fn collect<T>(
+    pub(crate) fn collect<T>(
         &self,
         sql: &str,
         args: impl rusqlite::Params,

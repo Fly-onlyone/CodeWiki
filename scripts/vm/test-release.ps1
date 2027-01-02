@@ -2589,8 +2589,8 @@ function Get-AppPoint {
 # of the release's window (2026-11-25).
 $layout = @{
     neutral     = @(600, 17)    # the middle of the title bar: hovers nothing
-    sidebarRow  = @(124, 248)   # Code > Overview, a sidebar row that is not open
-    sidebarRow2 = @(124, 524)   # Build And Release > Build and Test, with the window at 992x688 (36 less since 0.12.0: cl-core/secret is inside cl-core, which is closed)
+    sidebarRow  = @(124, 282)   # Code > Overview, a sidebar row that is not open (34 more since 0.13.0: the switch Features, Folders)
+    sidebarRow2 = @(124, 558)   # Build And Release > Build and Test, with the window at 992x688
     homeIcon    = @(333, 61)    # the toolbar's Home icon button
     recentIcon  = @(397, 61)    # the toolbar's Open recent icon button, after Back
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)

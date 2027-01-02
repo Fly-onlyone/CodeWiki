@@ -891,6 +891,13 @@ fn the_app_is_the_program_with_a_window_that_most_of_the_code_is_in() {
         .as_deref(),
         Some("my_app")
     );
+    // An app that has its window from a part of its own, beside a small
+    // program that shows the widgets.
+    let ui = krate("ui", "crates/ui", false, &["gpui"]);
+    let through = krate("desk", "crates/desk", true, &["ui", "wiki"]);
+    let gallery = krate("a-gallery", "crates/a-gallery", true, &["gpui"]);
+    let all = vec![base.clone(), wiki.clone(), ui, through, gallery];
+    assert_eq!(named(all).as_deref(), Some("desk"));
     // Without a window it is the one built from the most.
     let cli = krate("cli", "crates/cli", true, &["base"]);
     assert_eq!(

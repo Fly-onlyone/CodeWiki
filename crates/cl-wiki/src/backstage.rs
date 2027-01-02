@@ -90,18 +90,33 @@ pub fn is_backstage_path(path: &str) -> bool {
     let Some((folders, _)) = path.rsplit_once('/') else {
         return is_test_file(path);
     };
-    let folders = folders.to_lowercase();
-    folders
-        .split('/')
-        .next()
-        .is_some_and(|top| AT_THE_TOP.contains(&top))
-        || folders.split('/').any(|folder| {
-            ANYWHERE.contains(&folder)
+    let lower = folders.to_lowercase();
+    let names: Vec<&str> = lower.split('/').collect();
+    AT_THE_TOP.contains(&names[0])
+        || without_package(&names).iter().any(|folder| {
+            ANYWHERE.contains(folder)
                 || folder
                     .rsplit_once(['_', '-', '.'])
                     .is_some_and(|(name, end)| !name.is_empty() && ENDINGS.contains(&end))
         })
         || is_test_file(path)
+        // Swift and C# write `Tests`.
+        || is_test_file(&format!("{lower}{}", &path[folders.len()..]))
+}
+
+/// `folders` up to the package that Java and Kotlin spell out in folders: a
+/// project starts as `com.example`, and its code is no example.
+fn without_package<'a, 'f>(folders: &'f [&'a str]) -> &'f [&'a str] {
+    let root = folders
+        .windows(3)
+        .position(|of| of[0] == "src" && matches!(of[2], "java" | "kotlin"))
+        .map(|at| at + 3);
+    let domain = || {
+        folders
+            .windows(2)
+            .position(|of| matches!(of[0], "com" | "org" | "net") && of[1] == "example")
+    };
+    &folders[..root.or_else(domain).unwrap_or(folders.len())]
 }
 
 /// The folder a vault path is in.
@@ -315,8 +330,13 @@ mod tests {
             // C and C++
             "libs/net/test/socket.cpp",
             "examples/echo.c",
+            "Assets/Tests/Helper.cs",
             // No parser
             ".github/agent/jira.sh",
+            "Tests/AppTests/ParserTests.swift",
+            // An example is one in any package.
+            "examples/shop/src/main/java/com/acme/Shop.java",
+            "app/src/test/java/com/example/demo/Fixture.java",
         ] {
             assert!(is_backstage_path(path), "{path}");
         }
@@ -325,6 +345,10 @@ mod tests {
             "crates/language_tools/src/lib.rs",
             "src/scripts/menu.ts",
             "app/src/main/java/a/Price.java",
+            // The package a new project starts with.
+            "src/main/java/com/example/demo/service/Orders.java",
+            "app/src/main/kotlin/com/example/app/ui/Home.kt",
+            "src/com/example/demo/Orders.java",
             "latest/contest.py",
             "main.go",
             "src/Testing.Core/Run.cs",

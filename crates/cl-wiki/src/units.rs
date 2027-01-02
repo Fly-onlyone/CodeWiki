@@ -221,7 +221,7 @@ pub(crate) fn main_program(units: &Units) -> Option<&Unit> {
         .enumerate()
         .flat_map(|(index, unit)| [(same(&unit.name), index), (same(&unit.package), index)])
         .collect();
-    let parts = |start: usize| {
+    let reached = |start: usize| {
         let mut seen = HashSet::from([start]);
         let mut next = vec![start];
         while let Some(unit) = next.pop() {
@@ -233,11 +233,13 @@ pub(crate) fn main_program(units: &Units) -> Option<&Unit> {
                 }
             }
         }
-        seen.len()
+        seen
     };
-    let windowed = |unit: &Unit| {
-        unit.deps
+    // An app may reach the toolkit through a part of its own.
+    let windowed = |parts: &HashSet<usize>| {
+        parts
             .iter()
+            .flat_map(|part| &units.list[*part].deps)
             .any(|dep| WINDOW_TOOLKITS.contains(&same(dep).as_str()))
     };
     units
@@ -250,9 +252,10 @@ pub(crate) fn main_program(units: &Units) -> Option<&Unit> {
             program && !unit.tests && !is_backstage_path(&join(&unit.dir, "main"))
         })
         .max_by_key(|(index, unit)| {
+            let parts = reached(*index);
             (
-                windowed(unit),
-                parts(*index),
+                windowed(&parts),
+                parts.len(),
                 std::cmp::Reverse(unit.name.as_str()),
             )
         })

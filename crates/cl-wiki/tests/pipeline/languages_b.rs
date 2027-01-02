@@ -341,7 +341,7 @@ fn a_go_module_gets_a_full_vault() {
     // A program that calls across packages gets a startup flow.
     let flow = read(&vault, "00-Architecture/Ledger Startup Flow.md");
     assert!(
-        flow.contains("Call sequence from the `cmd/ledger` entry point of `ledger`")
+        flow.contains("What happens when `cmd/ledger` of `ledger` starts, step by step, through")
             && flow.contains("p0->>p1: Describe()"),
         "{flow}"
     );
@@ -499,7 +499,7 @@ fn a_c_project_gets_a_full_vault() {
     );
     let flow = read(&vault, "00-Architecture/tinyc Startup Flow.md");
     assert!(
-        flow.contains("Call sequence from the `main.c` entry point of `tinyc`")
+        flow.contains("What happens when `main.c` of `tinyc` starts, step by step, through")
             && flow.contains("p1->>p2: util_min()"),
         "{flow}"
     );

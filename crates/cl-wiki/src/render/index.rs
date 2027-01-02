@@ -171,7 +171,8 @@ impl RenderCtx<'_> {
             .flatten()
             .filter_map(|n| {
                 let count = self.dirs.below.get(n.dir.as_str()).copied().unwrap_or(0);
-                Some(format!("- {} — {count} notes", self.link(&n.id)?))
+                let notes = if count == 1 { "note" } else { "notes" };
+                Some(format!("- {} — {count} {notes}", self.link(&n.id)?))
             })
             .collect();
         if !folders.is_empty() {

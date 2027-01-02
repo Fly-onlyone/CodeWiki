@@ -28,7 +28,7 @@ use crate::query::{find_entry, title_of};
 
 mod submit;
 
-use submit::agent_name;
+pub(crate) use submit::agent_name;
 pub use submit::submit;
 
 /// Notes a queue lists when the caller names no number.

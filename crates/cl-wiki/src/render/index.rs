@@ -234,6 +234,25 @@ impl RenderCtx<'_> {
             Some(format!("[[{stem}|{label}]]"))
         };
 
+        let features: Vec<String> = self
+            .plan
+            .notes
+            .iter()
+            .filter(|n| matches!(n.subject, Subject::Feature(_)))
+            .filter_map(|n| {
+                let entry = self.registry.by_id(&n.id)?;
+                let stem = entry.path.strip_suffix(".md").unwrap_or(&entry.path);
+                let says = lower_first(&self.summaries[&n.id]);
+                Some(format!("- [[{stem}|{}]] — {says}", n.title))
+            })
+            .collect();
+        if !features.is_empty() {
+            out.push_str(&format!(
+                "\n## ✨ What it does\n\n{}\n",
+                features.join("\n")
+            ));
+        }
+
         let flows = in_zone(ZONE_ARCHITECTURE);
         if !flows.is_empty() {
             out.push_str("\n## 🧭 Start here — Architecture flows\n\n");

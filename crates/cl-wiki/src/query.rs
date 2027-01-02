@@ -153,6 +153,20 @@ pub struct Overview {
     /// Text of `_HOME.md`, empty before the first generation.
     pub home: String,
     pub crates: Vec<cl_parse::CrateInfo>,
+    /// What the software does, when the repository has a list of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<FeatureCount>,
+    /// How many notes about the code no feature of that list holds.
+    #[serde(default)]
+    pub not_placed: usize,
+}
+
+/// A feature with its sentence and how many notes it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeatureCount {
+    pub name: String,
+    pub says: String,
+    pub notes: usize,
 }
 
 /// A related symbol with how sure the resolver is of the relation.
@@ -173,6 +187,9 @@ pub struct SymbolDetail {
     pub used_by: Vec<Related>,
     /// Vault paths of notes that cite the symbol's file.
     pub notes: Vec<String>,
+    /// The features these notes belong to ([`features_of`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -186,6 +203,9 @@ pub struct FileContext {
     /// Files that import this file.
     pub imported_by: Vec<String>,
     pub notes: Vec<String>,
+    /// The features these notes belong to ([`features_of`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -390,6 +410,16 @@ pub fn overview(root: &Path, index: &Index) -> Result<Overview> {
         status: status(root, index)?,
         home,
         crates: index.crates()?,
+        features: index
+            .features()?
+            .into_iter()
+            .map(|f| FeatureCount {
+                name: f.name,
+                says: f.says,
+                notes: f.notes,
+            })
+            .collect(),
+        not_placed: index.notes_without_a_feature()?.len(),
     })
 }
 
@@ -422,6 +452,24 @@ fn notes_citing(root: &Path, file: &str) -> Result<Vec<String>> {
         .collect();
     notes.sort();
     Ok(notes)
+}
+
+/// The features the notes at the vault paths `notes` belong to, each once:
+/// `Git`, or `Git, The Commit Window` for a part of it.
+fn features_of(index: &Index, notes: &[String]) -> Result<Vec<String>> {
+    let mut found: Vec<String> = Vec::new();
+    for note in notes {
+        if let Some((feature, part)) = index.feature_of(note)? {
+            let name = match part {
+                Some(part) => format!("{feature}, {part}"),
+                None => feature,
+            };
+            if !found.contains(&name) {
+                found.push(name);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Detail for one symbol, by qualified or bare name.
@@ -459,8 +507,10 @@ pub fn symbol_detail(root: &Path, index: &Index, name: &str) -> Result<SymbolDet
         });
         list.dedup_by(|a, b| a.qualified == b.qualified && a.relation == b.relation);
     }
+    let notes = notes_citing(root, &symbol.file)?;
     Ok(SymbolDetail {
-        notes: notes_citing(root, &symbol.file)?,
+        features: features_of(index, &notes)?,
+        notes,
         symbol,
         members,
         depends_on,
@@ -488,6 +538,7 @@ pub fn context(root: &Path, index: &Index, target: &str) -> Result<Context> {
             .filter(|e| e.kind == EdgeKind::Imports)
             .map(|e| strip(&e.src))
             .collect();
+        let notes = notes_citing(root, &file.path)?;
         return Ok(Context::File(FileContext {
             path: file.path.clone(),
             language: file.language.as_str().to_string(),
@@ -495,7 +546,8 @@ pub fn context(root: &Path, index: &Index, target: &str) -> Result<Context> {
             symbols: index.symbols_in_file(&file.path)?,
             imports,
             imported_by,
-            notes: notes_citing(root, &file.path)?,
+            features: features_of(index, &notes)?,
+            notes,
         }));
     }
     symbol_detail(root, index, target).map(|d| Context::Symbol(Box::new(d)))

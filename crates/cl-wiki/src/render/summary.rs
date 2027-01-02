@@ -93,6 +93,7 @@ impl RenderCtx<'_> {
             }
             Subject::Index(dir) => self.summary_index(dir),
             Subject::Home => self.summary_home(),
+            Subject::Feature(feature) => crate::features::clean(&feature.says),
         }
     }
 

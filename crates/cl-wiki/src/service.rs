@@ -177,7 +177,15 @@ pub fn index_note(root: &Path, index: &mut Index, path: &str) -> Result<()> {
     Ok(())
 }
 
-/// Load every vault note into the search index.
+/// Bring what the index knows of the features up to date with the vault.
+pub fn index_features(root: &Path, index: &mut Index) -> Result<()> {
+    let vault = root.join(VAULT_DIR);
+    let meta = VaultMeta::load(&vault)?;
+    index.replace_features(&crate::features::for_index(&vault, &meta))
+}
+
+/// Load every vault note into the search index, and the features that hold
+/// them.
 pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
     let started = Instant::now();
     let vault = root.join(VAULT_DIR);
@@ -188,6 +196,7 @@ pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
         .filter_map(|entry| note_document(&vault, entry))
         .collect();
     index.replace_documents(&["note"], &documents)?;
+    index.replace_features(&crate::features::for_index(&vault, &meta))?;
     crate::semantic::refresh(index, &["note"], &documents);
     log::info!(
         "indexed {} notes of {} in {} ms",

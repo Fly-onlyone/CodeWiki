@@ -78,6 +78,8 @@ pub enum Subject {
     Workflow(String),
     /// How a push becomes a checked, built and released version.
     PushToRelease,
+    /// A feature of the list in `features.json`.
+    Feature(Box<cl_vault::Feature>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

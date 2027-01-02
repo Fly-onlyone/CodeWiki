@@ -14,6 +14,7 @@ use cl_vault::{Gone, VaultMeta};
 use serde::{Deserialize, Serialize};
 
 use crate::explanations;
+use crate::features;
 use crate::gone;
 use crate::manifests::{NoPackageInfo, PackageInfo};
 use crate::plan::{Plan, Repo, plan};
@@ -99,6 +100,15 @@ pub struct Report {
     /// words.
     #[serde(default)]
     pub unlinked: Vec<String>,
+    /// Features of the list that hold no note any more. They stay in it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empty_features: Vec<String>,
+    /// Notes about the code that no feature of the list holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_placed: Vec<String>,
+    /// Why the list of features cannot be read, when it cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub features_fault: Option<String>,
     /// Attachments deleted because only removed notes showed them.
     #[serde(default)]
     pub attachments_removed: Vec<String>,
@@ -302,6 +312,31 @@ impl Report {
                 some_of(&self.attachments_removed)
             ));
         }
+        if let Some(fault) = &self.features_fault {
+            lines.push(format!(
+                "The features stay as they were, because their list cannot be read: {fault}."
+            ));
+        }
+        if !self.empty_features.is_empty() {
+            lines.push(format!(
+                "{} no note any more, because the code went: {}. Nothing was deleted from the list.",
+                match self.empty_features.len() {
+                    1 => "1 feature holds".to_string(),
+                    n => format!("{n} features hold"),
+                },
+                some_of(&self.empty_features)
+            ));
+        }
+        if !self.not_placed.is_empty() {
+            lines.push(format!(
+                "{} about the code in no feature yet: {}.",
+                match self.not_placed.len() {
+                    1 => "1 note is".to_string(),
+                    n => format!("{n} notes are"),
+                },
+                some_of(&self.not_placed)
+            ));
+        }
         if !self.superseded.is_empty() {
             lines.push(format!(
                 "A proposal can no longer be approved for {}, because what the note describes went: {}.",
@@ -386,8 +421,18 @@ pub fn generate_with(
         git: gone::Git::new(root),
         commit,
         retire: Vec::new(),
+        keep_features: false,
     };
     let renames = run.carry(&mut meta, &notes, &types)?;
+    let (features, features_moved, fault) = features::for_run(&run.vault, &renames, &meta);
+    if let Some(list) = &features {
+        notes.extend(features::planned(list));
+    }
+    if let Some(fault) = fault {
+        log::warn!("the features stay as they were: {fault}");
+        run.keep_features = true;
+        run.report.features_fault = Some(fault.to_string());
+    }
     run.describe_packages(&mut repo, &notes, packages)?;
     sync::freeze_names(&mut meta, &notes);
     run.judge_hand_notes(&mut meta, &notes)?;
@@ -438,6 +483,12 @@ pub fn generate_with(
     sync::drop_unexplained_pictures(&run.vault, &mut meta)?;
     let left = run.remove_leaving(&mut meta, leaving)?;
     run.supersede_proposals(&meta, &planned_ids, &left)?;
+    if let Some(list) = &features {
+        if features_moved {
+            list.save(&run.vault)?;
+        }
+        features::report(list, &meta, &run.vault, &mut run.report);
+    }
     let report = run.finish(&mut meta, &left, &repo_name)?;
     log::info!(
         "the notes of {} took {planning} ms to plan, {settling} ms to name, {rendering} ms to render and {} ms to write",

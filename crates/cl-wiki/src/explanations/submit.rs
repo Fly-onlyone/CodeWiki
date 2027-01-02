@@ -66,7 +66,7 @@ fn review_section(kind: NoteKind, written: &Written, issues: &mut Vec<String>) {
 }
 
 /// The name an agent gave itself, fit to be stored and shown.
-pub(super) fn agent_name(model: Option<&str>) -> String {
+pub(crate) fn agent_name(model: Option<&str>) -> String {
     let name: String = model
         .unwrap_or("")
         .chars()

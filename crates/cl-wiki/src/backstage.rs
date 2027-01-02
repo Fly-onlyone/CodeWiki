@@ -229,6 +229,16 @@ impl Backstage {
             )
     }
 
+    /// The folder of the vault with the notes of the unit that holds the
+    /// repository file `path`.
+    pub(crate) fn unit_folder(&self, path: &str) -> Option<&str> {
+        self.units
+            .iter()
+            .filter(|(code, _)| code.is_empty() || within(folder_of(path), code))
+            .max_by_key(|(code, _)| code.len())
+            .map(|(_, notes)| notes.as_str())
+    }
+
     /// Whether a person placed `folder` or a folder around it.
     fn placed(&self, folder: &str) -> bool {
         self.by_hand.keys().any(|chosen| within(folder, chosen))

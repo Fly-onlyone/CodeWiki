@@ -11,6 +11,7 @@ pub mod coverage;
 pub mod decisions;
 pub mod doctext;
 pub mod explanations;
+pub mod features;
 pub mod filemap;
 pub mod generate;
 pub mod git;

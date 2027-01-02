@@ -421,6 +421,10 @@ impl<'a> RenderCtx<'a> {
             Subject::PushToRelease => self.render_push_to_release(&mut doc, note),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
+            Subject::Feature(feature) => {
+                let known = |id: &str| self.planned.contains(id) || id.starts_with("adopted:");
+                return crate::features::render(note, feature, self.registry, &known);
+            }
         }
         doc.finish()
     }
@@ -467,7 +471,7 @@ impl Doc {
     }
 }
 
-fn front(tags: &[String]) -> String {
+pub(crate) fn front(tags: &[String]) -> String {
     format!("---\ntags: [{}]\n---\n\n", tags.join(", "))
 }
 

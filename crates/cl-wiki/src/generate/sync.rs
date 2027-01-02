@@ -28,6 +28,9 @@ pub(super) struct Run<'a> {
     /// The notes that wait in this run's one retire proposal, from the
     /// notes by hand and from the explained notes the plan dropped.
     pub(super) retire: Vec<proposal::Retired>,
+    /// Whether the notes about features stay although none is planned: the
+    /// list of features cannot be read.
+    pub(super) keep_features: bool,
 }
 
 /// Files documented by adopted notes get no new module or type notes: each
@@ -485,6 +488,7 @@ impl Run<'_> {
             .notes
             .values()
             .filter(|e| e.origin == Origin::Generated && !planned_ids.contains(e.id.as_str()))
+            .filter(|e| !(self.keep_features && crate::features::is_feature(&e.id)))
         {
             let text = read_optional(&self.vault.join(&entry.path))?;
             let written_work = text.as_ref().is_some_and(|text| {

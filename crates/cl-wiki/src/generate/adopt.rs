@@ -8,7 +8,7 @@ use cl_parse::RepoFacts;
 use cl_vault::{Note, NoteEntry, NoteKind, Origin, SourceRef, VaultMeta, body_hash};
 
 use super::Report;
-use crate::plan::Planned;
+use crate::plan::{Planned, Subject};
 
 pub(super) fn read_optional(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
@@ -164,6 +164,8 @@ pub(super) fn adopt_existing(
 pub(super) fn planned_path(note: &Planned) -> String {
     let file = format!("{}.md", cl_vault::sanitize_name(&note.title));
     let file = match note.kind {
+        // A map that has a name of its own.
+        NoteKind::Index if matches!(note.subject, Subject::Feature(_)) => file,
         NoteKind::Home => "_HOME.md".to_string(),
         NoteKind::Index => "_index.md".to_string(),
         _ => file,

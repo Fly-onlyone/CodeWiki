@@ -96,10 +96,13 @@ impl AppView {
         let zones = sidebar_tree::layout(&notes, &filter);
         if filtering && zones.is_empty() {
             return v_flex().pb(px(FOOT)).child(
-                surfaces::text(Variant::Body2, "No notes match")
-                    .px_4()
-                    .py_3()
-                    .text_color(cx.theme().muted_foreground),
+                surfaces::text(
+                    Variant::Body2,
+                    format!("No notes match “{}”", filter.trim()),
+                )
+                .px_4()
+                .py_3()
+                .text_color(cx.theme().muted_foreground),
             );
         }
         let menu_folder = match self.context_menu.as_ref().map(|menu| &menu.target) {

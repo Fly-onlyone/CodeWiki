@@ -3,7 +3,7 @@ use crate::*;
 /// The narrowest the search field's suggestions get, in design units, where
 /// the window has the room: as narrow as the field, they cut the sentence of
 /// a note after a few words.
-const SUGGESTIONS_MIN_WIDTH: f32 = 520.0;
+const SUGGESTIONS_MIN_WIDTH: f32 = 720.0;
 /// What a window narrower than that leaves beside them.
 const SUGGESTIONS_MARGIN: f32 = 16.0;
 

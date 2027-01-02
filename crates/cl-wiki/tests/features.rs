@@ -297,7 +297,7 @@ fn a_list_with_faults_is_not_saved_and_each_fault_is_named() {
         ),
         ("`project` is missing", Box::new(|s| s.project = None)),
         (
-            "the project: its name has 90 characters",
+            "the project: its name has 91 characters",
             Box::new(|s| s.project.as_mut().unwrap().name = "Exchanges ".repeat(9) + "!"),
         ),
         (

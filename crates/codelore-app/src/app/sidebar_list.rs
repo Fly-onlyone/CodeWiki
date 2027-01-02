@@ -292,7 +292,7 @@ impl AppView {
             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 this.open_features_page(Page::Features, event.modifiers().control, cx)
             }));
-        let row = whole_name(id, &name, 0, 0.0, button, window, cx);
+        let row = whole_name(id, &name, 0.0, frame.menu, button, window, cx);
         div().track_focus(&holder).child(row).into_any_element()
     }
 

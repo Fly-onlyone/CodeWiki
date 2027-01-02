@@ -326,7 +326,12 @@ impl AppView {
             self.reveal = None;
             return;
         }
-        let (row, handle) = (reveal.row.clone(), self.sidebar_scroll.clone());
+        self.scroll_to_row(reveal.row.clone(), window);
+    }
+
+    /// Scroll the sidebar to where `row` is once the next frame has drawn it.
+    pub(crate) fn scroll_to_row(&self, row: list::Placed, window: &Window) {
+        let handle = self.sidebar_scroll.clone();
         window.on_next_frame(move |window, _| {
             if let Some(row) = row.get() {
                 handle.set_offset(list::offset_to_show(handle.offset(), handle.bounds(), row));

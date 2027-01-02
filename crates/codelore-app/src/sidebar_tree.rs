@@ -151,11 +151,12 @@ fn behind(id: &str) -> String {
     format!("{BACKSTAGE}/{id}")
 }
 
-/// The folder of the vault the row `folder` stands for, the outermost of
-/// those it joins, and whether the row is behind the scenes. `None` for the
-/// row that holds them all.
+/// The folder of the vault the row `folder` stands for, and whether the row
+/// is behind the scenes. Of the folders it joins it is the innermost: the
+/// others may hold more than the row shows, which a filter or the other side
+/// of the scenes hides. `None` for the row that holds them all.
 pub fn vault_folder<'f>(folder: &'f Folder) -> Option<(&'f str, bool)> {
-    let id = folder.joined.first().unwrap_or(&folder.id).as_str();
+    let id = folder.id.as_str();
     match id.strip_prefix("behind/") {
         Some(_) if id == BACKSTAGE_ID => None,
         Some(inner) => Some((inner, true)),
@@ -662,6 +663,12 @@ mod tests {
         assert_eq!(folder.id, "01-Core/crates/cl-graph");
         assert_eq!(folder.name, "crates / cl-graph");
         assert_eq!(&folder.name[folder.matched.clone().unwrap()], "cl-g");
+        // What is done to the row is done to that folder, not to the others
+        // of `crates`, which the filter hides.
+        assert_eq!(
+            vault_folder(folder),
+            Some(("01-Core/crates/cl-graph", false))
+        );
     }
 
     #[test]
@@ -992,7 +999,7 @@ mod tests {
         assert_eq!(vault_folder(all), None);
         assert_eq!(
             vault_folder(&all.content.folders[0]),
-            Some(("01-Core/agent", true))
+            Some(("01-Core/agent/tools/evals", true))
         );
         assert_eq!(
             vault_folder(&zones[0].content.folders[0]),

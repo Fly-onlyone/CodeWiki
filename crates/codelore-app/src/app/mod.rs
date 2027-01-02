@@ -34,4 +34,5 @@ pub(crate) use find_card::{current_find_wash, other_find_wash};
 pub(crate) use menus::*;
 pub(crate) use render::*;
 pub(crate) use repos::*;
+pub(crate) use sidebar_list::FocusedRow;
 pub(crate) use tabs::*;

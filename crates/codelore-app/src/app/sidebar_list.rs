@@ -52,6 +52,8 @@ struct Frame<'a> {
     /// How much of each folder's rows shows, from 0 (closed) to 1 (open);
     /// a folder inside a closed one is not in it.
     shown: HashMap<&'a str, f32>,
+    /// The row the keyboard was on in the last frame.
+    focused: Option<SharedString>,
 }
 
 impl Frame<'_> {
@@ -112,6 +114,7 @@ impl AppView {
                 _ => "",
             },
             filtering,
+            focused: self.sidebar_focus.id.take(),
             shown: HashMap::new(),
         };
         for zone in &zones {
@@ -123,12 +126,9 @@ impl AppView {
             .map(|zone| heading(zone) + frame.height(&zone.content))
             .sum::<f32>()
             + FOOT;
-        let bounds = self.sidebar_scroll.bounds();
-        // Before the first frame the list has no size: any part may show.
-        let shown = match bounds.size.height / px(1.) {
-            0.0 => window.viewport_size().height / px(1.),
-            shown => shown,
-        };
+        // The list is as high as the window at most. Its own height is known
+        // only from the last frame, and a window that grew shows more.
+        let shown = window.viewport_size().height / px(1.);
         let offset = -(self.sidebar_scroll.offset().y / px(1.));
         let view = long_list::view(offset, shown, height);
 
@@ -195,12 +195,14 @@ impl AppView {
                 rows.push(height, self.reveal.is_some(), |at, view: &Range<f32>| {
                     let mut inner = LongList::new(at, view.clone());
                     self.content_rows(&folder.content, level + 1, frame, &mut inner, window, cx);
-                    MotionReveal::new(
-                        ElementId::Name(format!("folder-rows:{}", folder.id).into()),
-                        shown,
-                        elements(inner).into_any_element(),
-                    )
-                    .into_any_element()
+                    // Its height is known, so nothing is measured: a reveal
+                    // that measures shows nothing in its first frame.
+                    div()
+                        .h(px(height))
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .child(elements(inner))
+                        .into_any_element()
                 });
             }
         }
@@ -248,6 +250,7 @@ impl AppView {
         };
         let id = SharedString::from(format!("note:{}", note.path));
         let selected = note.path == frame.current;
+        let (holder, followed) = self.follow_focus(&id, frame, window, cx);
         let button = ListItemButton::new(id.clone(), row.label().to_string())
             .found(row.matched.clone())
             .icon(icon)
@@ -258,7 +261,7 @@ impl AppView {
                 (!frame.menu_on.is_empty() && note.path == frame.menu_on)
                     || frame.keyed == Some(note.path),
             )
-            .placed(placed)
+            .placed(placed.or(followed))
             // Ctrl+click opens the note in a tab of its own.
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 this.open_note_for_user(path.clone(), event.modifiers().control, cx)
@@ -268,7 +271,8 @@ impl AppView {
                     this.note_secondary(pressed.clone(), button, at, window, cx)
                 });
             });
-        whole_name(id, row.label(), level, 0.0, button, window, cx)
+        let row = whole_name(id, row.label(), level, 0.0, button, window, cx);
+        div().track_focus(&holder).child(row).into_any_element()
     }
 
     fn folder_row(
@@ -287,7 +291,9 @@ impl AppView {
         };
         let count = folder.notes.to_string();
         let id = SharedString::from(format!("folder:{}", folder.id));
+        let (holder, followed) = self.follow_focus(&id, frame, window, cx);
         let button = ListItemButton::new(id.clone(), folder.name.clone())
+            .placed(followed)
             .found(folder.matched.clone())
             .icon(icon)
             .tint(tint)
@@ -331,8 +337,44 @@ impl AppView {
         };
         let count = text_width(&count, 12.0, window, cx);
         let trailing = ICON_GAP + count + COUNT_GAP + ICON;
-        whole_name(id, &folder.name, level, trailing, button, window, cx)
+        let row = whole_name(id, &folder.name, level, trailing, button, window, cx);
+        div().track_focus(&holder).child(row).into_any_element()
     }
+
+    /// Scroll the list to the row `id` when the keyboard has just moved the
+    /// focus to it: only the rows around the view are drawn, and Tab finds
+    /// no other. Returns what tells that the focus is in the row, for the
+    /// element around it, and where the row is to say its place.
+    fn follow_focus(
+        &self,
+        id: &SharedString,
+        frame: &Frame,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (FocusHandle, Option<list::Placed>) {
+        let key = ElementId::NamedChild(ElementId::Name(id.clone()).into(), "holder".into());
+        let holder = window
+            .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        if !window.last_input_was_keyboard() || !holder.contains_focused(window, cx) {
+            return (holder, None);
+        }
+        let row = self.sidebar_focus.row.clone();
+        self.sidebar_focus.id.replace(Some(id.clone()));
+        if frame.focused.as_ref() != Some(id) {
+            row.set(None);
+            self.scroll_to_row(row.clone(), window);
+        }
+        (holder, Some(row))
+    }
+}
+
+/// The row of the list that the keyboard is on.
+#[derive(Default)]
+pub(crate) struct FocusedRow {
+    id: RefCell<Option<SharedString>>,
+    row: list::Placed,
 }
 
 /// `row` with a tooltip that shows its `label` whole when the row cuts it

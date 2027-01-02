@@ -67,7 +67,7 @@ mod zoom;
 use std::rc::Rc;
 
 use cl_client::{Backend, encode};
-use gpui_kit::base::motion::{MotionReveal, Presence, Transition};
+use gpui_kit::base::motion::{Presence, Transition};
 use gpui_kit::base::{
     GlobalState, MarkdownNode, RangeHighlight, TextView, TextViewState, markdown_ast,
 };
@@ -605,6 +605,7 @@ struct AppView {
     context_menu_focus: FocusHandle,
     /// Where the sidebar's list of notes is scrolled to.
     sidebar_scroll: ScrollHandle,
+    sidebar_focus: app::FocusedRow,
     /// A note to show in the sidebar: its folder opens and the list scrolls
     /// to its row.
     reveal: Option<Reveal>,

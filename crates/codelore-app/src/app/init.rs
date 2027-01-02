@@ -326,6 +326,7 @@ impl AppView {
             context_menu: None,
             context_menu_focus: parts.context_menu_focus,
             sidebar_scroll: ScrollHandle::new(),
+            sidebar_focus: Default::default(),
             reveal: None,
             folders: sidebar_tree::Tree::default(),
             shown_note: None,

@@ -253,7 +253,7 @@ impl Report {
         for (why, text) in [
             (
                 Gone::Pending,
-                "hold written work and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app",
+                "were explained by an agent or changed by hand, and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app",
             ),
             (
                 Gone::Uncommitted,

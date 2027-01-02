@@ -525,6 +525,35 @@ pub fn dependency_path(index: &Index, from: &str, to: &str) -> Result<Vec<String
         .unwrap_or_default())
 }
 
+/// A search hit, and for a note the sentence under its title.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Found {
+    #[serde(flatten)]
+    pub hit: Hit,
+    /// What the note says it is about: the text around the match is often
+    /// half a thought. Empty for what is no note.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub says: String,
+}
+
+/// `hits` with the sentence of each note among them.
+pub fn with_sentences(root: &Path, hits: Vec<Hit>) -> Vec<Found> {
+    let vault = root.join(VAULT_DIR);
+    let sentence = |hit: &Hit| {
+        let text = std::fs::read_to_string(vault.join(&hit.key)).ok()?;
+        cl_vault::Note::parse(&text).summary
+    };
+    hits.into_iter()
+        .map(|hit| Found {
+            says: (hit.kind == "note")
+                .then(|| sentence(&hit))
+                .flatten()
+                .unwrap_or_default(),
+            hit,
+        })
+        .collect()
+}
+
 /// Answer a question from the vault without an LLM: the best-matching notes'
 /// summaries, with their sources. An LLM-backed answer can build on the same
 /// retrieval.

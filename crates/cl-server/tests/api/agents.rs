@@ -165,6 +165,9 @@ async fn faults_come_back_and_a_save_goes_through(
             .any(|hit| hit["key"] == "01-Core/demo/Math Module.md"),
         "{hits}"
     );
+    // A hit says what its note is about, not only where the word is.
+    let says = hits[0]["says"].as_str().unwrap_or_default();
+    assert!(says.ends_with('.') && !says.contains("> "), "{hits}");
     // An update leaves the explained note alone.
     let report = h.post(&format!("/v1/repos/{id}/update"), None).await;
     assert_eq!(report["written"], json!([]));

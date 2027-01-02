@@ -21,14 +21,14 @@ impl AppView {
             };
             let path = path.to_string_lossy().into_owned();
             _ = this.update(cx, |this, cx| {
-                this.open_repo_folder(path, Landing::WikiMap, cx);
+                this.open_repo_folder(path, Landing::FirstPage, cx);
             });
         })
         .detach();
     }
 
     /// Register `path` with the backend, if it is new, and open it: on its
-    /// wiki map when the user picked the folder, on the view a launch named
+    /// first page when the user picked the folder, on the view a launch named
     /// when `landing` is [`Landing::Startup`].
     pub(crate) fn open_repo_folder(
         &mut self,
@@ -126,19 +126,19 @@ impl AppView {
         cx.notify();
     }
 
-    /// Open the registered repository `id`, as the user picked it: its wiki
-    /// map, or Home while it has no wiki. The open repository keeps its tabs.
+    /// Open the registered repository `id`, as the user picked it: its first
+    /// page, or Home while it has no wiki. The open repository keeps its tabs.
     pub(crate) fn open_repo(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.repo.as_ref().is_some_and(|repo| repo.id == id) {
             if self.notes_loaded && self.notes.is_empty() {
                 self.open_home(cx);
             } else {
-                self.open_note(WIKI_MAP.into(), true, cx);
+                self.open_first_page(true, cx);
             }
             return;
         }
         if let Some(repo) = self.repos.iter().find(|repo| repo.id == id).cloned() {
-            self.select_repo(repo, Landing::WikiMap, cx);
+            self.select_repo(repo, Landing::FirstPage, cx);
         }
     }
 
@@ -183,10 +183,11 @@ impl AppView {
         // all, while the new one loads.
         self.notes.clear();
         self.notes_loaded = false;
+        self.features = None;
         self.list_rev = None;
         self.pending_proposals.clear();
         self.history.clear();
-        if from_home && matches!(landing, Landing::WikiMap | Landing::Review) {
+        if from_home && matches!(landing, Landing::FirstPage | Landing::Review) {
             // Back leads to Home, where the repository was picked.
             self.history.push(Page::Home);
         }
@@ -208,15 +209,15 @@ impl AppView {
             "Loading",
             cx,
             move |b| load_notes(b, &repo.id),
-            move |this, (notes, proposals), cx| {
-                this.take_notes(&notes, &proposals, rev, cx);
+            move |this, (listed, proposals), cx| {
+                this.take_notes(listed, &proposals, rev, cx);
                 match landing {
                     Landing::Stay => {}
                     _ if this.notes.is_empty() => {
                         this.history.clear();
                         this.set_page(Page::Home, false);
                     }
-                    Landing::WikiMap => this.open_note(WIKI_MAP.into(), false, cx),
+                    Landing::FirstPage => this.open_first_page(false, cx),
                     Landing::Startup => this.open_startup_view(cx),
                     Landing::Review => {
                         this.show_review(review_view::Show::Page { remember: false }, cx)
@@ -254,16 +255,18 @@ impl AppView {
         self.filter_notes(&filter, keyed.as_deref(), cx);
     }
 
-    /// Keep the open repository's notes and pending proposals, as the backend
-    /// listed them; `rev` as for `take_note_list`.
+    /// Keep the open repository's notes, features and pending proposals, as
+    /// the backend listed them; `rev` as for `take_note_list`.
     pub(crate) fn take_notes(
         &mut self,
-        notes: &Value,
+        listed: Listed,
         proposals: &Value,
         rev: Option<u64>,
         cx: &mut Context<Self>,
     ) {
-        self.take_note_list(parse_notes(notes), rev, cx);
+        // The sidebar groups the notes by the features.
+        self.take_features(listed.features);
+        self.take_note_list(listed.notes, rev, cx);
         self.pending_proposals = review::pending(proposals);
         // What was decided, here or elsewhere, is no longer selected.
         let pending = self.review_order();
@@ -287,14 +290,14 @@ impl AppView {
 
     /// Show the view the launch named (its second argument, or that of the
     /// last launch that handed over), so that other tools can open the app
-    /// on a note or a view; Home when there is none, or the wiki map when
+    /// on a note or a view; Home when there is none, or the first page when
     /// "Open the last repository" is on. `home:` is always Home.
     pub(crate) fn open_startup_view(&mut self, cx: &mut Context<Self>) {
         let first = self.requested_view.clone().unwrap_or_default();
         if first.is_empty() && startup::open_last() {
             // Back leads to Home, as after a pick there.
             self.history.push(Page::Home);
-            self.open_note(WIKI_MAP.into(), false, cx);
+            self.open_first_page(false, cx);
             return;
         }
         if first.is_empty() || first == "home:" {
@@ -307,6 +310,20 @@ impl AppView {
         }
         if first == "review:" {
             self.show_review(review_view::Show::Page { remember: false }, cx);
+            return;
+        }
+        // What the software does, whatever the sidebar shows; an older
+        // backend has the wiki map to say it.
+        if first == "features:" {
+            if self.features.is_some() {
+                self.set_page(Page::Features, false);
+            } else {
+                self.open_first_page(false, cx);
+            }
+            return;
+        }
+        if let Some(name) = first.strip_prefix("feature:") {
+            self.open_feature_named(name, cx);
             return;
         }
         // Forms used to open the app on a view from a script.
@@ -474,12 +491,32 @@ pub(crate) fn reach(
     Ok((backend, repos, missing, opened))
 }
 
-/// The notes of repository `id` and its proposals. Blocks; run it off the
-/// UI thread.
-pub(crate) fn load_notes(backend: &Backend, id: &str) -> Result<(Value, Value), String> {
+/// What the sidebar lists of a repository, as the backend answered: its notes
+/// and what its software does. They are read together, because the sidebar
+/// groups the one by the other.
+pub(crate) struct Listed {
+    pub(crate) notes: Vec<NoteInfo>,
+    /// `None` from a backend that does not know the route; an error does not
+    /// keep the notes from being shown.
+    pub(crate) features: Result<Option<features::View>, String>,
+}
+
+/// The notes of repository `id` with its features. Blocks; run it off the UI
+/// thread.
+pub(crate) fn load_list(backend: &Backend, id: &str) -> Result<Listed, String> {
     let notes = backend.get(&format!("/v1/repos/{id}/notes"))?;
+    let answer = backend.get_optional(&format!("/v1/repos/{id}/features"));
+    Ok(Listed {
+        notes: parse_notes(&notes),
+        features: answer.map(|answer| answer.as_ref().map(features::parse)),
+    })
+}
+
+/// [`load_list`], with the proposals of the repository.
+pub(crate) fn load_notes(backend: &Backend, id: &str) -> Result<(Listed, Value), String> {
+    let listed = load_list(backend, id)?;
     let proposals = backend.get(&format!("/v1/repos/{id}/proposals"))?;
-    Ok((notes, proposals))
+    Ok((listed, proposals))
 }
 
 /// How many notes auto explaining explains in a session, or `None` while it

@@ -257,7 +257,7 @@ impl AppView {
         self.settings_request(
             cx,
             move |b| {
-                let notes = b.get(&format!("/v1/repos/{}/notes", repo.id))?;
+                let notes = load_list(b, &repo.id)?;
                 // After the list: a change that the list shows is counted.
                 let now = b
                     .status()?
@@ -276,8 +276,7 @@ impl AppView {
                 if this.repo.as_ref().is_none_or(|open| open.id != id) {
                     return;
                 }
-                let notes = parse_notes(&notes);
-                let listed = notes.iter().any(|note| note.path == asked);
+                let listed = notes.notes.iter().any(|note| note.path == asked);
                 // The count the app knew before it asked, not `now`: a
                 // change after the list was read is in `now` and not in the
                 // list.
@@ -422,8 +421,8 @@ impl AppView {
         self.run_action_with(action, false, cx);
     }
 
-    /// Do what a link, row or button asks for; a note goes to a tab of its
-    /// own when `new_tab`, as on a Ctrl+click.
+    /// Do what a link, row or button asks for; a note or a feature goes to a
+    /// tab of its own when `new_tab`, as on a Ctrl+click.
     pub(crate) fn run_action_with(
         &mut self,
         action: &Action,
@@ -432,6 +431,7 @@ impl AppView {
     ) {
         match action {
             Action::Note(target) => self.open_note_for_user(target.clone(), new_tab, cx),
+            Action::Feature(name) => self.open_feature(name, new_tab, cx),
             Action::Symbol(qualified) => self.open_symbol(qualified.clone(), cx),
             Action::File(path) => self.open_file(path.clone(), cx),
             Action::Motion(pref) => {

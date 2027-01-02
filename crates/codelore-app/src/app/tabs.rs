@@ -1,5 +1,11 @@
 use crate::*;
 
+/// `tabs.rs`, `GAP` and `LABEL_MAX`: between the parts of a tab, and the
+/// widest its label gets.
+const TAB_GAP: f32 = 4.0;
+const TAB_LABEL_MAX: f32 = 180.0;
+const TAB_ICON: f32 = 16.0;
+
 impl AppView {
     /// Say in the log, once for each page, that it was drawn with its data,
     /// and what arrived for it afterwards (`ready.rs`). Called while a frame
@@ -104,14 +110,18 @@ impl AppView {
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
         // The note on show, when it changed, has its folder open in the
-        // sidebar.
-        if let Page::Note { path, .. } = &self.page
-            && sidebar_tree::opens_folder(self.shown_note.as_deref(), path)
+        // sidebar. Among the features it is also brought into view: nothing
+        // about a note says which feature it is in.
+        let shown = match &self.page {
+            Page::Note { path, .. } => Some(path.clone()),
+            Page::Feature(name) => Some(sidebar_features::feature_id(name)),
+            _ => None,
+        };
+        if let Some(shown) = shown
+            && sidebar_tree::opens_folder(self.shown_note.as_deref(), &shown)
         {
-            self.shown_note = Some(path.clone());
-            if self.folders.reveal(path, self.is_backstage(path)) {
-                self.save_folders();
-            }
+            self.shown_note = Some(shown);
+            self.show_row_of_page(self.by_feature().is_some());
         }
         self.prepare_page();
     }
@@ -247,7 +257,7 @@ impl AppView {
     }
 
     /// Close the tabs `close` names. Closing them all leaves one tab, on
-    /// the wiki map.
+    /// the first page.
     pub(crate) fn close_tabs(&mut self, close: tab_ops::Close, cx: &mut Context<Self>) {
         let Some(outcome) = tab_ops::plan(self.tabs.len(), self.active_tab, close) else {
             return;
@@ -270,7 +280,7 @@ impl AppView {
             self.tabs.push(Tab::new(Page::Message(String::new())));
             self.active_tab = 0;
             self.load_tab();
-            self.open_note(WIKI_MAP.into(), false, cx);
+            self.open_first_page(false, cx);
         } else if outcome.active_closed && self.load_tab() {
             self.reload_note(cx);
         }
@@ -286,31 +296,69 @@ impl AppView {
         self.activate_tab(tab_ops::step(self.tabs.len(), self.active_tab, false), cx);
     }
 
+    /// The icon of `page` on its tab, the one it has in the sidebar.
+    fn page_icon(&self, page: &Page) -> icons::Tinted {
+        let icon = match page {
+            Page::Feature(name) => {
+                let feature = self.features.as_ref().and_then(|view| view.feature(name));
+                return icons::feature_icon(feature.map_or("", |feature| feature.icon.as_str()));
+            }
+            Page::Note { path, .. } => match ready::stem(path) {
+                WIKI_MAP => icons::MAP,
+                "_index" => icons::OVERVIEW,
+                _ => icons::NOTE,
+            },
+            Page::Home | Page::Features | Page::Message(_) | Page::Notice(_) => icons::HOME,
+            Page::Generated { .. } => icons::FILE,
+            Page::Review { .. } => icons::REVIEW,
+            Page::Graph => icons::GRAPH,
+            Page::Waiting => icons::WAITING,
+            Page::Settings(_) => icons::SETTINGS,
+        };
+        icons::Tinted::of(icon)
+    }
+
     /// The row of tabs under the toolbar.
     pub(crate) fn tab_bar(&self, cx: &mut Context<Self>) -> Div {
         let closable = self.tabs.len() > 1;
         let tabs = (0..self.tabs.len()).map(|index| {
-            let title = page_title(if index == self.active_tab {
+            let page = if index == self.active_tab {
                 &self.page
             } else {
                 &self.tabs[index].page
+            };
+            let title = match page {
+                Page::Features => self.project_name(),
+                page => page_title(page),
+            };
+            let close = closable.then(|| {
+                // The row of tabs is one tab stop; Ctrl+W closes from the
+                // keyboard.
+                IconButton::new(("close-tab", index), icons::CLOSE)
+                    .tab_stop(false)
+                    .tooltip("Close tab (Ctrl+W)")
+                    .small()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.close_tabs(tab_ops::Close::One(index), cx);
+                    }))
             });
-            TabItem::new(title)
-                .key(self.tabs[index].key)
-                .when(closable, |tab| {
-                    tab.suffix(
-                        // The row of tabs is one tab stop; Ctrl+W closes from
-                        // the keyboard.
-                        IconButton::new(("close-tab", index), icons::CLOSE)
-                            .tab_stop(false)
-                            .tooltip("Close tab (Ctrl+W)")
-                            .small()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.close_tabs(tab_ops::Close::One(index), cx);
-                            })),
+            let icon = self.page_icon(page);
+            let tint = icon.tint(cx).unwrap_or(cx.theme().muted_foreground);
+            // `gpui-mui`'s tab has no place before its label, so the label
+            // is drawn behind the icon, in what comes after an empty one.
+            TabItem::new("").key(self.tabs[index].key).suffix(
+                h_flex()
+                    .gap(px(TAB_GAP))
+                    .ml(px(-TAB_GAP))
+                    .child(
+                        Icon::new(icon.icon)
+                            .with_size(px(TAB_ICON))
+                            .text_color(tint),
                     )
-                })
+                    .child(div().max_w(px(TAB_LABEL_MAX)).truncate().child(title))
+                    .children(close),
+            )
         });
         let tabs: Vec<TabItem> = tabs.collect();
         let (view, pressed) = (cx.entity().downgrade(), cx.entity().downgrade());
@@ -416,6 +464,8 @@ pub(crate) fn page_title(page: &Page) -> String {
     match page {
         Page::Message(_) | Page::Notice(_) => "CodeLore".into(),
         Page::Home => "Home".into(),
+        Page::Features => "Features".into(),
+        Page::Feature(name) => name.clone(),
         Page::Waiting => "Waiting notes".into(),
         Page::Note { path, .. } => note_name(path),
         Page::Generated { title, .. } => title.clone(),

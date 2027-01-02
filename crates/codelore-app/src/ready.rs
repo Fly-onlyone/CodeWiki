@@ -27,6 +27,10 @@ pub enum Kind {
     Graph,
     Review,
     Waiting,
+    /// The first page of a repository, with its features or its packages.
+    Features,
+    /// The page of one feature, whose name the line leaves out.
+    Feature,
     /// The settings, at the category with this slug.
     Settings(&'static str),
     /// Symbol detail, a search, a report: any page built from backend data.
@@ -104,6 +108,9 @@ pub fn kind(page: &Page, facts: Facts) -> Option<Kind> {
             (facts.connected && (!facts.repo_open || facts.notes_loaded)).then_some(Kind::Home)
         }
         Page::Waiting => facts.waiting_loaded.then_some(Kind::Waiting),
+        // The features come with the notes.
+        Page::Features => facts.notes_loaded.then_some(Kind::Features),
+        Page::Feature(_) => facts.notes_loaded.then_some(Kind::Feature),
         Page::Settings(category) => facts
             .settings_loaded
             .then_some(Kind::Settings(category.slug())),
@@ -120,6 +127,8 @@ pub fn drawn(kind: &Kind, asked: Option<&str>) -> String {
         Kind::Graph => "graph".to_string(),
         Kind::Review => "review".to_string(),
         Kind::Waiting => "waiting".to_string(),
+        Kind::Features => "features".to_string(),
+        Kind::Feature => "feature".to_string(),
         Kind::Settings(slug) => format!("settings:{slug}"),
         Kind::Generated => "generated".to_string(),
         Kind::Notice => "notice".to_string(),
@@ -140,13 +149,13 @@ pub fn filled(fill: Fill) -> String {
 }
 
 /// The label of the view a launch named, as `drawn` repeats it: the argument
-/// as it was given, without a palette query or a file's path, and `default`
-/// for a launch that named none.
+/// as it was given, without a palette query, a file's path or the name of a
+/// feature, and `default` for a launch that named none.
 pub fn label(argument: &str) -> String {
     if argument.is_empty() {
         return "default".to_string();
     }
-    for form in ["palette:", "file:"] {
+    for form in ["palette:", "file:", "feature:"] {
         if argument.starts_with(form) {
             return form.to_string();
         }
@@ -155,7 +164,7 @@ pub fn label(argument: &str) -> String {
 }
 
 /// The name of the note at the vault path `path`: its file name without `.md`.
-fn stem(path: &str) -> &str {
+pub fn stem(path: &str) -> &str {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     name.strip_suffix(".md").unwrap_or(name)
 }
@@ -211,6 +220,12 @@ mod tests {
             ..connected
         };
         assert_eq!(kind(&Page::Waiting, waiting), Some(Kind::Waiting));
+        assert_eq!(kind(&Page::Features, opening), None);
+        assert_eq!(kind(&Page::Features, open), Some(Kind::Features));
+        assert_eq!(
+            kind(&Page::Feature("Git".into()), open),
+            Some(Kind::Feature)
+        );
         let settings = Facts {
             settings_loaded: true,
             ..connected
@@ -260,6 +275,11 @@ mod tests {
         );
         assert_eq!(drawn(&Kind::Review, None), "page drawn: review");
         assert_eq!(drawn(&Kind::Waiting, None), "page drawn: waiting");
+        assert_eq!(drawn(&Kind::Features, None), "page drawn: features");
+        assert_eq!(
+            drawn(&Kind::Feature, Some("feature:")),
+            "page drawn: feature (asked feature:)"
+        );
         assert_eq!(drawn(&Kind::Notice, None), "page drawn: notice");
         assert_eq!(filled(Fill::Diagrams), "page filled: diagrams");
         assert_eq!(filled(Fill::Models), "page filled: models");
@@ -273,6 +293,8 @@ mod tests {
         assert_eq!(label("edit:_HOME"), "edit:_HOME");
         assert_eq!(label("palette:Quit CodeLore"), "palette:");
         assert_eq!(label(r"file:C:\Users\me\secret plan.rs"), "file:");
+        assert_eq!(label("feature:Git"), "feature:");
+        assert_eq!(label("features:"), "features:");
         assert_eq!(label("Logs Module"), "Logs Module");
     }
 

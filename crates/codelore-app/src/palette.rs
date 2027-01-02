@@ -2,6 +2,8 @@
 
 use gpui_mui::list::ROW_HEIGHT;
 
+use crate::features::View;
+use crate::icons::{Glyph, feature_icon};
 use crate::motion::MotionPref;
 use crate::settings::Category;
 
@@ -25,6 +27,11 @@ pub enum Command {
     Home,
     /// Open the note at this vault path.
     Note(String),
+    /// Open the page of the feature with this name; `icon` is its own.
+    Feature {
+        name: String,
+        icon: Glyph,
+    },
     /// Apply the theme with this name.
     Theme(String),
     /// Switch to the repository with this id.
@@ -75,6 +82,10 @@ pub enum Command {
     CollapseFolders,
     /// Open every folder of the sidebar.
     ExpandFolders,
+    /// Show the wiki in the sidebar by feature, or by folder; listed only
+    /// when the backend knows the features.
+    ShowFeatures,
+    ShowFolders,
     /// Try to reach the backend again; listed only while it is unreachable.
     Reconnect,
     /// Ask for a folder and open it as a repository.
@@ -136,6 +147,17 @@ pub fn agents_entry(kept: &crate::live::Kept) -> Option<Entry> {
     }
 }
 
+/// The features of `view`, each of which opens its page.
+pub fn features(view: &View) -> impl Iterator<Item = Entry> {
+    view.features.iter().map(|feature| {
+        let command = Command::Feature {
+            name: feature.name.clone(),
+            icon: feature_icon(&feature.icon).icon,
+        };
+        Entry::new(feature.name.clone(), "Feature", command)
+    })
+}
+
 /// The fixed commands, in the order shown for an empty query.
 pub fn actions() -> Vec<Entry> {
     [
@@ -167,6 +189,8 @@ pub fn actions() -> Vec<Entry> {
         ("Find in note", Command::FindInNote),
         ("Collapse all folders", Command::CollapseFolders),
         ("Expand all folders", Command::ExpandFolders),
+        ("Show Features", Command::ShowFeatures),
+        ("Show Folders", Command::ShowFolders),
         ("Zoom in", Command::ZoomIn),
         ("Zoom out", Command::ZoomOut),
         ("Reset zoom", Command::ZoomReset),
@@ -339,6 +363,38 @@ mod tests {
         );
         assert_eq!(filter(&all, "filter", 5)[0].command, Command::FilterNotes);
         assert_eq!(filter(&all, "find in", 5)[0].command, Command::FindInNote);
+    }
+
+    #[test]
+    fn the_features_and_the_two_views_of_the_sidebar_are_in_the_palette() {
+        use crate::features::Feature;
+        let feature = |name: &str, icon: &str| Feature {
+            name: name.into(),
+            icon: icon.into(),
+            ..Feature::default()
+        };
+        let view = View {
+            features: vec![feature("Git", "branch"), feature("Editing", "edit")],
+            ..View::default()
+        };
+        let mut all = actions();
+        all.extend(features(&view));
+        let git = &filter(&all, "git", 5)[0];
+        assert_eq!((git.label.as_str(), git.hint), ("Git", "Feature"));
+        assert_eq!(
+            git.command,
+            Command::Feature {
+                name: "Git".into(),
+                icon: crate::icons::BRANCH,
+            }
+        );
+        assert_eq!(
+            crate::icons::for_command(&git.command),
+            crate::icons::BRANCH
+        );
+        let view = |query: &str| filter(&all, query, 5)[0].command.clone();
+        assert_eq!(view("show features"), Command::ShowFeatures);
+        assert_eq!(view("show folders"), Command::ShowFolders);
     }
 
     #[test]

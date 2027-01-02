@@ -54,6 +54,13 @@ impl AppView {
         if !tab_prefs::tabs(cx) {
             entries.retain(|entry| !matches!(entry.command, Command::NewTab | Command::CloseTab));
         }
+        match &self.features {
+            // Before the notes: a feature leads a note of the same name.
+            Some(view) => entries.extend(palette::features(view)),
+            None => entries.retain(|entry| {
+                !matches!(entry.command, Command::ShowFeatures | Command::ShowFolders)
+            }),
+        }
         let lost = self.connection.lost() == Some(connection::Lost::MidSession);
         if (self.backend.is_none() && self.busy.is_none()) || lost {
             entries.insert(
@@ -147,6 +154,7 @@ impl AppView {
         match command {
             Command::Home => self.open_home(cx),
             Command::Note(path) => self.open_note_for_user(path, false, cx),
+            Command::Feature { name, .. } => self.open_feature(&name, false, cx),
             Command::Theme(name) => self.select_theme(&name, cx),
             Command::Repo(id) => self.open_repo(&id, cx),
             Command::Search(query) => self.run_search(query, cx),
@@ -203,6 +211,8 @@ impl AppView {
             Command::FindInNote => self.open_find(window, cx),
             Command::CollapseFolders => self.collapse_folders(cx),
             Command::ExpandFolders => self.expand_folders(cx),
+            Command::ShowFeatures => self.show_sidebar_by(features::Sidebar::Features, cx),
+            Command::ShowFolders => self.show_sidebar_by(features::Sidebar::Folders, cx),
             Command::Reconnect => self.reconnect(cx),
             Command::OpenFolder => self.open_folder(cx),
             Command::OpenLogs => self.open_logs(cx),

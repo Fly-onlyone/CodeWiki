@@ -34,7 +34,7 @@ use gpui_kit::{
 
 use crate::doc::{Action, Block, Cell, Choice, Doc, Row, SecretState, Span, Stat, Table};
 use crate::entrances::{AppEntrances as _, STAGGER_CAP};
-use crate::icons;
+use crate::icons::{self, Hue};
 use crate::mui::base::Hover;
 use crate::mui::button::{Button, IconButton, ToggleButtonGroup};
 use crate::mui::feedback::{self, Tone};
@@ -54,10 +54,12 @@ use crate::{themes, zoom};
 
 mod controls;
 mod table;
+mod tiles;
 
 pub use controls::choice_tint;
 use controls::*;
 use table::*;
+use tiles::*;
 
 /// What a link, row or button of a page does when used.
 pub type OnAction = Rc<dyn Fn(&Action, &mut Window, &mut App)>;
@@ -88,6 +90,12 @@ const ROW_LINE: f32 = 0.3;
 const HEAD_FILL: f32 = 0.4;
 /// The logo on Home.
 const LOGO_SIZE: f32 = 96.0;
+/// The title and the headings of a page that is read as a note, and the icon
+/// before the title (`docs/looks/wiki-by-feature`).
+const NOTE_TITLE: f32 = 28.0;
+const NOTE_HEADING: f32 = 20.0;
+const NOTE_ICON: f32 = 28.0;
+const NOTE_ICON_GAP: f32 = 14.0;
 
 /// What the blocks that hold live controls need from the view that owns
 /// them: the text inputs, and the list of a select.
@@ -151,6 +159,8 @@ struct Page {
     search: Option<Rc<SearchSlot>>,
     /// How wide a table on the page can be, when it is known.
     room: Option<f32>,
+    /// Its headings have the colors of a note's (`Doc::as_note`).
+    as_note: bool,
 }
 
 impl Page {
@@ -350,6 +360,7 @@ impl Render for DocPage {
             search: self.search.clone(),
             // Between the gutters, less the card's border.
             room: Some((self.width - 2.0 * gutter - 2.0).max(0.0)),
+            as_note: self.doc.as_note,
         });
         let entrance = page.id("in");
         let (doc, strips) = (self.doc.clone(), self.strips.clone());
@@ -383,17 +394,7 @@ fn draw_strip(
 ) -> AnyElement {
     let frame = div().px(px(gutter));
     let frame = match strip {
-        Strip::Title => {
-            let muted = cx.theme().muted_foreground;
-            frame.pt(px(8.)).pb(px(BLOCK_GAP)).child(
-                v_flex()
-                    .gap(px(4.))
-                    .child(surfaces::text(Variant::H3, doc.title.clone()))
-                    .when_some(doc.lead.clone(), |head, lead| {
-                        head.child(surfaces::text(Variant::Body1, lead).text_color(muted))
-                    }),
-            )
-        }
+        Strip::Title => frame.pt(px(8.)).pb(px(BLOCK_GAP)).child(head(doc, cx)),
         Strip::Block(block) => frame.pb(px(BLOCK_GAP)).child(draw(
             &doc.blocks[block],
             &block.to_string(),
@@ -457,11 +458,55 @@ fn draw_strip(
     }
 }
 
+/// The title of a page, after its icon when it has one, and its lead.
+fn head(doc: &Doc, cx: &App) -> Div {
+    let theme = cx.theme();
+    let title = surfaces::text(Variant::H3, doc.title.clone());
+    let (title, lead_color) = if doc.as_note {
+        let title = title
+            .text_size(px(NOTE_TITLE))
+            .line_height(px(NOTE_TITLE * 1.3))
+            .text_color(Hue::Link.color(theme));
+        (title, theme.foreground)
+    } else {
+        (title, theme.muted_foreground)
+    };
+    let title = match doc.icon {
+        Some(icon) => {
+            let drawn = Icon::new(icon.icon)
+                .with_size(px(NOTE_ICON))
+                .text_color(icon.tint(cx).unwrap_or(theme.muted_foreground));
+            h_flex()
+                .gap(px(NOTE_ICON_GAP))
+                .items_center()
+                .child(div().flex_none().child(drawn))
+                .child(title.flex_1().min_w_0())
+        }
+        None => title,
+    };
+    v_flex()
+        .gap(px(4.))
+        .child(title)
+        .when_some(doc.lead.clone(), |head, lead| {
+            head.child(surfaces::text(Variant::Body1, lead).text_color(lead_color))
+        })
+}
+
+fn heading(title: &str, page: &Page, cx: &App) -> AnyElement {
+    surfaces::text(Variant::H4, title.to_string())
+        .mt(px(SECTION_GAP))
+        .when(page.as_note, |heading| {
+            heading
+                .text_size(px(NOTE_HEADING))
+                .line_height(px(NOTE_HEADING * 1.4))
+                .text_color(Hue::Tertiary.color(cx.theme()))
+        })
+        .into_any_element()
+}
+
 fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut App) -> AnyElement {
     match block {
-        Block::Heading(title) => surfaces::text(Variant::H4, title.clone())
-            .mt(px(SECTION_GAP))
-            .into_any_element(),
+        Block::Heading(title) => heading(title, page, cx),
         Block::Text(spans) => line(spans, path, page, cx),
         Block::Stats(stats) => h_flex()
             .items_stretch()
@@ -491,6 +536,12 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
                 )
                 .into_any_element()
         }
+        Block::Tiles(tiles) => draw_tiles(tiles, path, page),
+        Block::Steps(steps) => draw_steps(steps, path, page, cx),
+        Block::Chips(chips) => draw_chips(chips, path, page),
+        Block::Caption(text) => surfaces::text(Variant::Caption, text.clone())
+            .text_color(cx.theme().muted_foreground)
+            .into_any_element(),
         Block::Code { language, text } => code_block(language, text, window, cx),
         Block::Alert { tone, text, button } => feedback::alert(*tone, text.clone(), cx)
             .when_some(button.clone(), |alert, (label, action)| {
@@ -592,6 +643,7 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
                 let (on_action, action) = (page.on_action.clone(), press.action.clone());
                 Button::new(page.id(&format!("{path}.{index}")))
                     .label(press.label.clone())
+                    .when_some(press.icon, Button::icon)
                     .when(press.primary, Button::contained)
                     .disabled(press.disabled)
                     .on_click(move |_, window, cx| on_action(&action, window, cx))
@@ -780,17 +832,11 @@ pub fn column(
         controls: Some(controls),
         search: None,
         room: Some(room),
+        as_note: doc.as_note,
     };
-    let muted = cx.theme().muted_foreground;
-    let head = v_flex()
-        .gap(px(4.))
-        .child(surfaces::text(Variant::H3, doc.title.clone()))
-        .when_some(doc.lead.clone(), |head, lead| {
-            head.child(surfaces::text(Variant::Body1, lead).text_color(muted))
-        });
     let mut column = v_flex()
         .gap(px(BLOCK_GAP))
-        .child(head.enter(page.id("title:in"), Enter::card(0)));
+        .child(head(doc, cx).enter(page.id("title:in"), Enter::card(0)));
     for (index, block) in doc.blocks.iter().enumerate() {
         let drawn = draw(block, &index.to_string(), &page, window, cx);
         // The first blocks arrive one after another, as on every page.

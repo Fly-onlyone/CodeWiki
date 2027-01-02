@@ -226,12 +226,12 @@ impl AppView {
                     &format!("/v1/repos/{id}/backstage"),
                     &json!({ "folder": folder, "behind": behind }),
                 )?;
-                b.get(&format!("/v1/repos/{id}/notes"))
+                load_list(b, &id)
             },
             move |this, result, cx| match result {
                 // Unless another repository was opened meanwhile.
-                Ok(notes) if this.repo.as_ref().is_some_and(|repo| repo.id == open) => {
-                    this.take_read_list(parse_notes(&notes), rev, cx);
+                Ok(listed) if this.repo.as_ref().is_some_and(|repo| repo.id == open) => {
+                    this.take_read_list(listed, rev, cx);
                 }
                 Ok(_) => {}
                 Err(error) => this.error = Some(format!("Could not move the folder: {error}")),
@@ -290,8 +290,8 @@ impl AppView {
     }
 
     /// Show the note at `path` in the sidebar: open the sidebar and the
-    /// note's folder, and scroll the list to it. A filter that holds text
-    /// is emptied first, since it may hide the note.
+    /// note's folder in the view it has, and scroll the list to it. A filter
+    /// that holds text is emptied first, since it may hide the note.
     pub(crate) fn reveal_note(
         &mut self,
         path: String,
@@ -304,15 +304,21 @@ impl AppView {
         if !self.sidebar_filter.read(cx).value().is_empty() {
             self.clear_filter(window, cx);
         }
-        if self.folders.reveal(&path, self.is_backstage(&path)) {
+        if self.open_folders_to(&path) {
             self.save_folders();
         }
+        self.follow_row(path);
+        cx.notify();
+    }
+
+    /// Bring `row` of the sidebar into view from the next frame on: the note
+    /// at this vault path, or the folder with this id.
+    pub(crate) fn follow_row(&mut self, row: String) {
         self.reveal = Some(Reveal {
-            path,
-            row: list::Placed::default(),
+            row,
+            placed: list::Placed::default(),
             until: std::time::Instant::now() + REVEAL_FOLLOW + mui::motion::scaled(REVEAL_FOLLOW),
         });
-        cx.notify();
     }
 
     /// Scroll the sidebar to the row being revealed, in the next frame,
@@ -326,7 +332,7 @@ impl AppView {
             self.reveal = None;
             return;
         }
-        self.scroll_to_row(reveal.row.clone(), window);
+        self.scroll_to_row(reveal.placed.clone(), window);
     }
 
     /// Scroll the sidebar to where `row` is once the next frame has drawn it.

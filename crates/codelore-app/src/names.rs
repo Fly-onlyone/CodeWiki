@@ -16,7 +16,7 @@ const ZONES: [(&str, &str, &str); 5] = [
 ];
 
 /// The headings of the wiki map over each zone, and the headings on screen.
-const MAP_HEADINGS: [(&str, &str); 6] = [
+const MAP_HEADINGS: [(&str, &str); 7] = [
     (
         "## 🧭 Start here — Architecture flows",
         "## 🧭 Start here — How It Fits Together",
@@ -26,6 +26,7 @@ const MAP_HEADINGS: [(&str, &str); 6] = [
     ("## 🔌 External Integrations", "## 🔌 Libraries"),
     ("## 🧩 Patterns", "## 🧩 How To Add One More"),
     ("## 🛠️ Operations", "## 🛠️ Build And Release"),
+    ("## ✨ What it does", "## ✨ What It Does"),
 ];
 
 /// How the title of a folder's overview ends.
@@ -110,6 +111,8 @@ mod tests {
         assert_eq!(zone_label("06-Runbooks"), "Runbooks");
         assert_eq!(zone_label("Notes"), "Notes");
         assert_eq!(zone_label("agent"), "agent");
+        // The notes about the features themselves.
+        assert_eq!(zone_label("Features"), "Features");
     }
 
     #[test]
@@ -147,6 +150,10 @@ mod tests {
         assert_eq!(
             map_heading("## 🛠️ Operations").as_deref(),
             Some("## 🛠️ Build And Release")
+        );
+        assert_eq!(
+            map_heading("## ✨ What it does").as_deref(),
+            Some("## ✨ What It Does")
         );
         for other in ["# Core", "## Core", "# Runbooks — Map of Content", "Core"] {
             assert_eq!(map_heading(other), None, "{other}");

@@ -360,6 +360,41 @@ fn open_recent_lists_registered_projects_newest_first_without_the_open_one() {
 }
 
 #[test]
+fn a_press_on_a_feature_opens_its_page_and_then_folds_its_folder() {
+    use super::features::FeaturePress;
+    assert_eq!(FeaturePress::of(false, false, false), FeaturePress::Open);
+    assert_eq!(FeaturePress::of(true, false, false), FeaturePress::Toggle);
+    // Ctrl asks for the page in a tab of its own, also for the one on show.
+    assert_eq!(FeaturePress::of(true, true, false), FeaturePress::Open);
+    // While a filter holds every folder open there is none to fold.
+    assert_eq!(FeaturePress::of(false, false, true), FeaturePress::Open);
+    assert_eq!(FeaturePress::of(true, false, true), FeaturePress::Nothing);
+}
+
+#[test]
+fn a_page_of_a_feature_that_is_gone_gives_way() {
+    use super::features::instead;
+    use crate::Page;
+    use crate::features::{Feature, View};
+    let view = View {
+        listed: true,
+        features: vec![Feature {
+            name: "Git".into(),
+            ..Feature::default()
+        }],
+        ..View::default()
+    };
+    let (git, fax) = (Page::Feature("Git".into()), Page::Feature("Fax".into()));
+    assert!(instead(&git, Some(&view)).is_none());
+    assert!(instead(&Page::Features, Some(&view)).is_none());
+    assert!(matches!(instead(&fax, Some(&view)), Some(Page::Features)));
+    // A backend that knows no features took over.
+    assert!(matches!(instead(&git, None), Some(Page::Home)));
+    assert!(matches!(instead(&Page::Features, None), Some(Page::Home)));
+    assert!(instead(&Page::Graph, None).is_none());
+}
+
+#[test]
 fn open_recent_lists_as_many_as_the_tray() {
     let repos: Vec<Repo> = (0..12)
         .map(|n| repo(&format!("r{n}"), &format!(r"C:\p\r{n}")))

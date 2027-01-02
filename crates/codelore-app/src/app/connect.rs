@@ -371,8 +371,8 @@ impl AppView {
             move |this, result, cx| match result {
                 // Unless another repository was opened meanwhile.
                 Ok(_) if this.repo.as_ref().is_none_or(|open| open.id != id) => {}
-                Ok((notes, proposals)) => {
-                    this.take_notes(&notes, &proposals, rev, cx);
+                Ok((listed, proposals)) => {
+                    this.take_notes(listed, &proposals, rev, cx);
                     then(this, cx);
                 }
                 Err(error) => log::warn!("could not load the notes again: {error}"),
@@ -397,19 +397,19 @@ impl AppView {
         let rev = self.backend_status.notes_rev;
         self.settings_request(
             cx,
-            move |b| b.get(&format!("/v1/repos/{}/notes", repo.id)),
+            move |b| load_list(b, &repo.id),
             move |this, result, cx| match result {
                 // Unless another repository was opened meanwhile.
                 Ok(_) if this.repo.as_ref().is_none_or(|open| open.id != id) => {}
-                Ok(notes) => {
-                    let notes = parse_notes(&notes);
+                Ok(listed) => {
                     // The line above the page that sent the user to a sync
                     // is answered by the sync that changed this list.
-                    if status::answered_by_sync(this.error.as_deref(), notes != this.notes) {
+                    let changed = listed.notes != this.notes;
+                    if status::answered_by_sync(this.error.as_deref(), changed) {
                         this.error = None;
                         cx.notify();
                     }
-                    this.take_read_list(notes, rev, cx)
+                    this.take_read_list(listed, rev, cx)
                 }
                 Err(error) => log::warn!("could not read the note list again: {error}"),
             },
@@ -421,11 +421,14 @@ impl AppView {
     /// change, of a claim on a waiting note too.
     pub(crate) fn take_read_list(
         &mut self,
-        notes: Vec<NoteInfo>,
+        listed: Listed,
         rev: Option<u64>,
         cx: &mut Context<Self>,
     ) {
-        if notes == self.notes {
+        let Listed { notes, features } = listed;
+        // A new list of features may leave every note as it was.
+        let regrouped = self.take_features(features);
+        if notes == self.notes && !regrouped {
             self.list_rev = rev;
             return;
         }
@@ -443,6 +446,7 @@ impl AppView {
         self.repo = None;
         self.notes.clear();
         self.notes_loaded = false;
+        self.features = None;
         self.list_rev = None;
         self.pending_proposals.clear();
         self.history.clear();

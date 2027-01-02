@@ -129,6 +129,12 @@ impl AppView {
                     );
             }
             Page::Review { .. } => pane = pane.child(self.review_details(cx)),
+            Page::Features | Page::Feature(_) => {
+                let made_by = self.features.as_ref().map(features::View::made_by);
+                pane = pane.child(heading("FEATURES")).children(
+                    made_by.map(|made_by| div().text_xs().text_color(muted).child(made_by)),
+                );
+            }
             Page::Graph => {
                 pane = pane.child(heading("GRAPH")).child(
                     div()

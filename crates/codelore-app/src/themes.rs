@@ -571,7 +571,7 @@ mod tests {
     #[test]
     fn every_bundled_theme_has_icon_hues_that_stand_out() {
         const NON_TEXT: f32 = 3.0;
-        const ICON_KEYS: [&str; 8] = [
+        const ICON_KEYS: [&str; 9] = [
             "link",
             "sidebar.primary.background",
             "base.red",
@@ -580,6 +580,7 @@ mod tests {
             "base.blue",
             "base.magenta",
             "base.cyan",
+            "warning.background",
         ];
         let mut failures = Vec::new();
         for theme in bundled_themes() {

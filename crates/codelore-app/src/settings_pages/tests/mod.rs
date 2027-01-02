@@ -278,7 +278,7 @@ fn the_last_repository_can_be_opened_at_start() {
     );
     assert!(
         off.words()
-            .contains("At start, on its wiki map instead of Home")
+            .contains("At start, on its first page instead of Home")
     );
     assert!(off.actions().contains(&Action::OpenLast(true)));
 

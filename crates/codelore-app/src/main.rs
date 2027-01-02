@@ -21,6 +21,7 @@ mod doc_view;
 mod editor;
 mod efficiency;
 mod entrances;
+mod features;
 mod find;
 mod fonts;
 mod glass;
@@ -50,6 +51,7 @@ mod settings;
 mod settings_layout;
 mod settings_pages;
 mod settings_view;
+mod sidebar_features;
 mod sidebar_tree;
 mod standard;
 mod startup;
@@ -233,10 +235,11 @@ enum Landing {
     /// Stay on the current page.
     Stay,
     /// The app has just started: the view the second argument names, or
-    /// Home; the wiki map when "Open the last repository" is on.
+    /// Home; the first page when "Open the last repository" is on.
     Startup,
-    /// The user picked the repository: its wiki map.
-    WikiMap,
+    /// The user picked the repository: its first page
+    /// (`AppView::open_first_page`).
+    FirstPage,
     /// A notice of new proposals in the repository was clicked: its review
     /// page.
     Review,
@@ -361,12 +364,12 @@ struct ContextMenu {
     highlight: usize,
 }
 
-/// A note being shown in the sidebar (`reveal_note`).
+/// A note or a feature being shown in the sidebar (`follow_row`).
 struct Reveal {
-    /// Its vault path.
-    path: String,
+    /// The note's vault path, or the id of the feature's folder.
+    row: String,
     /// Where its row was drawn in the last frame.
-    row: list::Placed,
+    placed: list::Placed,
     /// Until when the list follows the row, while the row's folder opens.
     until: std::time::Instant,
 }
@@ -468,6 +471,12 @@ enum Page {
     /// (`review_view.rs`). Which of them are selected is kept in the view,
     /// not here.
     Review { open: Option<String>, doc: Rc<Doc> },
+    /// What the software of the open repository does, feature by feature.
+    /// Built from the app's state on every frame, as Home is.
+    Features,
+    /// The feature with this name, built on every frame too. One that is gone
+    /// from the list gives way to the page of them all.
+    Feature(String),
     /// The dependency graph canvas.
     Graph,
     /// The page the app starts on: Open folder and the registered
@@ -609,12 +618,19 @@ struct AppView {
     /// A note to show in the sidebar: its folder opens and the list scrolls
     /// to its row.
     reveal: Option<Reveal>,
-    /// Which of the open repository's folders the sidebar shows open.
+    /// What the open repository's software does, as the backend says; `None`
+    /// until it answered, and from one that does not know the route.
+    features: Option<features::View>,
+    /// Whether the user wants the sidebar by feature or by folder; `None`
+    /// until they chose.
+    sidebar_chosen: Option<features::Sidebar>,
+    /// Which of the open repository's folders the sidebar shows open, in
+    /// either view.
     folders: sidebar_tree::Tree,
-    /// The note last shown. When the note on show changes (a note opened,
-    /// Back or Forward, another tab) its folder opens; the same note shown
-    /// again (a reload, a sync) does not reopen a folder closed since
-    /// (`sidebar_tree::opens_folder`).
+    /// The note last shown, or the folder of the feature. When the note on
+    /// show changes (a note opened, Back or Forward, another tab) its folder
+    /// opens; the same note shown again (a reload, a sync) does not reopen a
+    /// folder closed since (`sidebar_tree::opens_folder`).
     shown_note: Option<String>,
     /// A repository was opened: the sidebar's filter is emptied in the next
     /// frame, which has the window that takes.

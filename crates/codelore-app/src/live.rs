@@ -1,8 +1,8 @@
 //! The live pages: one symbol, one file, search results, hotspots, the theme
 //! picker, a proposal, the result of a sync, the notes that wait for a coding
-//! agent, and Home, the page the app starts on. Like the reports in `pages`,
-//! each turns what the backend sent into a [`Doc`]. These show code that the
-//! vault deliberately does not hold as notes.
+//! agent, what the software does, and Home, the page the app starts on. Like
+//! the reports in `pages`, each turns what the backend sent into a [`Doc`].
+//! These show code that the vault deliberately does not hold as notes.
 
 use std::path::{Path, PathBuf};
 
@@ -17,8 +17,10 @@ use crate::icons;
 use crate::mui::feedback::Tone;
 use crate::settings::Category;
 
+mod features;
 mod home;
 
+pub use features::*;
 pub use home::*;
 
 fn list(value: &Value) -> Vec<&Value> {

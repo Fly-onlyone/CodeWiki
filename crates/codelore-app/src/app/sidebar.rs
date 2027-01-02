@@ -31,7 +31,8 @@ impl AppView {
         } else {
             let (targets, at): (Vec<live::HitTarget>, _) = {
                 let notes = self.sidebar_notes();
-                let (rows, at) = sidebar_tree::rows_left(&notes, text, keyed);
+                let zones = self.sidebar_zones(&notes, text);
+                let (rows, at) = sidebar_tree::rows_left(&zones, keyed);
                 let targets = rows
                     .into_iter()
                     .map(|note| live::HitTarget {
@@ -137,7 +138,7 @@ impl AppView {
             None => {
                 let text = self.sidebar_filter.read(cx).value().to_string();
                 let notes = self.sidebar_notes();
-                let zones = sidebar_tree::layout(&notes, &text);
+                let zones = self.sidebar_zones(&notes, &text);
                 sidebar_tree::first_match(&zones)
                     .filter(|_| !text.trim().is_empty())
                     .map(str::to_string)
@@ -207,7 +208,7 @@ impl AppView {
     /// Open every folder of the sidebar.
     pub(crate) fn expand_folders(&mut self, cx: &mut Context<Self>) {
         let notes = self.sidebar_notes();
-        let zones = sidebar_tree::layout(&notes, "");
+        let zones = self.sidebar_zones(&notes, "");
         let mut folders = self.folders.clone();
         if folders.expand_all(sidebar_tree::folder_ids(&zones)) {
             self.folders = folders;
@@ -265,7 +266,8 @@ impl AppView {
     }
 
     /// The sidebar's header, with the repository's name and its buttons,
-    /// and the filter field under it while it is shown.
+    /// the switch between features and folders, and the filter field under
+    /// them while it is shown.
     fn sidebar_head(&self, cx: &mut Context<Self>) -> Div {
         // A filter the hidden field still holds keeps the icon switched on,
         // and its tooltip says what the tree is filtered by.
@@ -277,6 +279,7 @@ impl AppView {
         };
         let filter_on = self.filter_shown || !filter_text.is_empty();
         let reveal = self.filter_reveal;
+        let switch = self.features.is_some().then(|| self.sidebar_switch(cx));
         let theme = cx.theme();
         v_flex()
             .when(self.filter_shown, |head| {
@@ -298,6 +301,8 @@ impl AppView {
                     .pl_4()
                     .pr_2()
                     .py_3()
+                    // The switch belongs to the header.
+                    .when(switch.is_some(), |head| head.pb(px(SWITCH_GAP)))
                     .gap_1()
                     .items_center()
                     .child(
@@ -340,6 +345,7 @@ impl AppView {
                             .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
                     ),
             )
+            .children(switch)
             // The field's row grows and fades in as it opens, and back
             // as it hides, so the tree under it slides.
             .when(reveal > 0.0, |head| {

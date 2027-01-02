@@ -30,6 +30,17 @@ fn a_short_table_is_one_strip_and_a_long_one_is_a_strip_a_row() {
     assert_eq!(strips.last(), Some(&Strip::TableRow(2, SPLIT_ROWS)));
 }
 
+#[test]
+fn cards_stand_two_in_a_row_where_their_sentences_have_room() {
+    // The least window, 960 wide, with the sidebar, and with the details too.
+    let room = |pane: f32| pane - 2.0 * reading::gutter(pane, reading::WIDE_MEASURE) - 2.0;
+    assert_eq!(columns(Some(room(960.0 - 280.0))), 2);
+    assert_eq!(columns(Some(room(960.0 - 280.0 - 260.0))), 1);
+    // The same window at 150 %, which has two thirds of the units.
+    assert_eq!(columns(Some(room(640.0 - 280.0))), 1);
+    assert_eq!(columns(None), 2);
+}
+
 /// A head word measured as 7 units a letter, a code character as 8.
 fn floors_of(table: &Table) -> Vec<f32> {
     column_floors(table, |word| word.len() as f32 * 7.0, 8.0, None)

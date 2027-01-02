@@ -223,6 +223,9 @@ impl AppView {
                     return self.doc_element(&Rc::new(live::message_page(message)), cx);
                 }
                 Page::Home => return self.doc_element(&Rc::new(self.home_doc(cx)), cx),
+                Page::Features | Page::Feature(_) => {
+                    return self.doc_element(&Rc::new(self.features_doc()), cx);
+                }
                 Page::Waiting => {
                     let doc = live::waiting_page(self.waiting.as_ref(), self.auto_explain);
                     return self.doc_element(&Rc::new(doc), cx);

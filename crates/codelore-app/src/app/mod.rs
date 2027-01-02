@@ -7,6 +7,7 @@ mod details;
 mod diagram_draw;
 mod diagram_viewer;
 mod editing;
+mod features;
 mod find_card;
 mod graph_view;
 mod init;
@@ -29,6 +30,7 @@ mod tests;
 
 pub(crate) use connect::Runs;
 pub(crate) use diagram_draw::*;
+pub(crate) use features::SWITCH_GAP;
 #[cfg(test)]
 pub(crate) use find_card::{current_find_wash, other_find_wash};
 pub(crate) use menus::*;

@@ -103,7 +103,7 @@ pub struct Model<'a> {
     /// Whether Windows starts the app at sign-in; `None` for a copy that is
     /// not installed, which cannot be started that way.
     pub autostart: Option<bool>,
-    /// Whether the app starts on the wiki map of the repository it opens.
+    /// Whether the app starts on the first page of the repository it opens.
     pub open_last: bool,
     /// Whether the sidebar keeps which of its folders are open.
     pub remember_folders: bool,
@@ -334,7 +334,7 @@ fn startup(model: &Model) -> Block {
         vec![
             Block::Switch {
                 label: "Open the last repository".into(),
-                help: Some("At start, on its wiki map instead of Home".into()),
+                help: Some("At start, on its first page instead of Home".into()),
                 on: model.open_last,
                 action: Action::OpenLast(!model.open_last),
                 locked: None,

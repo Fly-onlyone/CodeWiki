@@ -114,6 +114,32 @@ app_icons! {
     THEME_NORD = "ac-unit",
     THEME_GRUVBOX = "album",
     THEME_ROSE_PINE = "park",
+    // Features, where no icon above shows what one is about (`feature`).
+    BOOK = "menu-book",
+    BOX = "inventory-2",
+    BRANCH = "account-tree",
+    CALENDAR = "calendar-month",
+    CART = "shopping-cart",
+    CHART = "bar-chart",
+    CHAT = "chat",
+    CLOUD = "cloud",
+    DATABASE = "storage",
+    EXTENSION = "extension",
+    GLOBE = "public",
+    IMAGE = "image",
+    KEY = "key",
+    LIST = "format-list-bulleted",
+    MAIL = "mail",
+    MONEY = "payments",
+    MUSIC = "music-note",
+    PERSON = "person",
+    PLAY = "play-arrow",
+    ROCKET = "rocket-launch",
+    SEND = "send",
+    SWAP = "swap-horiz",
+    TERMINAL = "terminal",
+    TOUCH = "touch-app",
+    WINDOW = "web-asset",
 }
 
 /// The icon that stands for the theme `name` in the theme menu. A light
@@ -137,6 +163,8 @@ pub fn for_theme(name: &str) -> Glyph {
 /// The folder behind the scenes: tests, benchmarks and the maintainers'
 /// tools.
 pub const BACKSTAGE: Glyph = REFACTOR;
+/// The folder of the notes that a long list of the sidebar leaves out.
+pub const MORE: Glyph = NEW_TAB;
 
 /// The app's own logo, the same art as its Windows icon, served under this
 /// path. Draw it with `img(icons::LOGO)`.
@@ -150,6 +178,7 @@ pub fn for_command(command: &Command) -> Glyph {
     match command {
         Command::Home => HOME,
         Command::Note(_) => NOTE,
+        Command::Feature { icon, .. } => *icon,
         Command::Theme(_) | Command::Themes => THEME,
         Command::Repo(_) => REPOSITORY,
         Command::Search(_) => SEARCH,
@@ -186,6 +215,8 @@ pub fn for_command(command: &Command) -> Glyph {
         Command::FilterNotes | Command::FindInNote => SEARCH,
         Command::CollapseFolders => COLLAPSE_ALL,
         Command::ExpandFolders => EXPAND_ALL,
+        Command::ShowFeatures => OVERVIEW,
+        Command::ShowFolders => FOLDER,
         Command::Reconnect => SYNC,
         Command::OpenFolder | Command::OpenLogs => FOLDER,
         Command::CheckUpdates | Command::InstallUpdate => UPDATE,
@@ -205,6 +236,9 @@ pub enum Hue {
     Blue,
     Cyan,
     Red,
+    Green,
+    /// The theme's color of a warning, its one orange.
+    Orange,
 }
 
 impl Hue {
@@ -218,6 +252,8 @@ impl Hue {
             Self::Blue => theme.blue,
             Self::Cyan => theme.cyan,
             Self::Red => theme.red,
+            Self::Green => theme.green,
+            Self::Orange => theme.warning,
         }
     }
 }
@@ -239,6 +275,96 @@ pub fn hue(icon: Glyph) -> Option<Hue> {
 /// [`hue`] in the active theme.
 pub fn tint(icon: Glyph, cx: &App) -> Option<Hsla> {
     hue(icon).map(|hue| hue.color(cx.theme()))
+}
+
+/// An icon with the hue it is drawn in, or with none when it stays neutral.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tinted {
+    pub icon: Glyph,
+    pub hue: Option<Hue>,
+}
+
+impl Tinted {
+    /// `icon` in the hue its kind has everywhere.
+    pub fn of(icon: Glyph) -> Self {
+        Self {
+            icon,
+            hue: hue(icon),
+        }
+    }
+
+    /// The hue in the active theme.
+    pub fn tint(self, cx: &App) -> Option<Hsla> {
+        self.hue.map(|hue| hue.color(cx.theme()))
+    }
+}
+
+/// The icons a feature can have, by the name the list of features gives them
+/// (`ICONS` in `cl_wiki::features`, which the app does not link). Each has a
+/// hue of its own here: in the sidebar the features stand one under another,
+/// and the color tells them apart at a glance.
+const FEATURES: [(&str, Glyph, Hue); 46] = [
+    ("agent", AGENT, Hue::Link),
+    ("book", BOOK, Hue::Yellow),
+    ("box", BOX, Hue::Orange),
+    ("branch", BRANCH, Hue::Orange),
+    ("bug", DIAGNOSTICS, Hue::Orange),
+    ("calendar", CALENDAR, Hue::Red),
+    ("cart", CART, Hue::Green),
+    ("chart", CHART, Hue::Blue),
+    ("chat", CHAT, Hue::Magenta),
+    ("check", REVIEW, Hue::Red),
+    ("cloud", CLOUD, Hue::Cyan),
+    ("code", THEME_GITHUB, Hue::Link),
+    ("database", DATABASE, Hue::Yellow),
+    ("document", NOTE, Hue::Blue),
+    ("edit", EDIT, Hue::Blue),
+    ("extension", EXTENSION, Hue::Magenta),
+    ("folder", FOLDER, Hue::Yellow),
+    ("globe", GLOBE, Hue::Blue),
+    ("graph", GRAPH, Hue::Cyan),
+    ("health", HEALTH, Hue::Red),
+    ("history", HISTORY, Hue::Orange),
+    ("image", IMAGE, Hue::Yellow),
+    ("key", KEY, Hue::Yellow),
+    ("link", COUPLING, Hue::Cyan),
+    ("list", LIST, Hue::Blue),
+    ("mail", MAIL, Hue::Cyan),
+    ("map", MAP, Hue::Link),
+    ("money", MONEY, Hue::Green),
+    ("motion", MOTION, Hue::Green),
+    ("music", MUSIC, Hue::Magenta),
+    ("palette", THEME, Hue::Magenta),
+    ("people", OWNERSHIP, Hue::Green),
+    ("person", PERSON, Hue::Green),
+    ("play", PLAY, Hue::Green),
+    ("rocket", ROCKET, Hue::Green),
+    ("search", SEARCH, Hue::Cyan),
+    ("send", SEND, Hue::Blue),
+    ("server", BACKEND, Hue::Link),
+    ("settings", SETTINGS, Hue::Link),
+    ("shield", KEPT, Hue::Green),
+    ("swap", SWAP, Hue::Cyan),
+    ("terminal", TERMINAL, Hue::Blue),
+    ("test", TESTS, Hue::Magenta),
+    ("touch", TOUCH, Hue::Blue),
+    ("update", UPDATE, Hue::Cyan),
+    ("window", WINDOW, Hue::Blue),
+];
+
+/// The icon of a feature that names `name`. A feature without one, or with
+/// one that this version does not know, has the dashboard.
+pub fn feature_icon(name: &str) -> Tinted {
+    FEATURES.iter().find(|(known, _, _)| *known == name).map_or(
+        Tinted {
+            icon: OVERVIEW,
+            hue: Some(Hue::Orange),
+        },
+        |(_, icon, hue)| Tinted {
+            icon: *icon,
+            hue: Some(*hue),
+        },
+    )
 }
 
 /// The app's asset source: its own icons first, then the `gpui-mui` crate's,
@@ -335,6 +461,21 @@ mod tests {
         }
         assert_eq!(hue(BACK), None);
         assert_eq!(hue(CLOSE), None);
+    }
+
+    #[test]
+    fn each_icon_a_feature_can_name_is_one_of_its_own_in_a_hue() {
+        for (index, (name, icon, hue)) in FEATURES.iter().enumerate() {
+            let found = feature_icon(name);
+            assert_eq!((found.icon, found.hue), (*icon, Some(*hue)), "{name}");
+            assert_ne!(found.icon, OVERVIEW, "{name}");
+            let alike = |(_, other, _): &(&str, Glyph, Hue)| other == icon;
+            assert!(!FEATURES[index + 1..].iter().any(alike), "{name}");
+        }
+        for unknown in ["", "submarine"] {
+            assert_eq!(feature_icon(unknown).icon, OVERVIEW);
+            assert!(feature_icon(unknown).hue.is_some());
+        }
     }
 
     #[test]

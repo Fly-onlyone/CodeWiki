@@ -369,7 +369,7 @@ impl AppView {
                 false
             }
             tray::Command::Recent(path) => {
-                self.open_repo_folder(path, Landing::WikiMap, cx);
+                self.open_repo_folder(path, Landing::FirstPage, cx);
                 true
             }
             tray::Command::Settings => {

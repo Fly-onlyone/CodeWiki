@@ -1,4 +1,5 @@
-//! The list of the sidebar: the tree of notes (`sidebar_tree`) as rows.
+//! The list of the sidebar: the tree of notes, by folder (`sidebar_tree`) or
+//! by feature (`sidebar_features`), as rows.
 //!
 //! Only the rows in view are drawn (`long_list`). A folder's row and the
 //! rows under it stand in one flat list, so that a folder of a thousand notes
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use crate::long_list::{self, LongList, Part};
-use crate::sidebar_tree::{BACKSTAGE, BACKSTAGE_ID, Content, Folder, Row, Zone};
+use crate::sidebar_tree::{BACKSTAGE, Content, Folder, Kind, Row, Zone};
 use crate::*;
 
 /// `list.rs`, `SUBHEADER_HEIGHT`: the heading over a zone.
@@ -29,11 +30,14 @@ const FOOT: f32 = 8.0;
 /// Over the folder behind the scenes, which has no heading.
 const BACKSTAGE_GAP: f32 = 12.0;
 
-/// How high the heading over `zone` is.
-fn heading(zone: &Zone) -> f32 {
-    match zone.name {
-        BACKSTAGE => BACKSTAGE_GAP,
-        _ => HEADING_HEIGHT,
+/// How high the heading over `zone` is. By feature there is one list, under
+/// one heading that stands close to the row of the first page.
+fn heading(zone: &Zone, by_feature: bool) -> f32 {
+    match (zone.name, by_feature) {
+        (BACKSTAGE, true) => 0.0,
+        (BACKSTAGE, false) => BACKSTAGE_GAP,
+        (_, true) => list::ROW_HEIGHT,
+        (_, false) => HEADING_HEIGHT,
     }
 }
 
@@ -41,6 +45,8 @@ fn heading(zone: &Zone) -> f32 {
 struct Frame<'a> {
     /// The note on show.
     current: &'a str,
+    /// The feature on show.
+    feature: Option<&'a str>,
     /// The note the keys highlight in a filtered list.
     keyed: Option<&'a str>,
     /// The note whose menu is open.
@@ -63,12 +69,13 @@ impl Frame<'_> {
 
     /// How high `content` is drawn.
     fn height(&self, content: &Content) -> f32 {
-        let rows = content.before.len() + content.folders.len() + content.after.len();
+        let folders = content.every_folder();
+        let rows = content.before.len() + content.after.len() + folders.count();
         let inner = |folder: &Folder| match self.shown(folder) {
             0.0 => 0.0,
             shown => shown * self.height(&folder.content),
         };
-        rows as f32 * list::ROW_HEIGHT + content.folders.iter().map(inner).sum::<f32>()
+        rows as f32 * list::ROW_HEIGHT + content.every_folder().map(inner).sum::<f32>()
     }
 }
 
@@ -81,8 +88,8 @@ fn elements(rows: LongList<AnyElement>) -> Div {
 }
 
 impl AppView {
-    /// The notes of the sidebar, by zone and folder, as the filter leaves
-    /// them.
+    /// The notes of the sidebar, by feature or by zone and folder, as the
+    /// filter leaves them.
     pub(crate) fn sidebar_list(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let current = match &self.page {
             Page::Note { path, .. } => path.as_str(),
@@ -91,7 +98,8 @@ impl AppView {
         let notes = self.sidebar_notes();
         let filter = self.sidebar_filter.read(cx).value().to_string();
         let filtering = !filter.trim().is_empty();
-        let zones = sidebar_tree::layout(&notes, &filter);
+        let zones = self.sidebar_zones(&notes, &filter);
+        let by_feature = self.by_feature().is_some();
         if filtering && zones.is_empty() {
             return v_flex().pb(px(FOOT)).child(
                 surfaces::text(Variant::Body2, "No notes match")
@@ -107,6 +115,7 @@ impl AppView {
         let mut frame = Frame {
             menu_folder: menu_folder.as_ref(),
             current,
+            feature: self.feature_on_show(),
             keyed: self.filter_highlight(),
             // The row whose menu is open is marked while it is.
             menu_on: match self.context_menu.as_ref().map(|menu| &menu.target) {
@@ -121,10 +130,13 @@ impl AppView {
             self.measure(&zone.content, &mut frame, window, cx);
         }
 
+        // The first page is no note, which the filter looks for.
+        let first_page = by_feature && !filtering;
         let height = zones
             .iter()
-            .map(|zone| heading(zone) + frame.height(&zone.content))
+            .map(|zone| heading(zone, by_feature) + frame.height(&zone.content))
             .sum::<f32>()
+            + if first_page { list::ROW_HEIGHT } else { 0.0 }
             + FOOT;
         // The list is as high as the window at most. Its own height is known
         // only from the last frame, and a window that grew shows more.
@@ -133,16 +145,22 @@ impl AppView {
         let view = long_list::view(offset, shown, height);
 
         let mut rows = LongList::new(0.0, view);
+        if first_page {
+            rows.push(list::ROW_HEIGHT, false, |_, _| {
+                self.first_page_row(&frame, window, cx)
+            });
+        }
         for zone in &zones {
             let label = if zone.name.is_empty() {
                 "Wiki".to_string()
             } else {
                 zone_label(zone.name)
             };
-            rows.push(heading(zone), false, |_, _| match zone.name {
+            let height = heading(zone, by_feature);
+            rows.push(height, false, |_, _| match zone.name {
                 // The folder under it is its own heading.
-                BACKSTAGE => div().h(px(BACKSTAGE_GAP)).into_any_element(),
-                _ => list::subheader(label, cx).into_any_element(),
+                BACKSTAGE => div().h(px(height)).into_any_element(),
+                _ => list::subheader(label, cx).h(px(height)).into_any_element(),
             });
             self.content_rows(&zone.content, 0, &frame, &mut rows, window, cx);
         }
@@ -158,7 +176,7 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        for folder in &content.folders {
+        for folder in content.every_folder() {
             let open = sidebar_tree::drawn_open(&self.folders, &folder.id, frame.filtering);
             let id = ElementId::Name(format!("folder-shown:{}", folder.id).into());
             let shown = mui::motion::drawer(id, open, window, cx);
@@ -183,32 +201,56 @@ impl AppView {
             self.push_note(row, level, frame, rows, window, cx);
         }
         for folder in &content.folders {
-            let shown = frame.shown(folder);
-            rows.push(list::ROW_HEIGHT, false, |_, _| {
-                self.folder_row(folder, level, shown, frame, window, cx)
-            });
-            if shown >= 1.0 {
-                self.content_rows(&folder.content, level + 1, frame, rows, window, cx);
-            } else if shown > 0.0 {
-                let height = shown * frame.height(&folder.content);
-                // A row to scroll to may be in it, and is drawn to be found.
-                rows.push(height, self.reveal.is_some(), |at, view: &Range<f32>| {
-                    let mut inner = LongList::new(at, view.clone());
-                    self.content_rows(&folder.content, level + 1, frame, &mut inner, window, cx);
-                    // Its height is known, so nothing is measured: a reveal
-                    // that measures shows nothing in its first frame.
-                    div()
-                        .h(px(height))
-                        .flex_shrink_0()
-                        .overflow_hidden()
-                        .child(elements(inner))
-                        .into_any_element()
-                });
-            }
+            self.folder_rows(folder, level, frame, rows, window, cx);
         }
         for row in &content.after {
             self.push_note(row, level, frame, rows, window, cx);
         }
+        if let Some(rest) = &content.rest {
+            self.folder_rows(rest, level, frame, rows, window, cx);
+        }
+    }
+
+    /// Add the row of `folder` and as much of what it holds as shows.
+    fn folder_rows(
+        &self,
+        folder: &Folder,
+        level: usize,
+        frame: &Frame,
+        rows: &mut LongList<AnyElement>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = frame.shown(folder);
+        let revealed = self.revealed(&folder.id).is_some();
+        rows.push(list::ROW_HEIGHT, revealed, |_, _| {
+            self.folder_row(folder, level, shown, frame, window, cx)
+        });
+        if shown >= 1.0 {
+            self.content_rows(&folder.content, level + 1, frame, rows, window, cx);
+        } else if shown > 0.0 {
+            let height = shown * frame.height(&folder.content);
+            // A row to scroll to may be in it, and is drawn to be found.
+            rows.push(height, self.reveal.is_some(), |at, view: &Range<f32>| {
+                let mut inner = LongList::new(at, view.clone());
+                self.content_rows(&folder.content, level + 1, frame, &mut inner, window, cx);
+                // Its height is known, so nothing is measured: a reveal
+                // that measures shows nothing in its first frame.
+                div()
+                    .h(px(height))
+                    .flex_shrink_0()
+                    .overflow_hidden()
+                    .child(elements(inner))
+                    .into_any_element()
+            });
+        }
+    }
+
+    /// Where the row `row` (a note's path or a folder's id) says its place,
+    /// while the list follows it (`follow_row`).
+    fn revealed(&self, row: &str) -> Option<list::Placed> {
+        let reveal = self.reveal.as_ref().filter(|reveal| reveal.row == row)?;
+        Some(reveal.placed.clone())
     }
 
     fn push_note(
@@ -220,14 +262,32 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let revealed = self
-            .reveal
-            .as_ref()
-            .filter(|reveal| reveal.path == row.note.path);
-        rows.push(list::ROW_HEIGHT, revealed.is_some(), |_, _| {
-            let placed = revealed.map(|reveal| reveal.row.clone());
+        let placed = self.revealed(row.note.path);
+        rows.push(list::ROW_HEIGHT, placed.is_some(), |_, _| {
             self.note_row(row, level, placed, frame, window, cx)
         });
+    }
+
+    /// The row of the first page, over the features.
+    fn first_page_row(
+        &self,
+        frame: &Frame,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = SharedString::from("first-page");
+        let name = self.project_name();
+        let (holder, followed) = self.follow_focus(&id, frame, window, cx);
+        let button = ListItemButton::new(id.clone(), name.clone())
+            .icon(icons::HOME)
+            .tint(icons::tint(icons::HOME, cx))
+            .selected(matches!(self.page, Page::Features))
+            .placed(followed)
+            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                this.open_features_page(Page::Features, event.modifiers().control, cx)
+            }));
+        let row = whole_name(id, &name, 0, 0.0, button, window, cx);
+        div().track_focus(&holder).child(row).into_any_element()
     }
 
     fn note_row(
@@ -285,18 +345,23 @@ impl AppView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
-        let (icon, tint) = match folder.id.as_str() {
-            BACKSTAGE_ID => (icons::BACKSTAGE, None),
-            _ => (icons::FOLDER, icons::tint(icons::FOLDER, cx)),
+        let icon = match folder.kind {
+            Kind::Folder => icons::Tinted::of(icons::FOLDER),
+            Kind::Backstage => icons::Tinted::of(icons::BACKSTAGE),
+            Kind::More => icons::Tinted {
+                icon: icons::MORE,
+                hue: None,
+            },
+            Kind::Feature(icon) => icon,
         };
         let count = folder.notes.to_string();
         let id = SharedString::from(format!("folder:{}", folder.id));
         let (holder, followed) = self.follow_focus(&id, frame, window, cx);
         let button = ListItemButton::new(id.clone(), folder.name.clone())
-            .placed(followed)
+            .placed(self.revealed(&folder.id).or(followed))
             .found(folder.matched.clone())
-            .icon(icon)
-            .tint(tint)
+            .icon(icon.icon)
+            .tint(icon.tint(cx))
             .level(level)
             .trailing(
                 h_flex()
@@ -313,13 +378,15 @@ impl AppView {
                             .rotate(radians(std::f32::consts::PI * shown)),
                     ),
             );
-        let button = if frame.filtering {
-            button
-        } else {
-            let (folder_id, joined) = (folder.id.clone(), folder.joined.clone());
-            button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                this.toggle_folder(&folder_id, &joined, cx)
-            }))
+        let button = match folder.kind {
+            Kind::Feature(_) => self.feature_button(button, folder, frame, cx),
+            _ if frame.filtering => button,
+            _ => {
+                let (folder_id, joined) = (folder.id.clone(), folder.joined.clone());
+                button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.toggle_folder(&folder_id, &joined, cx)
+                }))
+            }
         };
         // Only a folder of the code can be placed.
         let button = match sidebar_tree::vault_folder(folder) {
@@ -339,6 +406,29 @@ impl AppView {
         let trailing = ICON_GAP + count + COUNT_GAP + ICON;
         let row = whole_name(id, &folder.name, level, trailing, button, window, cx);
         div().track_focus(&holder).child(row).into_any_element()
+    }
+
+    /// `button` as the row of the feature `folder`: a press shows its page,
+    /// with Ctrl or the middle button in a tab of its own, as a note's does.
+    fn feature_button(
+        &self,
+        button: ListItemButton,
+        folder: &Folder,
+        frame: &Frame,
+        cx: &Context<Self>,
+    ) -> ListItemButton {
+        let (name, id) = (folder.name.clone(), folder.id.clone());
+        let (view, pressed) = (cx.entity().downgrade(), name.clone());
+        button
+            .selected(frame.feature == Some(folder.name.as_str()))
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.press_feature(&name, &id, event.modifiers().control, cx)
+            }))
+            .on_secondary(move |button, _, _, cx| {
+                if button == MouseButton::Middle {
+                    _ = view.update(cx, |this, cx| this.open_feature(&pressed, true, cx));
+                }
+            })
     }
 
     /// Scroll the list to the row `id` when the keyboard has just moved the

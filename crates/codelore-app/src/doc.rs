@@ -5,7 +5,7 @@
 //! components. Keeping the two apart lets a test read a page without a
 //! window.
 
-use crate::icons::Glyph;
+use crate::icons::{Glyph, Tinted};
 use crate::motion::MotionPref;
 use crate::mui::feedback::Tone;
 use crate::settings::{Category, FieldId, Note};
@@ -15,6 +15,8 @@ use crate::settings::{Category, FieldId, Note};
 pub enum Action {
     /// Open a note, by path or by name.
     Note(String),
+    /// Open the page of the feature with this name.
+    Feature(String),
     /// Open the page of a symbol, by qualified name.
     Symbol(String),
     /// Open the page of a source file.
@@ -53,7 +55,7 @@ pub enum Action {
     AgentsClose(bool),
     /// Give coding agents a file's wiki facts before an edit, or stop it.
     AgentsFacts(bool),
-    /// Start the app on the wiki map of the repository it opens, or on Home.
+    /// Start the app on the first page of the repository it opens, or on Home.
     OpenLast(bool),
     /// Keep which folders of the sidebar are open for the next run, or stop.
     RememberFolders(bool),
@@ -482,6 +484,7 @@ impl SecretState {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Press {
     pub label: String,
+    pub icon: Option<Glyph>,
     pub action: Action,
     /// The main action of the row: drawn filled.
     pub primary: bool,
@@ -492,10 +495,16 @@ impl Press {
     pub fn new(label: impl Into<String>, action: Action) -> Self {
         Self {
             label: label.into(),
+            icon: None,
             action,
             primary: false,
             disabled: false,
         }
+    }
+
+    pub fn icon(mut self, icon: Glyph) -> Self {
+        self.icon = Some(icon);
+        self
     }
 
     pub fn primary(mut self) -> Self {
@@ -507,6 +516,36 @@ impl Press {
         self.disabled = disabled;
         self
     }
+}
+
+/// A card that can be pressed: an icon, a name, and a sentence about it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tile {
+    pub icon: Tinted,
+    pub title: String,
+    pub text: String,
+    /// A last line of its own, such as how many notes there are.
+    pub count: Option<String>,
+    pub action: Action,
+}
+
+/// One step of a way through something.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    pub does: String,
+    /// A quieter line under it: where to read more. Empty for none.
+    pub under: Line,
+}
+
+/// A name to press, among others of its kind.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chip {
+    pub icon: Option<Tinted>,
+    pub label: String,
+    /// It is a name of the code, set as code is.
+    pub code: bool,
+    /// What a press does; `None` for one that only names something.
+    pub action: Option<Action>,
 }
 
 /// A part of a page.
@@ -529,6 +568,14 @@ pub enum Block {
         ordered: bool,
     },
     Rows(Vec<Row>),
+    /// Cards to press, two beside each other where the page has the room.
+    Tiles(Vec<Tile>),
+    /// Steps, numbered and joined by a line.
+    Steps(Vec<Step>),
+    /// Names to press, one after another.
+    Chips(Vec<Chip>),
+    /// A small, quiet line about what is above it.
+    Caption(String),
     Code {
         language: String,
         text: String,
@@ -621,8 +668,13 @@ pub enum Block {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Doc {
     pub title: String,
+    /// Drawn before the title.
+    pub icon: Option<Tinted>,
     /// What the page is, under its title.
     pub lead: Option<String>,
+    /// The title, the headings and the lead have the colors they have in a
+    /// note: the page is for reading, not a report.
+    pub as_note: bool,
     pub blocks: Vec<Block>,
 }
 
@@ -630,9 +682,24 @@ impl Doc {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            icon: None,
             lead: None,
+            as_note: false,
             blocks: Vec::new(),
         }
+    }
+
+    /// A page that is read as a note is ([`Doc::as_note`]).
+    pub fn note(title: impl Into<String>) -> Self {
+        Self {
+            as_note: true,
+            ..Self::new(title)
+        }
+    }
+
+    pub fn icon(mut self, icon: Tinted) -> Self {
+        self.icon = Some(icon);
+        self
     }
 
     pub fn lead(mut self, lead: impl Into<String>) -> Self {
@@ -714,8 +781,23 @@ impl Doc {
                     Some(detail) => format!("{} — {detail}", row.label),
                     None => row.label.clone(),
                 })),
+                Block::Tiles(tiles) => out.extend(tiles.iter().map(|tile| {
+                    let count = tile.count.iter().map(|count| format!(" ({count})"));
+                    format!("{} — {}", tile.title, tile.text) + &count.collect::<String>()
+                })),
+                Block::Steps(steps) => out.extend(
+                    steps
+                        .iter()
+                        .map(|step| format!("{} | {}", step.does, plain(&step.under))),
+                ),
+                Block::Chips(chips) => {
+                    let names: Vec<&str> = chips.iter().map(|chip| chip.label.as_str()).collect();
+                    out.push(names.join(" / "));
+                }
                 Block::Code { text, .. } => out.push(text.clone()),
-                Block::Alert { text, .. } | Block::Empty(text) => out.push(text.clone()),
+                Block::Alert { text, .. } | Block::Empty(text) | Block::Caption(text) => {
+                    out.push(text.clone())
+                }
                 Block::Setting { label, value, .. } => out.push(format!("{label}: {value}")),
                 Block::Choices { label, choices } => {
                     let names: Vec<&str> = choices.iter().map(|c| c.label.as_str()).collect();
@@ -836,6 +918,11 @@ impl Doc {
                         out.push(row.action.clone());
                         out.extend(row.asides.iter().map(|aside| aside.action.clone()));
                     }
+                }
+                Block::Tiles(tiles) => out.extend(tiles.iter().map(|tile| tile.action.clone())),
+                Block::Steps(steps) => steps.iter().for_each(|step| of_line(&step.under, &mut out)),
+                Block::Chips(chips) => {
+                    out.extend(chips.iter().filter_map(|chip| chip.action.clone()))
                 }
                 Block::Alert { button, .. } | Block::Setting { button, .. } => {
                     out.extend(button.iter().map(|(_, action)| action.clone()))

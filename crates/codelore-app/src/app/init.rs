@@ -328,6 +328,8 @@ impl AppView {
             sidebar_scroll: ScrollHandle::new(),
             sidebar_focus: Default::default(),
             reveal: None,
+            features: None,
+            sidebar_chosen: features::Sidebar::chosen(),
             folders: sidebar_tree::Tree::default(),
             shown_note: None,
             filter_reset: false,

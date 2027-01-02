@@ -54,6 +54,8 @@ impl AppView {
             | Page::Review { .. }
             | Page::Graph
             | Page::Home
+            | Page::Features
+            | Page::Feature(_)
             | Page::Waiting
             | Page::Settings(_) => String::new(),
         };

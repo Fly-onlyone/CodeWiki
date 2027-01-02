@@ -14,6 +14,10 @@
 //! folders of the note that is opened are added (`reveal`), so a folder
 //! starts open when it holds the note on show.
 //!
+//! The same notes by feature are `sidebar_features`, which builds the same
+//! [`Zone`]s: everything here but [`layout`] works on both, and the one set
+//! holds the open folders of both, whose ids never meet.
+//!
 //! "Remember which folders are collapsed" (Settings → Appearance, on unless
 //! `remember_folders.txt` says `off`) keeps the set of each repository in a
 //! file of its own, `sidebar_folders-<repo id>.txt`, one folder id per line
@@ -27,6 +31,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use crate::icons::Tinted;
 use crate::{find, prefs};
 
 /// The setting that says whether the open folders are kept between runs.
@@ -61,19 +66,33 @@ pub struct Note<'a> {
 
 impl Note<'_> {
     /// Whether it is a map: a folder's overview, or the map of the wiki.
-    fn is_map(&self) -> bool {
+    pub fn is_map(&self) -> bool {
         self.title.starts_with('_')
     }
 }
 
 /// What a zone or a folder holds, in the order it is drawn: `before`, then
-/// `folders`, then `after`.
+/// `folders`, then `after`, then `rest`.
 #[derive(Default)]
 pub struct Content<'a> {
     /// The overviews; while a filter holds text, every note it leaves here.
     pub before: Vec<Row<'a>>,
     pub folders: Vec<Folder<'a>>,
     pub after: Vec<Row<'a>>,
+    /// The folder under the notes that holds those a long list leaves out.
+    pub rest: Option<Box<Folder<'a>>>,
+}
+
+/// What a folder's row stands for, which its icon says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Folder,
+    /// The folder behind the scenes.
+    Backstage,
+    /// A feature, with its icon. Its row also opens its page.
+    Feature(Tinted),
+    /// The notes that a long list leaves out.
+    More,
 }
 
 /// The notes of one zone.
@@ -85,6 +104,7 @@ pub struct Zone<'a> {
 
 /// One folder's row, and what it opens.
 pub struct Folder<'a> {
+    pub kind: Kind,
     /// The folder's id, `<zone>/<folder>`; of a row that joins several, the
     /// innermost's.
     pub id: String,
@@ -172,6 +192,15 @@ struct Node<'a> {
 }
 
 impl<'a> Node<'a> {
+    /// Put `row` into the folder `folder` below this one, itself when empty.
+    fn place(&mut self, folder: &'a str, row: Row<'a>) {
+        let mut node = self;
+        for part in folder.split('/').filter(|part| !part.is_empty()) {
+            node = node.folders.entry(part).or_default();
+        }
+        node.rows.push(row);
+    }
+
     /// What it holds, as the sidebar draws it. `id` is its own.
     fn content(self, id: &str, filter: &str) -> Content<'a> {
         let mut rows = self.rows;
@@ -198,6 +227,7 @@ impl<'a> Node<'a> {
                 .map(|(name, node)| node.folder(format!("{id}/{name}"), name, filter))
                 .collect(),
             after,
+            rest: None,
         }
     }
 
@@ -230,6 +260,7 @@ impl<'a> Node<'a> {
         let mut content = self.content(&id, filter);
         content.before.extend(overviews);
         Folder {
+            kind: Kind::Folder,
             matched: find::word_start(&name, filter),
             notes: content.notes(),
             id,
@@ -241,10 +272,16 @@ impl<'a> Node<'a> {
 }
 
 impl<'a> Content<'a> {
-    fn notes(&self) -> usize {
+    /// Its folders, in the order they are drawn.
+    pub fn every_folder(&self) -> impl Iterator<Item = &Folder<'a>> {
+        self.folders.iter().chain(self.rest.as_deref())
+    }
+
+    /// How many notes it holds at any depth, the maps not counted.
+    pub fn notes(&self) -> usize {
         let rows = self.before.iter().chain(&self.after);
         rows.filter(|row| !row.note.is_map()).count()
-            + self.folders.iter().map(|f| f.notes).sum::<usize>()
+            + self.every_folder().map(|f| f.notes).sum::<usize>()
     }
 
     /// Its rows at any depth, in the order they are drawn with every folder
@@ -255,15 +292,43 @@ impl<'a> Content<'a> {
             folder.content.rows(out);
         }
         out.extend(&self.after);
+        if let Some(rest) = &self.rest {
+            rest.content.rows(out);
+        }
     }
 
     fn ids<'z>(&'z self, out: &mut Vec<&'z str>) {
-        for folder in &self.folders {
+        for folder in self.every_folder() {
             out.extend(folder.joined.iter().map(String::as_str));
             out.push(&folder.id);
             folder.content.ids(out);
         }
     }
+}
+
+/// The row of `note` while `filter` (trimmed) is typed: `None` when its label
+/// does not hold the text and no folder around it is `named` by it.
+pub fn row<'a>(note: &'a Note<'a>, filter: &str, named: bool) -> Option<Row<'a>> {
+    let matched = find::first(&note.label, filter);
+    (filter.is_empty() || named || matched.is_some()).then_some(Row {
+        note,
+        renamed: None,
+        matched,
+    })
+}
+
+/// `rows`, each with the folder it lies in below the folder `id`, as that
+/// folder draws them.
+pub fn nested<'a>(
+    id: &str,
+    rows: impl IntoIterator<Item = (&'a str, Row<'a>)>,
+    filter: &str,
+) -> Content<'a> {
+    let mut node = Node::default();
+    for (folder, row) in rows {
+        node.place(folder, row);
+    }
+    node.content(id, filter)
 }
 
 /// `notes` grouped by zone and folder, each in the order the sidebar draws
@@ -285,26 +350,16 @@ pub fn layout<'a>(notes: &'a [Note<'a>], filter: &str) -> Vec<Zone<'a>> {
     let mut behind = Node::default();
     for note in notes {
         let (zone, folder) = place(note.path);
-        let matched = find::first(&note.label, filter);
-        let shown = filter.is_empty()
-            || matched.is_some()
-            || (!folder.is_empty() && find::word_start(folder, filter).is_some());
-        if !shown {
+        let named = find::word_start(folder, filter).is_some();
+        let Some(row) = row(note, filter, named) else {
             continue;
-        }
-        let mut node = if note.backstage {
+        };
+        let node = if note.backstage {
             &mut behind
         } else {
             zones.entry(zone).or_default()
         };
-        for part in folder.split('/').filter(|part| !part.is_empty()) {
-            node = node.folders.entry(part).or_default();
-        }
-        node.rows.push(Row {
-            note,
-            renamed: None,
-            matched,
-        });
+        node.place(folder, row);
     }
     let mut zones: Vec<Zone> = zones
         .into_iter()
@@ -320,6 +375,7 @@ pub fn layout<'a>(notes: &'a [Note<'a>], filter: &str) -> Vec<Zone<'a>> {
             name: BACKSTAGE,
             content: Content {
                 folders: vec![Folder {
+                    kind: Kind::Backstage,
                     id: BACKSTAGE_ID.to_string(),
                     joined: Vec::new(),
                     name: crate::names::BACKSTAGE.to_string(),
@@ -354,6 +410,24 @@ pub fn folder_ids<'z>(zones: &'z [Zone]) -> Vec<&'z str> {
     ids
 }
 
+/// The ids of the folders around the row of the note at `path`, the
+/// innermost first; `None` when `zones` have no row for it.
+pub fn way_to<'z>(zones: &'z [Zone], path: &str) -> Option<Vec<&'z str>> {
+    fn within<'z>(content: &'z Content<'_>, path: &str) -> Option<Vec<&'z str>> {
+        let mut rows = content.before.iter().chain(&content.after);
+        if rows.any(|row| row.note.path == path) {
+            return Some(Vec::new());
+        }
+        content.every_folder().find_map(|folder| {
+            let mut way = within(&folder.content, path)?;
+            way.push(&folder.id);
+            way.extend(folder.joined.iter().map(String::as_str));
+            Some(way)
+        })
+    }
+    zones.iter().find_map(|zone| within(&zone.content, path))
+}
+
 /// The note Enter opens in a filtered sidebar: the first drawn whose name
 /// matched, else the first drawn.
 pub fn first_match<'a>(zones: &[Zone<'a>]) -> Option<&'a str> {
@@ -364,17 +438,15 @@ pub fn first_match<'a>(zones: &[Zone<'a>]) -> Option<&'a str> {
         .map(|row| row.note.path)
 }
 
-/// The notes `filter` leaves, in the order the keys move through them, and
-/// the place among them of the note at `keyed`, which the keys had
+/// The notes a filter leaves in `zones`, in the order the keys move through
+/// them, and the place among them of the note at `keyed`, which the keys had
 /// highlighted: `None` when it is no longer left. The notes change under a
 /// filter when a sync adds or removes some.
 pub fn rows_left<'a>(
-    notes: &'a [Note<'a>],
-    filter: &str,
+    zones: &[Zone<'a>],
     keyed: Option<&str>,
 ) -> (Vec<&'a Note<'a>>, Option<usize>) {
-    let zones = layout(notes, filter);
-    let rows: Vec<&Note> = drawn(&zones).into_iter().map(|row| row.note).collect();
+    let rows: Vec<&Note> = drawn(zones).into_iter().map(|row| row.note).collect();
     let at = keyed.and_then(|path| rows.iter().position(|note| note.path == path));
     (rows, at)
 }
@@ -721,7 +793,7 @@ mod tests {
             rows.iter().map(|note| note.path).collect()
         }
         let layout_md = "01-Core/crates/cl-graph/Layout.md";
-        let (rows, at) = rows_left(&notes, "graph", Some(layout_md));
+        let (rows, at) = rows_left(&layout(&notes, "graph"), Some(layout_md));
         assert_eq!(rows.len(), 3);
         assert_eq!(at, Some(2));
         // A sync removed "Paragraph": the rows are those left now, and the
@@ -730,7 +802,7 @@ mod tests {
             .into_iter()
             .filter(|note| note.title != "Paragraph")
             .collect();
-        let (rows, at) = rows_left(&synced, "graph", Some(layout_md));
+        let (rows, at) = rows_left(&layout(&synced, "graph"), Some(layout_md));
         assert_eq!(
             paths(&rows),
             [
@@ -744,11 +816,15 @@ mod tests {
             .into_iter()
             .filter(|note| note.title != "Layout")
             .collect();
-        assert_eq!(rows_left(&synced, "graph", Some(layout_md)).1, None);
+        assert_eq!(
+            rows_left(&layout(&synced, "graph"), Some(layout_md)).1,
+            None
+        );
         // Nothing highlighted stays so; a note of another repository is not
         // found among these.
-        assert_eq!(rows_left(&notes, "graph", None).1, None);
-        assert_eq!(rows_left(&notes, "graph", Some("Other/x/Graph.md")).1, None);
+        let zones = layout(&notes, "graph");
+        assert_eq!(rows_left(&zones, None).1, None);
+        assert_eq!(rows_left(&zones, Some("Other/x/Graph.md")).1, None);
     }
 
     #[test]
@@ -1021,6 +1097,25 @@ mod tests {
         let old = Tree::from_text("01-Core/benches");
         assert!(old.is_open(&all.content.folders[1].id));
         assert!(!old.is_open(BACKSTAGE_ID));
+    }
+
+    #[test]
+    fn the_way_to_a_note_names_every_folder_around_it() {
+        let notes = agent();
+        let zones = layout(&notes, "");
+        let mut way = way_to(&zones, "01-Core/agent/tools/evals/fixtures/blink/A.md").unwrap();
+        way.reverse();
+        assert_eq!(
+            way,
+            [
+                "01-Core/agent",
+                "01-Core/agent/tools",
+                "01-Core/agent/tools/evals",
+                "01-Core/agent/tools/evals/fixtures",
+                "01-Core/agent/tools/evals/fixtures/blink"
+            ]
+        );
+        assert_eq!(way_to(&zones, "01-Core/agent/Gone.md"), None);
     }
 
     #[test]

@@ -40,7 +40,7 @@ const LINE_HEIGHT: f32 = 1.65;
 /// much of the tertiary color.
 const CODE_FILL: f32 = 0.1;
 /// Opacity of the link color behind inline code.
-const INLINE_CODE_FILL: f32 = 0.14;
+pub(crate) const INLINE_CODE_FILL: f32 = 0.14;
 /// Opacity of the tertiary color laid over a quote. The value was chosen by
 /// eye on 2026-11-13, when the fill was the primary color.
 pub(crate) const QUOTE_FILL: f32 = 0.14;
